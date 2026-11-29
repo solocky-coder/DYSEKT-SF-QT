@@ -676,6 +676,18 @@ public:
                 }
             }
 
+            // Lower half of the ruler between the two flags is the loop band: drag it to
+            // slide the whole loop (length kept).
+            if (loopStart >= 0 && loopEnd > loopStart
+                && e.y >= rulerBounds.getY() + rulerBounds.getHeight() / 2
+                && e.x > tickToX (loopStart) && e.x < tickToX (loopEnd))
+            {
+                loopMoveGrabOffset = xToTick (e.x) - loopStart;
+                rulerDrag = RulerDrag::DragLoopMove;
+                setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+                return;
+            }
+
             const int64_t tick = xToTick (e.x);
             if (e.mods.isAltDown())
             {
@@ -875,6 +887,15 @@ public:
             const int64_t tick = snapTick (xToTick (e.x));
             const int64_t maxStart = juce::jmax<int64_t> (0, loopEnd - MidiClip::kPPQ);
             loopStart = juce::jlimit<int64_t> (0, maxStart, tick);
+            repaint(); return;
+        }
+
+        if (rulerDrag == RulerDrag::DragLoopMove)
+        {
+            const int64_t len = loopEnd - loopStart;
+            const int64_t ns  = juce::jmax<int64_t> (0, snapTick (xToTick (e.x) - loopMoveGrabOffset));
+            loopStart = ns;
+            loopEnd   = ns + len;
             repaint(); return;
         }
 
@@ -1080,7 +1101,8 @@ public:
         // existing as a local paint value.
         if ((rulerDrag == RulerDrag::LoopSet
              || rulerDrag == RulerDrag::DragLoopStart
-             || rulerDrag == RulerDrag::DragLoopEnd)
+             || rulerDrag == RulerDrag::DragLoopEnd
+             || rulerDrag == RulerDrag::DragLoopMove)
             && loopEnd > loopStart)
             engine.setLoopRange (loopStart, loopEnd);
 
@@ -1355,7 +1377,8 @@ private:
 
     // Drag state
     enum class DragMode  { None, MoveClip, ResizeRight, RubberBand, DrawClip, MoveAudioClip };
-    enum class RulerDrag { None, Scrub, LoopSet, DragLoopStart, DragLoopEnd };
+    enum class RulerDrag { None, Scrub, LoopSet, DragLoopStart, DragLoopEnd, DragLoopMove };
+    int64_t loopMoveGrabOffset = 0;   // tick distance from loop start to the grab point
     DragMode  dragMode       = DragMode::None;
     RulerDrag rulerDrag      = RulerDrag::None;
 
@@ -1502,7 +1525,8 @@ private:
         // live drag preview isn't fought over every timer tick.
         if (rulerDrag != RulerDrag::LoopSet
             && rulerDrag != RulerDrag::DragLoopStart
-            && rulerDrag != RulerDrag::DragLoopEnd)
+            && rulerDrag != RulerDrag::DragLoopEnd
+            && rulerDrag != RulerDrag::DragLoopMove)
         {
             loopStart = engine.getLoopStartTick();
             loopEnd   = engine.getLoopEndTick();
@@ -2862,6 +2886,17 @@ private:
             const float rx = tickToX (loopEnd);
             g.setFont (juce::Font (11.5f, juce::Font::bold));
             g.setColour (getTheme().accent.brighter (0.2f));
+
+            // Loop band: tinted strip between the flags, draggable as a whole.
+            {
+                const int bx = juce::jmax ((int) lx, rulerBounds.getX());
+                const int bw = juce::jmin ((int) rx, rulerBounds.getRight()) - bx;
+                if (bw > 0)
+                {
+                    g.setColour (getTheme().accent.withAlpha (0.22f));
+                    g.fillRect (bx, loopLabelY, bw, loopLabelH);
+                }
+            }
 
             // Solid flags with dark text, so they stay readable on top of the bar lines.
             // The line is kept 2 px inside the edge: at bar 1 it used to sit exactly on
