@@ -97,7 +97,7 @@ public:
         // next processBlock() — so reading it back here was always false
         // immediately after the click, yanking the toggle back off for one
         // frame before the timer put it right back on.
-        playBtn.onClick = [this] { engine.play(); };
+        playBtn.onClick = [this] { engine.togglePlayPause(); };
         stopBtn.onClick = [this] { engine.stop(); };
         recBtn.onStateChange  = [this] { engine.setRecording (recBtn.getToggleState()); };
         loopBtn.onStateChange = [this] { engine.setLooping   (loopBtn.getToggleState()); };

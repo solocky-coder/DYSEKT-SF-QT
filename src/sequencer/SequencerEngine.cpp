@@ -443,7 +443,19 @@ void SequencerEngine::play()
     }
 }
 
+void SequencerEngine::togglePlayPause()
+{
+    if (isPlaying() || impl->awaitingLinkStart.load (std::memory_order_relaxed)) pause();
+    else                                                                         play();
+}
+
 void SequencerEngine::stop()
+{
+    pause();
+    impl->pendingRewind.store (true, std::memory_order_relaxed);   // Stop returns to the top
+}
+
+void SequencerEngine::pause()
 {
     impl->countInActive.store (false, std::memory_order_relaxed);
     impl->countInRemainingTicks.store (0, std::memory_order_relaxed);
@@ -1558,7 +1570,7 @@ void SequencerEngine::processBlock (juce::MidiBuffer& outMidi, const juce::MidiB
         {
             case TransportMidiMap::ToStart: rewind(); break;
             case TransportMidiMap::Back:    seekToTick (juce::jmax<int64_t> (0, getPlayheadTick() - MidiClip::kPPQ * 4)); break;
-            case TransportMidiMap::Play:    play(); break;
+            case TransportMidiMap::Play:    togglePlayPause(); break;
             case TransportMidiMap::Stop:    stop(); break;
             case TransportMidiMap::Record:  setRecording (! isRecording()); break;
             case TransportMidiMap::Loop:    setLooping (! isLooping()); break;

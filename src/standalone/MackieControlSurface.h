@@ -515,7 +515,7 @@ private:
                 case 0x5B: seq.seekToTick (juce::jmax<int64_t> (0, seq.getPlayheadTick() - 4 * 960)); break;  // REW: back 1 bar
                 case 0x5C: seq.seekToTick (seq.getPlayheadTick() + 4 * 960); break;                            // FFWD: fwd 1 bar
                 case 0x5D: seq.stop(); break;                                                   // STOP
-                case 0x5E: seq.play(); break;                                                   // PLAY
+                case 0x5E: seq.togglePlayPause(); break;                                                   // PLAY
                 case 0x5F: seq.setRecording (! seq.isRecording()); break;                       // RECORD
                 default: break;
             }

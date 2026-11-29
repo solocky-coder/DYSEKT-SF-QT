@@ -39,7 +39,7 @@ public:
         metroButton .setClickingTogglesState (true);
 
         stopButton  .onClick       = [this] { engine.stop(); };
-        playButton  .onClick       = [this] { engine.play(); };
+        playButton  .onClick       = [this] { engine.togglePlayPause(); };
         recordButton.onStateChange = [this] { engine.setRecording (recordButton.getToggleState()); };
         loopButton  .onStateChange = [this] { engine.setLooping   (loopButton.getToggleState()); };
         metroButton .onStateChange = [this] { engine.setMetronomeEnabled (metroButton.getToggleState()); };

@@ -1213,8 +1213,7 @@ public:
     {
         if (k == juce::KeyPress::spaceKey)
         {
-            if (engine.isPlaying()) engine.stop();
-            else                    engine.play();
+            engine.togglePlayPause();   // space: play / pause in place
             return true;
         }
 

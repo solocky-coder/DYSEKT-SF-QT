@@ -65,6 +65,8 @@ public:
     int64_t getLengthTicks() const noexcept; int64_t getLoopStartTick() const noexcept; int64_t getLoopEndTick() const noexcept;
     /** MIDI learn for the transport buttons (processed at the start of processBlock). */
     TransportMidiMap transportMidi;
+    /** play(); pause() = stop in place; stop() = stop and return to the top; togglePlayPause() = play, or pause if already playing. */
+    void pause(); void togglePlayPause();
     void play(); void stop(); void rewind(); void setLooping (bool v); void setRecording (bool v);
     enum class RecordMode { Overdub, Add }; void setRecordMode (RecordMode m) noexcept; RecordMode getRecordMode() const noexcept;
     void setSyncToHost(bool v); void setBpm(float b); void setHostBpm(float b); void seekToTick(int64_t tick); void setLoopRange(int64_t startTick, int64_t endTick); void resetLoopRangeToDefault(); void setLengthTicks(int64_t ticks);

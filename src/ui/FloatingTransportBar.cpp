@@ -165,7 +165,7 @@ addAndMakeVisible (*b);
     // timer put it right back on.
     playButton.onClick = [this]
     {
-        engine.play();
+        engine.togglePlayPause();   // pressing Play while playing pauses at the current position
     };
     stopButton.onClick   = [this] { engine.stop(); };
     recordButton.onStateChange = [this] { engine.setRecording (recordButton.getToggleState()); };
