@@ -452,7 +452,9 @@ void SequencerEngine::togglePlayPause()
 void SequencerEngine::stop()
 {
     pause();
-    impl->pendingRewind.store (true, std::memory_order_relaxed);   // Stop returns to the top
+    // Stop returns to the top - the loop start when looping is on, otherwise position 0.
+    if (isLooping()) seekToTick (getLoopStartTick());
+    else             impl->pendingRewind.store (true, std::memory_order_relaxed);
 }
 
 void SequencerEngine::pause()
