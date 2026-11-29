@@ -1,6 +1,7 @@
 #pragma once
 #include "SequencerTrack.h"
 #include "AbletonLink.h"
+#include "TransportMidiMap.h"
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <atomic>
 #include <memory>
@@ -62,6 +63,8 @@ public:
     void setClickOutput (int bus) noexcept;      int   getClickOutput() const noexcept;
     int64_t getPlayheadTick() const noexcept; double getPlayheadBeats() const noexcept; float getBpm() const noexcept; bool getSyncToHost() const noexcept;
     int64_t getLengthTicks() const noexcept; int64_t getLoopStartTick() const noexcept; int64_t getLoopEndTick() const noexcept;
+    /** MIDI learn for the transport buttons (processed at the start of processBlock). */
+    TransportMidiMap transportMidi;
     void play(); void stop(); void rewind(); void setLooping (bool v); void setRecording (bool v);
     enum class RecordMode { Overdub, Add }; void setRecordMode (RecordMode m) noexcept; RecordMode getRecordMode() const noexcept;
     void setSyncToHost(bool v); void setBpm(float b); void setHostBpm(float b); void seekToTick(int64_t tick); void setLoopRange(int64_t startTick, int64_t endTick); void resetLoopRangeToDefault(); void setLengthTicks(int64_t ticks);

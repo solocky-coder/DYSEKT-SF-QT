@@ -1552,6 +1552,20 @@ void SequencerEngine::processBlock (juce::MidiBuffer& outMidi, const juce::MidiB
 {
     impl->blocksProcessed.fetch_add (1, std::memory_order_relaxed);
 
+    transportMidi.process (inMidi, [this] (int a)
+    {
+        switch (a)
+        {
+            case TransportMidiMap::ToStart: rewind(); break;
+            case TransportMidiMap::Back:    seekToTick (juce::jmax<int64_t> (0, getPlayheadTick() - MidiClip::kPPQ * 4)); break;
+            case TransportMidiMap::Play:    play(); break;
+            case TransportMidiMap::Stop:    stop(); break;
+            case TransportMidiMap::Record:  setRecording (! isRecording()); break;
+            case TransportMidiMap::Loop:    setLooping (! isLooping()); break;
+            default: break;
+        }
+    });
+
     const float fallbackBpm = impl->syncToHost.load (std::memory_order_relaxed)
                                 ? impl->hostBpm.load     (std::memory_order_relaxed)
                                 : impl->internalBpm.load (std::memory_order_relaxed);

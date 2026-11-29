@@ -24,6 +24,7 @@
 
 
 #include <functional>
+#include <array>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "../sequencer/AbletonLink.h"
 #include "TransportIconButton.h"
@@ -189,6 +190,10 @@ public:
   *  MIDI recording behaves when a clip already sits under the playhead
   *  on the armed track. See SequencerEngine::RecordMode. */
  void showRecordModeMenu();
+    void showLearnMenu (int action);
+    std::array<juce::Button*, 6> transportButtonList();
+    juce::Label learnHint;                       // shown while a transport button waits for MIDI
+    std::array<juce::String, 6> baseTooltips;
  void mouseDrag (const juce::MouseEvent&) override;
  void mouseUp (const juce::MouseEvent&) override;
  void mouseDoubleClick (const juce::MouseEvent&) override;

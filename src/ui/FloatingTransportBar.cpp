@@ -171,6 +171,17 @@ addAndMakeVisible (*b);
     recordButton.onStateChange = [this] { engine.setRecording (recordButton.getToggleState()); };
     recordButton.setTooltip (juce::String::fromUTF8 ("Record — right-click to choose Overdub/Add"));
     recordButton.addMouseListener (this, false);
+    for (auto* b : transportButtonList())
+        b->addMouseListener (this, false);
+    for (size_t i = 0; i < baseTooltips.size(); ++i)
+        baseTooltips[i] = transportButtonList()[i]->getTooltip();
+    learnHint.setJustificationType (juce::Justification::centred);
+    learnHint.setColour (juce::Label::backgroundColourId, juce::Colour (0xffb8860b));
+    learnHint.setColour (juce::Label::textColourId, juce::Colours::black);
+    learnHint.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
+    learnHint.setInterceptsMouseClicks (true, false);
+    learnHint.addMouseListener (this, false);
+    addChildComponent (learnHint);
     cycleButton.onStateChange  = [this] { engine.setLooping (cycleButton.getToggleState()); };
 
 
@@ -354,10 +365,20 @@ void FloatingTransportBar::mouseDown (const juce::MouseEvent& e)
  // fall through into it (e.getPosition() below is in this component's own
  // coordinate space, not recordButton's, so it must not be used for a
  // click that actually landed on the button).
- if (e.eventComponent == &recordButton && e.mods.isPopupMenu())
+ if (e.eventComponent == &learnHint)
  {
-     showRecordModeMenu();
+     engine.transportMidi.cancel();
      return;
+ }
+ if (e.mods.isPopupMenu())
+ {
+     const auto list = transportButtonList();
+     for (int i = 0; i < (int) list.size(); ++i)
+         if (e.eventComponent == list[(size_t) i])
+         {
+             showLearnMenu (i);
+             return;
+         }
  }
 
  // Capture eligibility at mouse-down. Once the desktop component moves,
@@ -386,6 +407,35 @@ void FloatingTransportBar::mouseDrag (const juce::MouseEvent& e)
 void FloatingTransportBar::mouseUp (const juce::MouseEvent&)
 {
     draggingTitleStrip = false;
+}
+
+
+std::array<juce::Button*, 6> FloatingTransportBar::transportButtonList()
+{
+    // Same order as TransportMidiMap::Action
+    return { &toStartButton, &backButton, &playButton, &stopButton, &recordButton, &cycleButton };
+}
+
+
+void FloatingTransportBar::showLearnMenu (int action)
+{
+    auto& map = engine.transportMidi;
+    juce::PopupMenu m;
+    const auto cur = TransportMidiMap::describe (map.getMapping (action));
+    m.addSectionHeader (juce::String (TransportMidiMap::actionName (action)) + (cur.isNotEmpty() ? "  (" + cur + ")" : ""));
+    m.addItem (1, "MIDI Learn");
+    m.addItem (2, "Clear MIDI mapping", cur.isNotEmpty());
+    if (action == TransportMidiMap::Record)
+    {
+        m.addSeparator();
+        m.addItem (3, "Record options...");
+    }
+    m.showMenuAsync (juce::PopupMenu::Options(), [this, action] (int r)
+    {
+        if (r == 1) engine.transportMidi.arm (action);
+        else if (r == 2) { engine.transportMidi.clear (action); engine.transportMidi.save(); }
+        else if (r == 3) showRecordModeMenu();
+    });
 }
 
 
@@ -932,6 +982,31 @@ void FloatingTransportBar::paint (juce::Graphics& g)
 //==============================================================================
 void FloatingTransportBar::timerCallback()
 {
+    {
+        auto& map = engine.transportMidi;
+        if (map.consumeChanged()) map.save();
+        const int armed = map.getArmed();
+        if (armed >= 0)
+        {
+            learnHint.setText (juce::String ("MIDI Learn: ") + TransportMidiMap::actionName (armed)
+                               + " - press a key or button on your controller (click here to cancel)",
+                               juce::dontSendNotification);
+            learnHint.setBounds (getLocalBounds().withSizeKeepingCentre (juce::jmin (getWidth() - 8, 640), juce::jmin (getHeight(), 30)));
+            learnHint.setVisible (true);
+            learnHint.toFront (false);
+        }
+        else if (learnHint.isVisible())
+            learnHint.setVisible (false);
+
+        const auto list = transportButtonList();
+        for (size_t i = 0; i < list.size(); ++i)
+        {
+            const auto d = TransportMidiMap::describe (map.getMapping ((int) i));
+            const auto want = baseTooltips[i] + (d.isNotEmpty() ? "  [MIDI: " + d + "]" : "") + "  - right-click for MIDI Learn";
+            if (list[i]->getTooltip() != want) list[i]->setTooltip (want);
+        }
+    }
+
  const bool playing = engine.isPlaying();
  if (playButton.getToggleState() != playing)
         playButton.setToggleState (playing, juce::dontSendNotification);
