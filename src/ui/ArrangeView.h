@@ -663,10 +663,17 @@ public:
             // whole new region with Alt-drag.
             if (loopStart >= 0 && loopEnd > loopStart)
             {
-                if (isNearLoopMarker (e.x, loopStart))
-                { rulerDrag = RulerDrag::DragLoopStart; return; }
-                if (isNearLoopMarker (e.x, loopEnd))
-                { rulerDrag = RulerDrag::DragLoopEnd; return; }
+                const bool nearL = isNearLoopMarker (e.x, loopStart);
+                const bool nearR = isNearLoopMarker (e.x, loopEnd);
+                if (nearL || nearR)
+                {
+                    // Both in reach (short loop / zoomed out): take the closer one.
+                    const float dl = std::abs ((float) e.x - tickToX (loopStart));
+                    const float dr = std::abs ((float) e.x - tickToX (loopEnd));
+                    rulerDrag = (nearL && (! nearR || dl <= dr)) ? RulerDrag::DragLoopStart
+                                                                 : RulerDrag::DragLoopEnd;
+                    return;
+                }
             }
 
             const int64_t tick = xToTick (e.x);
@@ -1493,7 +1500,9 @@ private:
         // the user is actively dragging out a new region on the ruler
         // (mouseUp below commits that drag to the engine instead), so the
         // live drag preview isn't fought over every timer tick.
-        if (rulerDrag != RulerDrag::LoopSet)
+        if (rulerDrag != RulerDrag::LoopSet
+            && rulerDrag != RulerDrag::DragLoopStart
+            && rulerDrag != RulerDrag::DragLoopEnd)
         {
             loopStart = engine.getLoopStartTick();
             loopEnd   = engine.getLoopEndTick();
@@ -1564,7 +1573,7 @@ private:
 
     /** Grab tolerance (screen pixels) for clicking directly on an existing
      *  loop-marker line to drag it, both here and in updateCursor(). */
-    static constexpr int kLoopMarkerGrabPx = 5;
+    static constexpr int kLoopMarkerGrabPx = 8;
 
     bool isNearLoopMarker (int x, int64_t markerTick) const noexcept
     {
