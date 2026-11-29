@@ -714,20 +714,25 @@ void FloatingTransportBar::resized()
 
  // L/R captions sit outside their fields so the numerical values stay truly centred.
  auto locators = L.locatorsField;
-    juce::ignoreUnused (locators);
-    // The labels fill exactly the field backgrounds painted in paint(); before, they were a
-    // fixed, narrower width starting inside the first field, so the digits spilled over the
-    // neighbouring field and the right one was cut to "005...".
-    leftLocatorLabel.setBounds (L.leftLocField);
-    rightLocatorLabel.setBounds (L.rightLocField);
     if (docked)
     {
+        // The labels fill exactly the field backgrounds painted in paint(); before, they were a
+        // fixed, narrower width starting inside the first field, so the digits spilled over the
+        // neighbouring field and the right one was cut to "005...".
+        leftLocatorLabel.setBounds (L.leftLocField);
+        rightLocatorLabel.setBounds (L.rightLocField);
         // 10 mono characters (~0.6 em each) must fit with a little margin.
         const float fs = juce::jmin (16.0f, (float) (L.leftLocField.getWidth() - 10) / 6.2f);
         for (auto* f : { &leftLocatorLabel, &rightLocatorLabel })
             f->setFont (XivaLookAndFeel::makeMonoFont (fs, true));
     }
-
+    else
+    {
+        locators.removeFromLeft (BenchMetrics::grid * 2);
+        leftLocatorLabel.setBounds (locators.removeFromLeft (BenchMetrics::grid * 21));
+        locators.removeFromLeft (BenchMetrics::grid * 2);
+        rightLocatorLabel.setBounds (locators.removeFromLeft (BenchMetrics::grid * 21));
+    }
 
     positionLabel.setBounds (L.positionField);
  auto transport = L.transportRow;
