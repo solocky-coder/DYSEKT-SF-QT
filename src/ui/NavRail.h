@@ -54,13 +54,12 @@ public:
 
         auto place = [&] (Item it) { rects[it] = { x, y, itemW, itemH }; y += itemH + gap; };
 
-        place (Slicer); place (Multi); place (Sf2);
+        place (Slicer); place (Multi); place (Sf2); place (Grain);
         dividerY = y + gap * 0.5f;
         y += gap * 2.0f;
         // Browser has no rail button: each tab has its own Load / Add zone / Browse button.
         place (Mixer); place (Eq);
         if (seqAvailable) place (Seq);
-        place (Grain);
 
         rects[Settings] = { x, (float) getHeight() - itemH - 10.0f * sf, itemW, itemH };
     }
