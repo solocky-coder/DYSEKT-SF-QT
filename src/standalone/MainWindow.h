@@ -11,6 +11,7 @@
 #include "MidiHub.h"
 #include "../ui/ClickMenus.h"
 #include "../ui/TransportBar.h"
+#include "../ui/GranularPanel.h"
 #include "NetworkAudioProcessor.h"
 #include "NetworkAudioAutoTrack.h"
 #include "NetworkAudioLabels.h"
@@ -233,7 +234,7 @@ public:
             menu.addItem (13, "Network Audio...");
             menu.addItem (11, "MIDI...");
             menu.addSeparator();
-            menu.addItem (12, "MIDI Routing...");
+            menu.addItem (14, "Granular Player...");
         }
         else
         {
@@ -255,6 +256,7 @@ public:
             case 10: showAudioSettings(); break;
             case 13: showNetworkAudioSettings(); break;
             case 11: showMidiHub(); break;
+            case 14: showGranularPlayer(); break;
             case 20: showAbout(); break;
             default: break;
         }
@@ -482,6 +484,11 @@ private:
         opts.useNativeTitleBar = true;
         opts.resizable = allowResize; // Network Audio passes false: fixed-size window
         opts.launchAsync();
+    }
+
+    void showGranularPlayer()
+    {
+        launchScrollableSettingsDialog (new GranularPanel (*processor), "Granular Player", true);
     }
 
     void showAudioSettings()

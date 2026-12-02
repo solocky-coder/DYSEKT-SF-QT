@@ -317,6 +317,8 @@ void XivaProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     voicePool.prewarmStretchers (sampleRate);     // allocate off the audio thread
     voicePool2.prewarmStretchers (sampleRate);
     sfzPlayer.prepare (sampleRate, samplesPerBlock > 0 ? samplesPerBlock : 512);
+    granular.prepare (sampleRate);
+    if (rateChanged) refreshGranularSource();
     sfzPlayer2.prepare (sampleRate, samplesPerBlock > 0 ? samplesPerBlock : 512);
     std::fill (std::begin (heldNotes), std::end (heldNotes), false);
     std::fill (std::begin (heldNotes2), std::end (heldNotes2), false);
@@ -3189,6 +3191,36 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         midi.swapWith (recMidiFiltered);
     }
 
+    // Granular player: MIDI channel 16 (and channel 1 while "keyboard" is on) goes to the
+    // granular player and is taken out of the stream so nothing else plays it too.
+    {
+        const bool kb = granularKeyboard.load (std::memory_order_relaxed);
+        bool anyForGranular = false;
+        for (const auto meta : midi)
+        {
+            const int ch = meta.getMessage().getChannel();
+            if (ch == kGranularChannel || (kb && ch == 1)) { anyForGranular = true; break; }
+        }
+        if (anyForGranular)
+        {
+            granularMidiScratch.clear();
+            for (const auto meta : midi)
+            {
+                const auto m  = meta.getMessage();
+                const int  ch = m.getChannel();
+                if (ch == kGranularChannel || (kb && ch == 1))
+                {
+                    if (m.isNoteOn())            granular.noteOn  (m.getNoteNumber(), m.getFloatVelocity());
+                    else if (m.isNoteOff())      granular.noteOff (m.getNoteNumber());
+                    else if (m.isAllNotesOff() || m.isAllSoundOff()) granular.allNotesOff();
+                    continue;
+                }
+                granularMidiScratch.addEvent (m, meta.samplePosition);
+            }
+            midi.swapWith (granularMidiScratch);
+        }
+    }
+
     // NOTE: a prior "TEMP diagnostic" here built a juce::String per MIDI
     // event and wrote it to disk via crashLogger.log() on every block that
     // had any MIDI at all. Both the String concatenation (heap allocation)
@@ -4684,6 +4716,19 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             for (int i = 0; i < numSamples; ++i)
                 busR[0][i] += sfzR[i];
 
+        // Granular player -> main bus
+        if (granular.getActiveVoiceCount() > 0)
+        {
+            sfzBuf.clear();
+            granular.process (sfzBuf, 0, numSamples);
+            if (busL[0])
+                for (int i = 0; i < numSamples; ++i)
+                    busL[0][i] += sfzL[i];
+            if (busR[0])
+                for (int i = 0; i < numSamples; ++i)
+                    busR[0][i] += sfzR[i];
+        }
+
         // -- Zone-preview click-to-audition (SF2-PLAYER waveform clicks) --
         // Plays back the clicked previewZones3 region directly out of
         // sampleData3's rendered buffer, independent of sfzPlayer/FluidSynth.
@@ -5089,6 +5134,7 @@ juce::AudioProcessorEditor* XivaProcessor::createEditor()
 
 void XivaProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
+    saveGranularState();
     juce::MemoryOutputStream stream (destData, false);
 
     // Version
@@ -5252,6 +5298,7 @@ void XivaProcessor::setStateInformation (const void* data, int sizeInBytes)
     auto xmlString = stream.readString();
     if (auto xml = juce::parseXML (xmlString))
         apvts.replaceState (juce::ValueTree::fromXml (*xml));
+    loadGranularState();
 
     // UI state
     zoom.store (juce::jlimit (1.0f, 16384.0f, stream.readFloat()));
@@ -5522,4 +5569,95 @@ void XivaProcessor::loadDefaultSampleIfNeeded()
 
     if (tempFile.existsAsFile())
         loadFileAsync (tempFile);
+}
+
+
+//==============================================================================
+//  Granular player: source handling and persistence
+//==============================================================================
+namespace
+{
+    std::shared_ptr<const juce::AudioBuffer<float>> aliasBuffer (const std::shared_ptr<const SampleData::DecodedSample>& s)
+    {
+        return std::shared_ptr<const juce::AudioBuffer<float>> (s, &s->buffer);
+    }
+}
+
+void XivaProcessor::loadGranularFile (const juce::File& file)
+{
+    auto decoded = SampleData::decodeFromFile (file, currentSampleRate > 0 ? currentSampleRate : 44100.0);
+    if (decoded == nullptr) return;
+    std::shared_ptr<const SampleData::DecodedSample> held (std::move (decoded));
+    granularHeldSample = held;
+    granularSourceMode = 0;
+    granularSourcePath = file.getFullPathName();
+    granularSourceName = file.getFileName();
+    granular.setSource (aliasBuffer (held), currentSampleRate > 0 ? currentSampleRate : 44100.0);
+}
+
+void XivaProcessor::useSlicerSampleForGranular()
+{
+    granularSourceMode = 1;
+    granularSourcePath = {};
+    granularHeldSample.reset();
+    refreshGranularSource();
+}
+
+void XivaProcessor::refreshGranularSource()
+{
+    if (granularSourceMode == 0)
+    {
+        if (granularHeldSample == nullptr && granularSourcePath.isNotEmpty())
+        {
+            const juce::File f (granularSourcePath);
+            if (f.existsAsFile()) loadGranularFile (f);
+        }
+        else if (granularHeldSample != nullptr && ! granular.hasSampleLoaded())
+            granular.setSource (aliasBuffer (granularHeldSample), currentSampleRate > 0 ? currentSampleRate : 44100.0);
+        return;
+    }
+
+    auto snap = sampleData.getSnapshot();
+    if (snap == granularHeldSample) return;
+    granularHeldSample = snap;
+    granularSourceName = snap != nullptr ? snap->fileName : juce::String();
+    granular.setSource (snap != nullptr ? aliasBuffer (snap) : nullptr,
+                        currentSampleRate > 0 ? currentSampleRate : 44100.0);
+}
+
+void XivaProcessor::saveGranularState()
+{
+    auto node = apvts.state.getOrCreateChildWithName ("GRANULAR", nullptr);
+    auto& p = granular.params;
+    node.setProperty ("position",  p.position.load(),  nullptr);
+    node.setProperty ("jitter",    p.jitter.load(),    nullptr);
+    node.setProperty ("grainMs",   p.grainMs.load(),   nullptr);
+    node.setProperty ("density",   p.density.load(),   nullptr);
+    node.setProperty ("tune",      p.tuneSemis.load(), nullptr);
+    node.setProperty ("spread",    p.spread.load(),    nullptr);
+    node.setProperty ("shape",     p.shape.load(),     nullptr);
+    node.setProperty ("stereo",    p.stereo.load(),    nullptr);
+    node.setProperty ("volumeDb",  p.volumeDb.load(),  nullptr);
+    node.setProperty ("pan",       p.pan.load(),       nullptr);
+    node.setProperty ("attackMs",  p.attackMs.load(),  nullptr);
+    node.setProperty ("releaseMs", p.releaseMs.load(), nullptr);
+    node.setProperty ("keyboard",  granularKeyboard.load(), nullptr);
+    node.setProperty ("sourceMode", granularSourceMode, nullptr);
+    node.setProperty ("sourcePath", granularSourcePath, nullptr);
+}
+
+void XivaProcessor::loadGranularState()
+{
+    auto node = apvts.state.getChildWithName ("GRANULAR");
+    if (! node.isValid()) return;
+    auto& p = granular.params;
+    auto f = [&] (const char* k, std::atomic<float>& a) { if (node.hasProperty (k)) a.store ((float) (double) node[k]); };
+    f ("position", p.position); f ("jitter", p.jitter); f ("grainMs", p.grainMs); f ("density", p.density);
+    f ("tune", p.tuneSemis); f ("spread", p.spread); f ("shape", p.shape); f ("stereo", p.stereo);
+    f ("volumeDb", p.volumeDb); f ("pan", p.pan); f ("attackMs", p.attackMs); f ("releaseMs", p.releaseMs);
+    granularKeyboard.store ((bool) node.getProperty ("keyboard", false));
+    granularSourceMode = (int) node.getProperty ("sourceMode", 1);
+    granularSourcePath = node.getProperty ("sourcePath", "").toString();
+    granularHeldSample.reset();
+    refreshGranularSource();
 }

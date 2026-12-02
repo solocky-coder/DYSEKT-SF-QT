@@ -1,4 +1,5 @@
 #pragma once
+#include "audio/GranularPlayer.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include <atomic>
@@ -820,6 +821,23 @@ public:
 
     // ── SF2 player (SF-PLAYER, ch3 default) ──────────────────────────────────
     SfzPlayer sfzPlayer;
+
+    // ── Granular player ──────────────────────────────────────────────────────
+    // Independent of the slicer and the SF2/SFZ players. Plays on MIDI channel 16, and
+    // optionally takes the live channel-1 keyboard while "keyboard" is on.
+    static constexpr int kGranularChannel = 16;
+    GranularPlayer granular;
+    std::atomic<bool> granularKeyboard { false };
+    int           granularSourceMode = 1;          // 0 = own file, 1 = the slicer's sample
+    juce::String  granularSourcePath;              // own file (mode 0)
+    juce::String  granularSourceName;              // shown in the UI
+    juce::MidiBuffer granularMidiScratch;
+    std::shared_ptr<const SampleData::DecodedSample> granularHeldSample;   // keeps the buffer alive
+    void loadGranularFile (const juce::File& file);      // message thread
+    void useSlicerSampleForGranular();                   // message thread
+    void refreshGranularSource();                        // message thread, cheap; follows slicer changes
+    void saveGranularState();                            // before getStateInformation
+    void loadGranularState();                            // after setStateInformation
 
     // ── SFZ player (SFZ-PLAYER, ch2 default) ─────────────────────────────────
     SfzPlayer sfzPlayer2;
