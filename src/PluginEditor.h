@@ -289,6 +289,8 @@ private:
     HeaderBar       headerBar;
     SliceStrip      sliceStrip     { processor };   // Bench slicer chip strip under the waveform
     SliceTable      sliceTable     { processor };   // Bench slicer dock — see resized()
+    std::unique_ptr<GranularPanel> grainPanel;   // created on first use
+    bool            grainTabOpen = false;
     NavRail         navRail;      // Bench layout only — see resized() / syncNavRail()
     MiniTransportBar transportBar { processor.sequencer };   // STOP/PLAY/REC/LOOP — where the UNDO/REDO row used to be
 
@@ -322,6 +324,7 @@ private:
     void toggleMixerPanel();
     void toggleEqPanel();
     void toggleShortcutsPanel();
+    void setGrainTab (bool open);   // Grain player as a workspace tab (Bench layout)
     void toggleThemeEditor();
     void toggleSeqPanel();
 

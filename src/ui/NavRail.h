@@ -160,7 +160,7 @@ private:
     bool isActive (Item it) const noexcept
     {
         // A tab is only highlighted while no panel (Browser/Mixer/EQ) covers it, so two items are never lit at once.
-        const bool anyPanel = panelActive[Browser] || panelActive[Mixer] || panelActive[Eq] || panelActive[Seq];
+        const bool anyPanel = panelActive[Browser] || panelActive[Mixer] || panelActive[Eq] || panelActive[Seq] || panelActive[Grain];
         switch (it)
         {
             case Slicer: return currentTab == 0 && ! anyPanel;

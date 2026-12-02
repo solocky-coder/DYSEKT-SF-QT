@@ -664,6 +664,7 @@ XivaEditor::XivaEditor (XivaProcessor& p)
      // otherwise the tab switches underneath the panel and nothing visibly happens.
      auto openTab = [this] (int mode)
      {
+         if (grainTabOpen) setGrainTab (false);
          if (initBrowserOpen || activeSlot == SlotContent::Browser) toggleBrowserPanel();
          else if (activeSlot == SlotContent::Mixer)                 toggleMixerPanel();
          else if (activeSlot == SlotContent::Eq)                    toggleEqPanel();
@@ -679,13 +680,13 @@ XivaEditor::XivaEditor (XivaProcessor& p)
          case NavRail::Slicer:   openTab (0);            break;
          case NavRail::Multi:    openTab (1);            break;
          case NavRail::Sf2:      openTab (2);            break;
-         case NavRail::Browser:  toggleBrowserPanel();   break;
-         case NavRail::Mixer:    toggleMixerPanel();     break;
-         case NavRail::Eq:       toggleEqPanel();        break;
+         case NavRail::Browser:  if (grainTabOpen) setGrainTab (false); toggleBrowserPanel(); break;
+         case NavRail::Mixer:    if (grainTabOpen) setGrainTab (false); toggleMixerPanel();   break;
+         case NavRail::Eq:       if (grainTabOpen) setGrainTab (false); toggleEqPanel();      break;
 #if XIVA_STANDALONE
-         case NavRail::Seq:      toggleSeqPanel();       break;
+         case NavRail::Seq:      if (grainTabOpen) setGrainTab (false); toggleSeqPanel(); break;
 #endif
-         case NavRail::Grain:    GranularWindow::toggle (processor); syncNavRail(); break;
+         case NavRail::Grain:    setGrainTab (! grainTabOpen); break;
          case NavRail::Settings: toggleShortcutsPanel(); break;
          default: break;
      }
@@ -2138,6 +2139,14 @@ void XivaEditor::resized()
  trimDialog->setBounds (trimCardRect);
  }
 
+ if (grainPanel != nullptr)
+ {
+     const bool showGrain = grainTabOpen && bench;
+     grainPanel->setVisible (showGrain);
+     if (showGrain)
+         grainPanel->setBounds (getLocalBounds().withTrimmedLeft (navRail.getWidth()).withTrimmedTop (topBarBounds.getBottom()));
+ }
+
  if (shortcutsPanel.isVisible())
  shortcutsPanel.setBounds (getLocalBounds());
 
@@ -2159,6 +2168,29 @@ void XivaEditor::resized()
  pickOverlay->setBounds (getLocalBounds());
 }
 
+void XivaEditor::setGrainTab (bool open)
+{
+    if (open == grainTabOpen) return;
+    if (open)
+    {
+        if (initBrowserOpen || activeSlot == SlotContent::Browser) toggleBrowserPanel();
+        else if (activeSlot == SlotContent::Mixer)                 toggleMixerPanel();
+        else if (activeSlot == SlotContent::Eq)                    toggleEqPanel();
+#if XIVA_STANDALONE
+        else if (activeSlot == SlotContent::Seq)                   toggleSeqPanel();
+#endif
+        if (grainPanel == nullptr)
+        {
+            grainPanel = std::make_unique<GranularPanel> (processor);
+            addChildComponent (*grainPanel);
+        }
+    }
+    grainTabOpen = open;
+    resized();
+    repaint();
+    syncNavRail();
+}
+
 void XivaEditor::syncNavRail()
 {
     navRail.setTab (uiMode);
@@ -2166,7 +2198,7 @@ void XivaEditor::syncNavRail()
     navRail.setPanelActive (NavRail::Mixer,   activeSlot == SlotContent::Mixer);
     navRail.setPanelActive (NavRail::Eq,      activeSlot == SlotContent::Eq);
     navRail.setPanelActive (NavRail::Seq,     activeSlot == SlotContent::Seq);
-    navRail.setPanelActive (NavRail::Grain,    GranularWindow::isOpen());
+    navRail.setPanelActive (NavRail::Grain,   grainTabOpen);
     navRail.setPanelActive (NavRail::Settings, shortcutsPanel.isVisible());
 }
 
