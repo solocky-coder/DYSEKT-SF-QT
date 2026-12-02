@@ -685,6 +685,7 @@ XivaEditor::XivaEditor (XivaProcessor& p)
 #if XIVA_STANDALONE
          case NavRail::Seq:      toggleSeqPanel();       break;
 #endif
+         case NavRail::Grain:    GranularWindow::toggle (processor); syncNavRail(); break;
          case NavRail::Settings: toggleShortcutsPanel(); break;
          default: break;
      }
@@ -795,6 +796,7 @@ XivaEditor::XivaEditor (XivaProcessor& p)
 
 XivaEditor::~XivaEditor()
 {
+ GranularWindow::closeIfOpen();
  recordPanel.discardIfRecording();
  juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
  setLookAndFeel (nullptr);
@@ -2164,6 +2166,7 @@ void XivaEditor::syncNavRail()
     navRail.setPanelActive (NavRail::Mixer,   activeSlot == SlotContent::Mixer);
     navRail.setPanelActive (NavRail::Eq,      activeSlot == SlotContent::Eq);
     navRail.setPanelActive (NavRail::Seq,     activeSlot == SlotContent::Seq);
+    navRail.setPanelActive (NavRail::Grain,    GranularWindow::isOpen());
     navRail.setPanelActive (NavRail::Settings, shortcutsPanel.isVisible());
 }
 

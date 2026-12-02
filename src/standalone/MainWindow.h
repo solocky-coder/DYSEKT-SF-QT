@@ -211,7 +211,7 @@ public:
 
     juce::StringArray getMenuBarNames() override
     {
-        return { "File", "Audio / MIDI", "Help" };
+        return { "File", "Audio / MIDI", "Instruments", "Help" };
     }
 
     juce::PopupMenu getMenuForIndex (int menuIndex, const juce::String&) override
@@ -233,8 +233,10 @@ public:
             menu.addItem (10, "Audio Settings...");
             menu.addItem (13, "Network Audio...");
             menu.addItem (11, "MIDI...");
-            menu.addSeparator();
-            menu.addItem (14, "Granular Player...");
+        }
+        else if (menuIndex == 2)
+        {
+            menu.addItem (14, "Granular Player");
         }
         else
         {
@@ -488,7 +490,7 @@ private:
 
     void showGranularPlayer()
     {
-        launchScrollableSettingsDialog (new GranularPanel (*processor), "Granular Player", true);
+        GranularWindow::toggle (*processor);
     }
 
     void showAudioSettings()

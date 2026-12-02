@@ -261,3 +261,42 @@ private:
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GranularPanel)
 };
+
+
+//==============================================================================
+//  GranularWindow - one shared floating window for the panel. Opened from the editor's
+//  nav rail (plugin and standalone) or the standalone's Instruments menu.
+//==============================================================================
+class GranularWindow final : public juce::DocumentWindow
+{
+public:
+    static bool isOpen() noexcept { return instance() != nullptr; }
+
+    static void toggle (XivaProcessor& p)
+    {
+        if (instance() != nullptr) { delete instance(); return; }
+        instance() = new GranularWindow (p);
+    }
+
+    static void closeIfOpen() { if (instance() != nullptr) delete instance(); }
+
+    ~GranularWindow() override { instance() = nullptr; }
+
+    void closeButtonPressed() override { delete this; }
+
+private:
+    static GranularWindow*& instance() { static GranularWindow* w = nullptr; return w; }
+
+    explicit GranularWindow (XivaProcessor& p)
+        : juce::DocumentWindow ("Granular Player", juce::Colour (0xff1b1a17),
+                                juce::DocumentWindow::closeButton | juce::DocumentWindow::minimiseButton)
+    {
+        setUsingNativeTitleBar (true);
+        setContentOwned (new GranularPanel (p), true);
+        setResizable (false, false);
+        centreWithSize (getWidth(), getHeight());
+        setVisible (true);
+    }
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GranularWindow)
+};

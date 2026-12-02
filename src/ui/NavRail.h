@@ -16,7 +16,7 @@ class NavRail final : public juce::Component,
                       public juce::TooltipClient
 {
 public:
-    enum Item { Slicer = 0, Multi, Sf2, Browser, Mixer, Eq, Seq, Settings, NumItems };
+    enum Item { Slicer = 0, Multi, Sf2, Browser, Mixer, Eq, Seq, Grain, Settings, NumItems };
 
     /** Design width in layout units (scaled by the editor like every other region). */
     static constexpr int kDesignWidth = 60;
@@ -60,6 +60,7 @@ public:
         // Browser has no rail button: each tab has its own Load / Add zone / Browse button.
         place (Mixer); place (Eq);
         if (seqAvailable) place (Seq);
+        place (Grain);
 
         rects[Settings] = { x, (float) getHeight() - itemH - 10.0f * sf, itemW, itemH };
     }
@@ -103,7 +104,7 @@ public:
         g.setColour (t.separator);
         g.fillRect (juce::Rectangle<float> (12.0f * sf, dividerY, (float) getWidth() - 24.0f * sf, 1.0f));
 
-        static const char* labels[NumItems] = { "Slicer", "Multi", "SF2", "Browser", "Mixer", "EQ", "Seq", "Settings" };
+        static const char* labels[NumItems] = { "Slicer", "Multi", "SF2", "Browser", "Mixer", "EQ", "Seq", "Grain", "Settings" };
 
         for (int i = 0; i < NumItems; ++i)
         {
@@ -150,7 +151,7 @@ public:
     {
         static const char* tips[NumItems] = {
             "Slicer", "Multisampler", "SF2 player", "File browser",
-            "Mixer", "Global EQ", "Sequencer", "Settings" };
+            "Mixer", "Global EQ", "Sequencer", "Granular player", "Settings" };
         return (hoverItem >= 0 && hoverItem < NumItems) ? juce::String (tips[hoverItem]) : juce::String();
     }
 
@@ -254,6 +255,16 @@ private:
                 g.fillRoundedRectangle (r.getX(),               r.getY() + 0.12f * H, 0.5f * W, 0.2f * H, 1.5f * sf);
                 g.fillRoundedRectangle (r.getX() + 0.28f * W,   r.getY() + 0.40f * H, 0.55f * W, 0.2f * H, 1.5f * sf);
                 g.fillRoundedRectangle (r.getX() + 0.10f * W,   r.getY() + 0.68f * H, 0.4f * W, 0.2f * H, 1.5f * sf);
+                break;
+            }
+            case Grain:
+            {
+                // a small cloud of grains: dots of different sizes
+                static const float d[7][3] = { { 0.18f, 0.30f, 0.16f }, { 0.50f, 0.18f, 0.22f }, { 0.80f, 0.34f, 0.14f },
+                                               { 0.30f, 0.60f, 0.24f }, { 0.64f, 0.58f, 0.16f }, { 0.12f, 0.84f, 0.12f },
+                                               { 0.82f, 0.82f, 0.20f } };
+                for (auto& q : d)
+                    g.fillEllipse (r.getX() + q[0] * W - q[2] * W * 0.5f, r.getY() + q[1] * H - q[2] * H * 0.5f, q[2] * W, q[2] * H);
                 break;
             }
             case Settings:

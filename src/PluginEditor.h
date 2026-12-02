@@ -9,6 +9,7 @@
 #include "ui/HeaderBar.h"
 #include "ui/MiniTransportBar.h"
 #include "ui/NavRail.h"
+#include "ui/GranularPanel.h"
 #include "ui/TopBar.h"
 #include "ui/SliceTable.h"
 #include "ui/SliceHeaderCard.h"
