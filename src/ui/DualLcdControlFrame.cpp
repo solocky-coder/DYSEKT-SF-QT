@@ -428,15 +428,16 @@ void DualLcdControlFrame::paint (juce::Graphics& g)
     // ── EDIT | PAD mode tab strip (centred on divider) ────────────────────────
     {
         const int tabH    = si (17);
-        const int tabW    = si (50);
-        const int tabGap  = si (3);
-        const int totalTW = tabW * 3 + tabGap * 2;
+        const int tabW    = si (47);
+        const int tabGap  = si (2);
+        const int totalTW = tabW * 4 + tabGap * 3;
         const int tabX    = (w - totalTW) / 2;
         const int tabY    = half - tabH / 2;
 
         editTabArea      = { tabX,                          tabY, tabW, tabH };
         padTabArea       = { tabX + tabW + tabGap,           tabY, tabW, tabH };
         sfzPlayerTabArea = { tabX + (tabW + tabGap) * 2,     tabY, tabW, tabH };
+        grainTabArea     = { tabX + (tabW + tabGap) * 3,     tabY, tabW, tabH };
 
         // Erase the divider line behind the tabs so they float cleanly
         {
@@ -478,13 +479,14 @@ void DualLcdControlFrame::paint (juce::Graphics& g)
             g.drawRoundedRectangle (rf, r2, 1.0f);
 
             g.setColour (active ? accent : fg.withAlpha (0.85f));
-            g.setFont (XivaLookAndFeel::makeFont (sf1 (8.5f), true));
+            g.setFont (XivaLookAndFeel::makeFont (sf1 (7.5f), true));
             g.drawText (label, r, juce::Justification::centred);
         };
 
         drawTab (editTabArea,      "SLICER",       uiTab == 0);
         drawTab (padTabArea,       "MULTISAMPLER", uiTab == 1);
         drawTab (sfzPlayerTabArea, "SF2-PLAYER",   uiTab == 2);
+        drawTab (grainTabArea,     "GRAIN",        uiTab == 3);
 
         // The MULTISAMPLER entry-point icon that used to live here has been
         // removed — MultisamplerEditor is now the tab's permanent content,
@@ -751,6 +753,16 @@ void DualLcdControlFrame::mouseDown (const juce::MouseEvent& e)
             uiTab = 2;
             repaint();
             if (onUiModeChanged) onUiModeChanged (2);
+        }
+        return;
+    }
+    if (grainTabArea.contains (pos))
+    {
+        if (uiTab != 3)
+        {
+            uiTab = 3;
+            repaint();
+            if (onUiModeChanged) onUiModeChanged (3);
         }
         return;
     }

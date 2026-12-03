@@ -43,7 +43,7 @@ public:
     void setBodeActive       (bool v) { bodeActive       = v; repaint(); }
     void setEqActive         (bool v) { eqActive         = v; repaint(); }
     /** Set active tab: 0 = SLICER, 1 = MULTISAMPLER, 2 = SF2-PLAYER */
-    void setUiTab            (int t)  { uiTab = juce::jlimit (0, 2, t); repaint(); }
+    void setUiTab            (int t)  { uiTab = juce::jlimit (0, 3, t); repaint(); }
     /** Legacy helper: maps bool to uiTab 0/1. */
     void setPadGridActive    (bool v) { setUiTab (v ? 1 : 0); }
     void setSeqActive        (bool v) { seqActive        = v; repaint(); }
@@ -73,6 +73,7 @@ private:
     juce::Rectangle<int> editTabArea;
     juce::Rectangle<int> padTabArea;
     juce::Rectangle<int> sfzPlayerTabArea;   // third tab: SF2-PLAYER
+    juce::Rectangle<int> grainTabArea;       // fourth tab: GRAIN
     juce::Rectangle<int> pitchKnobArea;
     juce::Rectangle<int> volKnobArea;
 

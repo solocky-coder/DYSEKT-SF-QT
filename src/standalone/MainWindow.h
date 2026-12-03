@@ -490,7 +490,7 @@ private:
 
     void showGranularPlayer()
     {
-        GranularWindow::toggle (*processor);
+        if (editor != nullptr) editor->showGrainTab();
     }
 
     void showAudioSettings()

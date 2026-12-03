@@ -91,6 +91,7 @@ public:
     /// Switch between interface modes.
     /// 0 = Waveform View (original), 1 = MULTISAMPLER.
     void setUiMode (int mode);
+    void showGrainTab();   // menu entry: close any covering panel, then select the Grain tab
     /** Pushes the current tab / open-panel state into the Bench NavRail. */
     void syncNavRail();
 
@@ -290,7 +291,6 @@ private:
     SliceStrip      sliceStrip     { processor };   // Bench slicer chip strip under the waveform
     SliceTable      sliceTable     { processor };   // Bench slicer dock — see resized()
     std::unique_ptr<GranularPanel> grainPanel;   // created on first use
-    bool            grainTabOpen = false;
     NavRail         navRail;      // Bench layout only — see resized() / syncNavRail()
     MiniTransportBar transportBar { processor.sequencer };   // STOP/PLAY/REC/LOOP — where the UNDO/REDO row used to be
 
@@ -324,7 +324,7 @@ private:
     void toggleMixerPanel();
     void toggleEqPanel();
     void toggleShortcutsPanel();
-    void setGrainTab (bool open);   // Grain player as a workspace tab (Bench layout)
+
     void toggleThemeEditor();
     void toggleSeqPanel();
 

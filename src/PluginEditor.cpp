@@ -664,7 +664,6 @@ XivaEditor::XivaEditor (XivaProcessor& p)
      // otherwise the tab switches underneath the panel and nothing visibly happens.
      auto openTab = [this] (int mode)
      {
-         if (grainTabOpen) setGrainTab (false);
          if (initBrowserOpen || activeSlot == SlotContent::Browser) toggleBrowserPanel();
          else if (activeSlot == SlotContent::Mixer)                 toggleMixerPanel();
          else if (activeSlot == SlotContent::Eq)                    toggleEqPanel();
@@ -680,13 +679,13 @@ XivaEditor::XivaEditor (XivaProcessor& p)
          case NavRail::Slicer:   openTab (0);            break;
          case NavRail::Multi:    openTab (1);            break;
          case NavRail::Sf2:      openTab (2);            break;
-         case NavRail::Browser:  if (grainTabOpen) setGrainTab (false); toggleBrowserPanel(); break;
-         case NavRail::Mixer:    if (grainTabOpen) setGrainTab (false); toggleMixerPanel();   break;
-         case NavRail::Eq:       if (grainTabOpen) setGrainTab (false); toggleEqPanel();      break;
+         case NavRail::Browser:  toggleBrowserPanel(); break;
+         case NavRail::Mixer:    toggleMixerPanel();   break;
+         case NavRail::Eq:       toggleEqPanel();      break;
 #if XIVA_STANDALONE
-         case NavRail::Seq:      if (grainTabOpen) setGrainTab (false); toggleSeqPanel(); break;
+         case NavRail::Seq:      toggleSeqPanel(); break;
 #endif
-         case NavRail::Grain:    setGrainTab (! grainTabOpen); break;
+         case NavRail::Grain:    openTab (3);            break;
          case NavRail::Settings: toggleShortcutsPanel(); break;
          default: break;
      }
@@ -891,6 +890,7 @@ void XivaEditor::syncBrowserMode()
     // Slicer → audio files only, SFZ-PLAYER → .sfz only, SF2-PLAYER → .sf2 only
     browserPanel.setBrowserMode (uiMode == 0 ? SfzFileBrowser::Mode::kAddZone
                                 : uiMode == 1 ? (browserAddZone ? SfzFileBrowser::Mode::kAddZone : SfzFileBrowser::Mode::kSfz)
+                                : uiMode == 3 ? SfzFileBrowser::Mode::kAddZone
                                              : SfzFileBrowser::Mode::kSf2);
 }
 
@@ -1637,6 +1637,7 @@ void XivaEditor::resized()
  XivaLookAndFeel::setMenuScale (sf);
 
  auto area = designArea;
+ if (grainPanel != nullptr) grainPanel->setVisible (false);   // re-shown by the Grain tab branch below
 
  // ── Bench layout: left navigation rail ───────────────────────────────────
  // Takes a strip off the left edge; everything below flows into what is left.
@@ -1676,7 +1677,7 @@ void XivaEditor::resized()
  // not needed, so the panel gets the whole area under the top bar.
  const bool benchMulti = bench && isMultisamplerTabActive() && trimDialog == nullptr;   // Multi tab: LCD row folds into the layout below
  const bool benchNoLcd = (bench && uiMode == 0 && trimDialog == nullptr && ! benchInspector) || benchMulti
-                       || (bench && uiMode == 2 && trimDialog == nullptr);   // SF2 tab: the workspace fills the area
+                       || (bench && (uiMode == 2 || uiMode == 3) && trimDialog == nullptr);   // SF2 tab: the workspace fills the area
  const bool benchTrim = bench && uiMode == 0 && trimDialog != nullptr;   // trim bar open: header card + trim card
  const int lcdRowH = (benchInspector || benchTrim) ? si (SliceHeaderCard::kDesignHeight + 8)
                    : benchNoLcd     ? 0
@@ -1711,8 +1712,9 @@ void XivaEditor::resized()
  // going blank while MULTISAMPLER is open.
  const bool sf2Mode = (uiMode == 2);
  const bool multiMode = isMultisamplerTabActive();
- sliceLcd.setVisible (! sf2Mode && ! benchInspector && ! benchTrim && ! benchNoLcd);
- sliceWaveformLcd.setVisible (! sf2Mode && ! multiMode && ! benchInspector && ! benchTrim && ! benchNoLcd);
+ const bool grainMode = (uiMode == 3);
+ sliceLcd.setVisible (! grainMode && ! sf2Mode && ! benchInspector && ! benchTrim && ! benchNoLcd);
+ sliceWaveformLcd.setVisible (! grainMode && ! sf2Mode && ! multiMode && ! benchInspector && ! benchTrim && ! benchNoLcd);
  sf2Lcd.setVisible (sf2Mode && ! benchNoLcd);
  sf2WaveformLcd.setVisible (sf2Mode && ! benchNoLcd);
  multisamplerWaveformLcd.setVisible (multiMode);
@@ -1767,7 +1769,7 @@ void XivaEditor::resized()
      const float barSf = (float) topBarBounds.getHeight() / (float) TopBar::kDesignHeight;
      topBar.setVisible (true);
      topBar.setBounds (topBarBounds);
-     topBar.setModeTitle (uiMode == 1 ? "Multisampler" : (uiMode == 2 ? "SF2 player" : "Slicer"));
+     topBar.setModeTitle (uiMode == 1 ? "Multisampler" : (uiMode == 2 ? "SF2 player" : (uiMode == 3 ? "Granular player" : "Slicer")));
      const auto slots = TopBar::computeSlots (topBarBounds, barSf);
      transportBar.setBounds (slots.transport);
      headerBar.setBounds (slots.buttons);
@@ -2117,6 +2119,23 @@ void XivaEditor::resized()
     sfzPlayerDropdown.setVisible (false);
     sfzPlayerDropdown.setBounds ({});
 }
+ else if (uiMode == 3)
+ {
+     // GRAIN player layout: the granular panel is this tab's permanent content
+     if (grainPanel == nullptr)
+     {
+         grainPanel = std::make_unique<GranularPanel> (processor);
+         addChildComponent (*grainPanel);
+     }
+     const int gTop = frameTop;
+     const int gH   = juce::jmax (si (80), (frameBot - trimH) - frameTop);
+     grainPanel->setBounds (kFrameX, gTop, kFrameW, gH);
+     grainPanel->setVisible (true);
+     sfzDropdown.setVisible (false);  sfzDropdown.setBounds ({});
+     sfzPlayerDropdown.setVisible (false);  sfzPlayerDropdown.setBounds ({});
+     waveformView.setVisible (false);  waveformView.setBounds ({});
+     multisamplerEditor.setVisible (false);  multisamplerEditor.setBounds ({});
+ }
  else
  {
      // SF2-PLAYER layout (uiMode == 2)
@@ -2137,14 +2156,6 @@ void XivaEditor::resized()
  trimDialog->setBounds ({}); // hide trim bar — browser/mixer is covering the workspace
  else
  trimDialog->setBounds (trimCardRect);
- }
-
- if (grainPanel != nullptr)
- {
-     const bool showGrain = grainTabOpen && bench;
-     grainPanel->setVisible (showGrain);
-     if (showGrain)
-         grainPanel->setBounds (getLocalBounds().withTrimmedLeft (navRail.getWidth()).withTrimmedTop (topBarBounds.getBottom()));
  }
 
  if (shortcutsPanel.isVisible())
@@ -2168,27 +2179,17 @@ void XivaEditor::resized()
  pickOverlay->setBounds (getLocalBounds());
 }
 
-void XivaEditor::setGrainTab (bool open)
+void XivaEditor::showGrainTab()
 {
-    if (open == grainTabOpen) return;
-    if (open)
-    {
-        if (initBrowserOpen || activeSlot == SlotContent::Browser) toggleBrowserPanel();
-        else if (activeSlot == SlotContent::Mixer)                 toggleMixerPanel();
-        else if (activeSlot == SlotContent::Eq)                    toggleEqPanel();
+    if (initBrowserOpen || activeSlot == SlotContent::Browser) toggleBrowserPanel();
+    else if (activeSlot == SlotContent::Mixer)                 toggleMixerPanel();
+    else if (activeSlot == SlotContent::Eq)                    toggleEqPanel();
 #if XIVA_STANDALONE
-        else if (activeSlot == SlotContent::Seq)                   toggleSeqPanel();
+    else if (activeSlot == SlotContent::Seq)                   toggleSeqPanel();
 #endif
-        if (grainPanel == nullptr)
-        {
-            grainPanel = std::make_unique<GranularPanel> (processor);
-            addChildComponent (*grainPanel);
-        }
-    }
-    grainTabOpen = open;
+    setUiMode (3);
     resized();
     repaint();
-    syncNavRail();
 }
 
 void XivaEditor::syncNavRail()
@@ -2198,8 +2199,7 @@ void XivaEditor::syncNavRail()
     navRail.setPanelActive (NavRail::Mixer,   activeSlot == SlotContent::Mixer);
     navRail.setPanelActive (NavRail::Eq,      activeSlot == SlotContent::Eq);
     navRail.setPanelActive (NavRail::Seq,     activeSlot == SlotContent::Seq);
-    navRail.setPanelActive (NavRail::Grain,   grainTabOpen);
-    navRail.setPanelActive (NavRail::Settings, shortcutsPanel.isVisible());
+        navRail.setPanelActive (NavRail::Settings, shortcutsPanel.isVisible());
 }
 
 void XivaEditor::toggleMixerPanel()
@@ -2836,7 +2836,7 @@ void XivaEditor::loadUserSettings()
  else if (line.startsWith ("uiMode:"))
  {
  auto val = line.fromFirstOccurrenceOf (":", false, false).trim().getIntValue();
- uiMode = juce::jlimit (0, 2, val);
+ uiMode = juce::jlimit (0, 3, val);
  }
  }
  }
