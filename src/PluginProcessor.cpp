@@ -3144,6 +3144,42 @@ static inline float sanitiseSample (float x)
     return xivaSoftLimit (x);
 }
 
+/** Moves note messages on `channel` (and, when takeCh1, on channel 1) out of `b` and into the granular
+    player. Notes armed for / mapped to a transport action are left in the stream. */
+void XivaProcessor::routeToGranular (juce::MidiBuffer& b, int channel, bool takeCh1)
+{
+    auto isGrain = [&] (const juce::MidiMessage& m)
+    {
+        const int ch = m.getChannel();
+        if (ch == 0 || ! ((channel > 0 && ch == channel) || (takeCh1 && ch == 1))) return false;
+        if (! (m.isNoteOn() || m.isNoteOff() || m.isAllNotesOff() || m.isAllSoundOff())) return false;
+       #if XIVA_STANDALONE
+        if (m.isNoteOn() && sequencer.transportMidi.claims (m)) return false;
+       #endif
+        return true;
+    };
+
+    bool any = false;
+    for (const auto meta : b)
+        if (isGrain (meta.getMessage())) { any = true; break; }
+    if (! any) return;
+
+    granularMidiScratch.clear();
+    for (const auto meta : b)
+    {
+        const auto m = meta.getMessage();
+        if (isGrain (m))
+        {
+            if (m.isNoteOn())       granular.noteOn  (m.getNoteNumber(), m.getFloatVelocity());
+            else if (m.isNoteOff()) granular.noteOff (m.getNoteNumber());
+            else                    granular.allNotesOff();
+            continue;
+        }
+        granularMidiScratch.addEvent (m, meta.samplePosition);
+    }
+    b.swapWith (granularMidiScratch);
+}
+
 void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                                             juce::MidiBuffer& midi)
 {
@@ -3225,49 +3261,19 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         }
     }
 
-    // ── Granular player routing ───────────────────────────────────────────────
-    // Runs after the MIDI-learn publish above, so learning still sees every note.
-    //  - its own channel (granularChannel, never 1): notes go to the granular player
-    //  - channel 1 while the Grain tab is open: the live keyboard plays the granular player
-    // Only note messages are taken; controllers, pitch bend etc. stay in the stream. Notes that are
-    // armed for / mapped to a transport action are left alone so transport MIDI learn keeps working.
+    // ── Granular player: live keyboard follows the Grain tab ───────────────────
+    // While the Grain tab is open, plain channel-1 notes play the granular player instead of the
+    // selected track (unless the selected track already is the GRAIN track - then the normal
+    // selected-track routing below sends them to the granular channel so they can be recorded).
+    // Runs after the MIDI-learn publish above; notes armed for / mapped to a transport action stay put.
     {
-        const int  gch    = granularChannel.load (std::memory_order_relaxed);
-        const bool follow = activeUiTab.load (std::memory_order_relaxed) == 3;
+        bool follow = activeUiTab.load (std::memory_order_relaxed) == 3;
+       #if XIVA_STANDALONE
+        if (follow && sequencer.getSelectedLiveTarget().player == LiveTargetPlayer::granular) follow = false;
+       #endif
         if (granularWasFollowing && ! follow) granular.allNotesOff();   // leaving the tab: release held grain notes
         granularWasFollowing = follow;
-
-        auto isGrainNote = [&] (const juce::MidiMessage& m)
-        {
-            const int ch = m.getChannel();
-            if (ch == 0 || ! (ch == gch || (follow && ch == 1))) return false;
-            if (! (m.isNoteOn() || m.isNoteOff() || m.isAllNotesOff() || m.isAllSoundOff())) return false;
-           #if XIVA_STANDALONE
-            if (m.isNoteOn() && sequencer.transportMidi.claims (m)) return false;
-           #endif
-            return true;
-        };
-
-        bool any = false;
-        for (const auto meta : midi)
-            if (isGrainNote (meta.getMessage())) { any = true; break; }
-        if (any)
-        {
-            granularMidiScratch.clear();
-            for (const auto meta : midi)
-            {
-                const auto m = meta.getMessage();
-                if (isGrainNote (m))
-                {
-                    if (m.isNoteOn())            granular.noteOn  (m.getNoteNumber(), m.getFloatVelocity());
-                    else if (m.isNoteOff())      granular.noteOff (m.getNoteNumber());
-                    else                         granular.allNotesOff();
-                    continue;
-                }
-                granularMidiScratch.addEvent (m, meta.samplePosition);
-            }
-            midi.swapWith (granularMidiScratch);
-        }
+        if (follow) routeToGranular (midi, 0, true);
     }
 
     // ── Poll global EQ param changes (per-instance cache) ──────────────────────
