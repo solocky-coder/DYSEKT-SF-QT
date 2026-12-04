@@ -10,7 +10,7 @@
 #include <vector>
 #include <algorithm>
 
-enum class TrackType { MainSlice, ChromaticSlice, SfPlayer, Audio, NetworkMidi };
+enum class TrackType { MainSlice, ChromaticSlice, SfPlayer, Audio, NetworkMidi, Granular };
 
 struct ClipSlot
 {
@@ -145,6 +145,7 @@ struct SequencerTrack
 
     static std::shared_ptr<SequencerTrack> makeMain() { auto t = std::make_shared<SequencerTrack>(); t->type = TrackType::MainSlice; t->name = "MAIN"; t->colour = juce::Colour (0xFF25D9D9); return t; }
     static std::shared_ptr<SequencerTrack> makeChromatic (int sliceIdxIn, int chromaticChannel, const juce::String& sliceName, juce::Colour sliceColour) { auto t = std::make_shared<SequencerTrack>(); t->type = TrackType::ChromaticSlice; t->sliceIdx = sliceIdxIn; t->midiChannel.store (chromaticChannel - 1); t->name = sliceName.isEmpty() ? ("CHROM " + juce::String (sliceIdxIn + 1)) : sliceName; t->colour = sliceColour; return t; }
+    static std::shared_ptr<SequencerTrack> makeGranular (int ch0, juce::Colour c) { auto t = std::make_shared<SequencerTrack>(); t->type = TrackType::Granular; t->midiChannel.store (ch0); t->name = "GRAIN"; t->colour = c; return t; }
     static std::shared_ptr<SequencerTrack> makeSfPlayer (const Sf2PresetInfo& p, juce::Colour c) { auto t = std::make_shared<SequencerTrack>(); t->type = TrackType::SfPlayer; t->preset = p; t->midiChannel.store (15); t->name = p.name; t->colour = c; return t; }
     static std::shared_ptr<SequencerTrack> makeSfzInstrument (const juce::String& n, juce::Colour c) { Sf2PresetInfo p; p.name = n; p.bank = 0; p.preset = 0; auto t = std::make_shared<SequencerTrack>(); t->type = TrackType::SfPlayer; t->preset = p; t->isSfzInstrument = true; t->midiChannel.store (15); t->name = n; t->colour = c; return t; }
     static std::shared_ptr<SequencerTrack> makeSfzLayer (const juce::String& n, juce::Colour c, int midiChannel0Based, int loKey, int hiKey)

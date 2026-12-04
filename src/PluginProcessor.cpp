@@ -4062,6 +4062,7 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             case LiveTargetPlayer::sf2:  needsSf2Reset = true; break;
             case LiveTargetPlayer::sfz:  needsSfzReset = true; break;
             case LiveTargetPlayer::network: break;
+            case LiveTargetPlayer::granular: granular.allNotesOff(); break;
             case LiveTargetPlayer::none: break;
         }
     }
@@ -4277,7 +4278,11 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         if (sfzTrackMask != 0)
             sfzPlayer2ChannelMask.fetch_or (sfzTrackMask, std::memory_order_relaxed);
     }
+    // Granular channel: live input to the GRAIN track and sequencer playback both arrive here, after the
+    // sequencer has recorded the live notes. Take them out of every buffer the other players read.
+    routeToGranular (standaloneSfLiveInput, granularChannel.load (std::memory_order_relaxed), false);
 #endif
+    routeToGranular (midi, granularChannel.load (std::memory_order_relaxed), false);
 
     processMidi (midi);
 
@@ -5670,7 +5675,8 @@ void XivaProcessor::loadGranularState()
     f ("position", p.position); f ("jitter", p.jitter); f ("grainMs", p.grainMs); f ("density", p.density);
     f ("tune", p.tuneSemis); f ("spread", p.spread); f ("shape", p.shape); f ("stereo", p.stereo);
     f ("volumeDb", p.volumeDb); f ("pan", p.pan); f ("attackMs", p.attackMs); f ("releaseMs", p.releaseMs);
-    granularChannel.store (juce::jlimit (2, 16, (int) node.getProperty ("channel", 16)));
+    granularChannel.store (juce::jlimit (2, 15, (int) node.getProperty ("channel", 14)));
+    sequencer.addGranularTrack (granularChannel.load() - 1, juce::Colour (0xFFFFAB1A));
     granularSourceMode = (int) node.getProperty ("sourceMode", 1);
     granularSourcePath = node.getProperty ("sourcePath", "").toString();
     granularHeldSample.reset();

@@ -798,6 +798,7 @@ private:
             case TrackType::SfPlayer:       return "SOUNDFONT PROGRAM";
             case TrackType::NetworkMidi:    return "NETWORK MIDI";
             case TrackType::Audio:          return "AUDIO";
+            case TrackType::Granular:       return "GRANULAR PLAYER";
         }
         return {};
     }

@@ -22,11 +22,11 @@ public:
         setupButton (loadButton,   "Load file...");
         setupButton (slicerButton, "Use slicer sample");
         addAndMakeVisible (channelBox);
-        for (int c = 2; c <= 16; ++c) channelBox.addItem ("MIDI channel " + juce::String (c), c);
+        for (int c = 2; c <= 15; ++c) channelBox.addItem ("MIDI channel " + juce::String (c), c);
         channelBox.setSelectedId (proc.granularChannel.load(), juce::dontSendNotification);
         channelBox.setTooltip ("The granular player always answers on this channel. While this tab is open it also plays "
                                "from the live keyboard on channel 1.");
-        channelBox.onChange = [this] { proc.granularChannel.store (channelBox.getSelectedId()); repaint(); };
+        channelBox.onChange = [this] { proc.granularChannel.store (channelBox.getSelectedId()); proc.sequencer.setGranularChannel (channelBox.getSelectedId() - 1); repaint(); };
 
         loadButton.onClick = [this]
         {
@@ -56,6 +56,7 @@ public:
         addKnob (kRelease,   "RELEASE",  g.releaseMs, 5.0, 5000.0, 1.0,  " ms", 0, 0.35);
 
         setSize (820, 520);
+        proc.sequencer.addGranularTrack (proc.granularChannel.load() - 1, juce::Colour (0xFFFFAB1A));   // the GRAIN arranger track
         proc.refreshGranularSource();
         rebuildPeaks();
         startTimerHz (30);

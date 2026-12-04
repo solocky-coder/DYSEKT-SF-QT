@@ -826,12 +826,13 @@ public:
     // Independent of the slicer and the SF2/SFZ players. Answers on its own MIDI channel
     // (default 16, never 1), and takes the live channel-1 keyboard only while the Grain tab is open.
     GranularPlayer granular;
-    std::atomic<int>  granularChannel { 16 };
+    std::atomic<int>  granularChannel { 14 };   // 2..15 (16 is the count-in click)
     bool              granularWasFollowing = false;   // audio thread: was ch1 routed to the granular player last block
     int           granularSourceMode = 1;          // 0 = own file, 1 = the slicer's sample
     juce::String  granularSourcePath;              // own file (mode 0)
     juce::String  granularSourceName;              // shown in the UI
     juce::MidiBuffer granularMidiScratch;
+    void routeToGranular (juce::MidiBuffer& b, int channel, bool takeCh1);
     std::shared_ptr<const SampleData::DecodedSample> granularHeldSample;   // keeps the buffer alive
     void loadGranularFile (const juce::File& file);      // message thread
     void useSlicerSampleForGranular();                   // message thread

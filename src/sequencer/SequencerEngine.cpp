@@ -227,6 +227,7 @@ struct SequencerEngine::Impl
             case TrackType::ChromaticSlice: return t.midiChannel.load (std::memory_order_relaxed) + 1;
             case TrackType::SfPlayer:       return t.midiChannel.load (std::memory_order_relaxed) + 1;
             case TrackType::NetworkMidi: return (t.midiChannel.load()&15)+1;
+            case TrackType::Granular:       return (t.midiChannel.load (std::memory_order_relaxed) & 15) + 1;
         }
         return 1;
     }
@@ -990,6 +991,24 @@ void SequencerEngine::addSfzTrack (const juce::String& name, int midiChannel0Bas
     impl->publishTracks (std::move (next));
 }
 
+void SequencerEngine::addGranularTrack (int midiChannel0Based, juce::Colour colour)
+{
+    const int ch = juce::jlimit (0, 15, midiChannel0Based);
+    auto current = impl->getTracks();
+    for (auto& t : *current)
+        if (t->type == TrackType::Granular) { t->midiChannel.store (ch, std::memory_order_relaxed); return; }
+    auto next = std::make_shared<Impl::TrackList> (*current);
+    next->push_back (SequencerTrack::makeGranular (ch, colour));
+    impl->publishTracks (std::move (next));
+}
+
+void SequencerEngine::setGranularChannel (int midiChannel0Based)
+{
+    const int ch = juce::jlimit (0, 15, midiChannel0Based);
+    for (auto& t : *impl->getTracks())
+        if (t->type == TrackType::Granular) t->midiChannel.store (ch, std::memory_order_relaxed);
+}
+
 void SequencerEngine::removeSfzTrack()
 {
     auto current = impl->getTracks();
@@ -1330,6 +1349,10 @@ void SequencerEngine::setSelectedTrack (int trackIndex) noexcept
             case TrackType::SfPlayer:
                 target.player = t.isSfzInstrument ? LiveTargetPlayer::sfz
                                                    : LiveTargetPlayer::sf2;
+                break;
+
+            case TrackType::Granular:
+                target.player = LiveTargetPlayer::granular;
                 break;
         }
     }

@@ -7,7 +7,7 @@
 #include <memory>
 #include <vector>
 
-enum class LiveTargetPlayer { none, slicer, sf2, sfz, network };
+enum class LiveTargetPlayer { none, slicer, sf2, sfz, network, granular };
 struct SelectedLiveTarget { LiveTargetPlayer player = LiveTargetPlayer::none; int midiChannel = 0; };
 
 struct SequencerTrackInfo
@@ -82,6 +82,8 @@ public:
     void addSfTrack(const Sf2PresetInfo& preset, juce::Colour colour); void removeSfTrack(int trackIndex); void rebuildSfTracks(const std::vector<Sf2PresetInfo>& presets, const juce::Colour* palette, int paletteSize);
     void addOrUpdateSfTrackOnChannel(const Sf2PresetInfo& preset, int midiChannel0Based, juce::Colour colour);
     void addSfzTrack(const juce::String& name, int midiChannel0Based, juce::Colour colour); void removeSfzTrack();
+    /** Single GRAIN track for the granular player (idempotent); setGranularChannel keeps it on the player's channel. */
+    void addGranularTrack (int midiChannel0Based, juce::Colour colour); void setGranularChannel (int midiChannel0Based);
     /** Makes the SFZ instrument track's child tracks match the given layers (one child per
         layer, in note order, nested under the SFZ track), within the 64-track project budget.
         Non-layer tracks and clip-bearing layers take priority; stale clip-bearing layers are

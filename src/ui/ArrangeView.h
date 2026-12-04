@@ -1895,6 +1895,7 @@ private:
                     liveCh = 1;  // slicer always responds on ch 1
                     break;
                 case TrackType::ChromaticSlice:
+                case TrackType::Granular:
                     liveCh = info.midiChannel + 1;  // stored 0-based
                     break;
                 case TrackType::SfPlayer:
@@ -3207,6 +3208,7 @@ private:
                 case TrackType::SfPlayer:       badge = "SF"; break;
                 case TrackType::Audio:          badge = "AU"; break;
                 case TrackType::NetworkMidi:    badge = "NET"; break;
+                case TrackType::Granular:       badge = "GR"; break;
             }
             g.setFont (juce::Font (10.f));
             g.setColour (juce::Colours::white.withAlpha (0.55f));
