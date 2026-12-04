@@ -21,10 +21,12 @@ public:
         };
         setupButton (loadButton,   "Load file...");
         setupButton (slicerButton, "Use slicer sample");
-        setupButton (keyboardButton, "Play from keyboard");
-        keyboardButton.setClickingTogglesState (true);
-        keyboardButton.setTooltip ("On: notes you play (MIDI channel 1) go to the granular player instead of the "
-                                   "selected track. Off: the granular player only answers on MIDI channel 16.");
+        addAndMakeVisible (channelBox);
+        for (int c = 2; c <= 16; ++c) channelBox.addItem ("MIDI channel " + juce::String (c), c);
+        channelBox.setSelectedId (proc.granularChannel.load(), juce::dontSendNotification);
+        channelBox.setTooltip ("The granular player always answers on this channel. While this tab is open it also plays "
+                               "from the live keyboard on channel 1.");
+        channelBox.onChange = [this] { proc.granularChannel.store (channelBox.getSelectedId()); repaint(); };
 
         loadButton.onClick = [this]
         {
@@ -38,7 +40,6 @@ public:
                                   });
         };
         slicerButton.onClick   = [this] { proc.useSlicerSampleForGranular(); rebuildPeaks(); repaint(); };
-        keyboardButton.onClick = [this] { proc.granularKeyboard.store (keyboardButton.getToggleState()); };
 
         auto& g = proc.granular.params;
         addKnob (kPosition,  "POSITION", g.position,  0.0, 1.0,   0.001, "",    2);
@@ -56,7 +57,6 @@ public:
 
         setSize (820, 520);
         proc.refreshGranularSource();
-        keyboardButton.setToggleState (proc.granularKeyboard.load(), juce::dontSendNotification);
         rebuildPeaks();
         startTimerHz (30);
     }
@@ -131,9 +131,23 @@ public:
 
         g.setColour (juce::Colour (0xff6d6857));
         g.setFont (juce::FontOptions (11.0f));
-        g.drawText ("Voices: " + juce::String (proc.granular.getActiveVoiceCount())
-                    + "   |   MIDI channel 16, or channel 1 with \"Play from keyboard\"   |   click or drag the waveform to set the position",
-                    16, getHeight() - 24, getWidth() - 32, 16, juce::Justification::centredLeft);
+        {
+            const int gc = proc.granularChannel.load();
+            const uint32_t bit = 1u << gc;
+            juce::String warn;
+            if (proc.sfPlayerChannelMask.load() & bit)            warn = "   |   channel " + juce::String (gc) + " is also used by the SF2 player";
+            else if (proc.chromaticSliceChannelMask.load() & bit) warn = "   |   channel " + juce::String (gc) + " is also used by a chromatic slice";
+            else if (proc.sfzPlayer2ChannelMask.load() & bit)     warn = "   |   channel " + juce::String (gc) + " is also used by the Multisampler";
+            g.drawText ("Voices: " + juce::String (proc.granular.getActiveVoiceCount())
+                        + "   |   plays on MIDI channel " + juce::String (gc) + " and on channel 1 while this tab is open"
+                        + "   |   click or drag the waveform to set the position",
+                        16, getHeight() - 24, getWidth() - 32, 16, juce::Justification::centredLeft);
+            if (warn.isNotEmpty())
+            {
+                g.setColour (juce::Colour (0xffe8602c));
+                g.drawText (warn.substring (7), 16, getHeight() - 42, getWidth() - 32, 16, juce::Justification::centredLeft);
+            }
+        }
     }
 
     void resized() override
@@ -145,7 +159,7 @@ public:
         buttons.removeFromLeft (8);
         slicerButton.setBounds (buttons.removeFromLeft (150));
         buttons.removeFromLeft (8);
-        keyboardButton.setBounds (buttons.removeFromLeft (160));
+        channelBox.setBounds (buttons.removeFromLeft (160));
         r.removeFromTop (10);
         waveArea = r.removeFromTop (170);
         r.removeFromTop (14);
@@ -245,14 +259,16 @@ private:
             if (k.target != nullptr && std::abs (k.slider.getValue() - (double) k.target->load()) > 1.0e-4
                 && ! k.slider.isMouseButtonDown())
                 k.slider.setValue (k.target->load(), juce::dontSendNotification);
-        keyboardButton.setToggleState (proc.granularKeyboard.load(), juce::dontSendNotification);
+        if (channelBox.getSelectedId() != proc.granularChannel.load())
+            channelBox.setSelectedId (proc.granularChannel.load(), juce::dontSendNotification);
 
         repaint (waveArea);
         repaint (0, getHeight() - 26, getWidth(), 24);
     }
 
     XivaProcessor& proc;
-    juce::TextButton loadButton, slicerButton, keyboardButton;
+    juce::TextButton loadButton, slicerButton;
+    juce::ComboBox   channelBox;
     std::array<Knob, kNumKnobs> knobs;
     std::unique_ptr<juce::FileChooser> chooser;
     std::vector<std::pair<float, float>> peaks;

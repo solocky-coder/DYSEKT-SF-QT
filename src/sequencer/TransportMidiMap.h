@@ -59,6 +59,16 @@ public:
         XivaPaths::appDataDir().getChildFile ("transport-midi.json").replaceWithText (juce::JSON::toString (juce::var (o)));
     }
 
+    /** True if this note-on is armed for learning or mapped to a transport action. */
+    bool claims (const juce::MidiMessage& m) const noexcept
+    {
+        if (! m.isNoteOn()) return false;
+        const int enc = (1 << 16) | ((m.getChannel() - 1) << 8) | m.getNoteNumber();
+        if (armed.load (std::memory_order_relaxed) >= 0) return true;
+        for (const auto& o : map) if (o.load (std::memory_order_relaxed) == enc) return true;
+        return false;
+    }
+
     // ── Audio thread ─────────────────────────────────────────────────────────
     /** Learns or triggers. `fire(action)` is called for every matching press. */
     template <typename Fn>

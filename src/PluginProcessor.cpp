@@ -3191,36 +3191,6 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         midi.swapWith (recMidiFiltered);
     }
 
-    // Granular player: MIDI channel 16 (and channel 1 while "keyboard" is on) goes to the
-    // granular player and is taken out of the stream so nothing else plays it too.
-    {
-        const bool kb = granularKeyboard.load (std::memory_order_relaxed);
-        bool anyForGranular = false;
-        for (const auto meta : midi)
-        {
-            const int ch = meta.getMessage().getChannel();
-            if (ch == kGranularChannel || (kb && ch == 1)) { anyForGranular = true; break; }
-        }
-        if (anyForGranular)
-        {
-            granularMidiScratch.clear();
-            for (const auto meta : midi)
-            {
-                const auto m  = meta.getMessage();
-                const int  ch = m.getChannel();
-                if (ch == kGranularChannel || (kb && ch == 1))
-                {
-                    if (m.isNoteOn())            granular.noteOn  (m.getNoteNumber(), m.getFloatVelocity());
-                    else if (m.isNoteOff())      granular.noteOff (m.getNoteNumber());
-                    else if (m.isAllNotesOff() || m.isAllSoundOff()) granular.allNotesOff();
-                    continue;
-                }
-                granularMidiScratch.addEvent (m, meta.samplePosition);
-            }
-            midi.swapWith (granularMidiScratch);
-        }
-    }
-
     // NOTE: a prior "TEMP diagnostic" here built a juce::String per MIDI
     // event and wrote it to disk via crashLogger.log() on every block that
     // had any MIDI at all. Both the String concatenation (heap allocation)
@@ -3252,6 +3222,51 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                                                          (uint8_t) msg.getNoteNumber(),
                                                          (uint8_t) msg.getVelocity()),
                                     std::memory_order_release);
+        }
+    }
+
+    // ── Granular player routing ───────────────────────────────────────────────
+    // Runs after the MIDI-learn publish above, so learning still sees every note.
+    //  - its own channel (granularChannel, never 1): notes go to the granular player
+    //  - channel 1 while the Grain tab is open: the live keyboard plays the granular player
+    // Only note messages are taken; controllers, pitch bend etc. stay in the stream. Notes that are
+    // armed for / mapped to a transport action are left alone so transport MIDI learn keeps working.
+    {
+        const int  gch    = granularChannel.load (std::memory_order_relaxed);
+        const bool follow = activeUiTab.load (std::memory_order_relaxed) == 3;
+        if (granularWasFollowing && ! follow) granular.allNotesOff();   // leaving the tab: release held grain notes
+        granularWasFollowing = follow;
+
+        auto isGrainNote = [&] (const juce::MidiMessage& m)
+        {
+            const int ch = m.getChannel();
+            if (ch == 0 || ! (ch == gch || (follow && ch == 1))) return false;
+            if (! (m.isNoteOn() || m.isNoteOff() || m.isAllNotesOff() || m.isAllSoundOff())) return false;
+           #if XIVA_STANDALONE
+            if (m.isNoteOn() && sequencer.transportMidi.claims (m)) return false;
+           #endif
+            return true;
+        };
+
+        bool any = false;
+        for (const auto meta : midi)
+            if (isGrainNote (meta.getMessage())) { any = true; break; }
+        if (any)
+        {
+            granularMidiScratch.clear();
+            for (const auto meta : midi)
+            {
+                const auto m = meta.getMessage();
+                if (isGrainNote (m))
+                {
+                    if (m.isNoteOn())            granular.noteOn  (m.getNoteNumber(), m.getFloatVelocity());
+                    else if (m.isNoteOff())      granular.noteOff (m.getNoteNumber());
+                    else                         granular.allNotesOff();
+                    continue;
+                }
+                granularMidiScratch.addEvent (m, meta.samplePosition);
+            }
+            midi.swapWith (granularMidiScratch);
         }
     }
 
@@ -5641,7 +5656,7 @@ void XivaProcessor::saveGranularState()
     node.setProperty ("pan",       p.pan.load(),       nullptr);
     node.setProperty ("attackMs",  p.attackMs.load(),  nullptr);
     node.setProperty ("releaseMs", p.releaseMs.load(), nullptr);
-    node.setProperty ("keyboard",  granularKeyboard.load(), nullptr);
+    node.setProperty ("channel",   granularChannel.load(), nullptr);
     node.setProperty ("sourceMode", granularSourceMode, nullptr);
     node.setProperty ("sourcePath", granularSourcePath, nullptr);
 }
@@ -5655,7 +5670,7 @@ void XivaProcessor::loadGranularState()
     f ("position", p.position); f ("jitter", p.jitter); f ("grainMs", p.grainMs); f ("density", p.density);
     f ("tune", p.tuneSemis); f ("spread", p.spread); f ("shape", p.shape); f ("stereo", p.stereo);
     f ("volumeDb", p.volumeDb); f ("pan", p.pan); f ("attackMs", p.attackMs); f ("releaseMs", p.releaseMs);
-    granularKeyboard.store ((bool) node.getProperty ("keyboard", false));
+    granularChannel.store (juce::jlimit (2, 16, (int) node.getProperty ("channel", 16)));
     granularSourceMode = (int) node.getProperty ("sourceMode", 1);
     granularSourcePath = node.getProperty ("sourcePath", "").toString();
     granularHeldSample.reset();

@@ -823,11 +823,11 @@ public:
     SfzPlayer sfzPlayer;
 
     // ── Granular player ──────────────────────────────────────────────────────
-    // Independent of the slicer and the SF2/SFZ players. Plays on MIDI channel 16, and
-    // optionally takes the live channel-1 keyboard while "keyboard" is on.
-    static constexpr int kGranularChannel = 16;
+    // Independent of the slicer and the SF2/SFZ players. Answers on its own MIDI channel
+    // (default 16, never 1), and takes the live channel-1 keyboard only while the Grain tab is open.
     GranularPlayer granular;
-    std::atomic<bool> granularKeyboard { false };
+    std::atomic<int>  granularChannel { 16 };
+    bool              granularWasFollowing = false;   // audio thread: was ch1 routed to the granular player last block
     int           granularSourceMode = 1;          // 0 = own file, 1 = the slicer's sample
     juce::String  granularSourcePath;              // own file (mode 0)
     juce::String  granularSourceName;              // shown in the UI
