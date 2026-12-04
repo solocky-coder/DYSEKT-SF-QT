@@ -1765,9 +1765,9 @@ void SequencerEngine::processBlock (juce::MidiBuffer& outMidi, const juce::MidiB
         const int64_t beatTicks = MidiClip::kPPQ;
 
         // Emit one internal metronome trigger at every quarter-note boundary.
-        // Channel 16 is reserved by the engine for this private transport
-        // signal; PluginProcessor consumes it into an audio click and never
-        // routes it to a musical destination.
+        // The click is a private SysEx trigger (XivaClick, no MIDI channel);
+        // PluginProcessor consumes it into an audio click and never routes
+        // it to a musical destination.
         while ((int64_t) impl->countInNextBeat * beatTicks < blockEndElapsed
                && (int64_t) impl->countInNextBeat * beatTicks < (int64_t) (impl->countInRemainingTicks.load() + blockStartElapsed))
         {
@@ -1778,8 +1778,7 @@ void SequencerEngine::processBlock (juce::MidiBuffer& outMidi, const juce::MidiB
                     (int) std::llround ((double) (clickTick - blockStartElapsed) / ticksPerSample));
                 const int barBeat = impl->countInNextBeat % 4;
                 const int velocity = (barBeat == 0) ? 120 : 92;
-                outMidi.addEvent (juce::MidiMessage::noteOn (16, 37, (juce::uint8) velocity),
-                                  sampleOffset);
+                outMidi.addEvent (XivaClick::make (velocity >= 110), sampleOffset);
             }
             ++impl->countInNextBeat;
         }
@@ -1812,7 +1811,7 @@ void SequencerEngine::processBlock (juce::MidiBuffer& outMidi, const juce::MidiB
     const int64_t loopLength = juce::jmax ((int64_t) MidiClip::kPPQ, loopEnd - loopStart);
 
     // Metronome: one click per quarter note while the transport runs (the count-in has its own).
-    // Same private channel-16 trigger as the count-in; PluginProcessor turns it into an audio click.
+    // Same private click trigger as the count-in (XivaClick); PluginProcessor turns it into an audio click.
     if (impl->metronomeOn.load (std::memory_order_relaxed))
     {
         const int64_t beatTicks = MidiClip::kPPQ;
@@ -1823,7 +1822,7 @@ void SequencerEngine::processBlock (juce::MidiBuffer& outMidi, const juce::MidiB
             {
                 const int pos = juce::jlimit (0, numSamples - 1,
                     (int) std::llround (offsetSamples + ((double) (k * beatTicks) - fromTick) / ticksPerSample));
-                outMidi.addEvent (juce::MidiMessage::noteOn (16, 37, (juce::uint8) ((k % 4) == 0 ? 120 : 92)), pos);
+                outMidi.addEvent (XivaClick::make ((k % 4) == 0), pos);
             }
         };
         const double tickEnd = impl->currentTick + ticksPerSample * numSamples;

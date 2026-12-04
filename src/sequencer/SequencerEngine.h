@@ -7,6 +7,28 @@
 #include <memory>
 #include <vector>
 
+/** Private metronome / count-in click trigger. It travels in the sequencer's MIDI output as a
+    manufacturer-private SysEx message (not a channel message), so it never occupies a MIDI channel.
+    PluginProcessor consumes it and renders the audio click; nothing else ever sees it. */
+namespace XivaClick
+{
+    inline juce::MidiMessage make (bool accent)
+    {
+        const juce::uint8 d[] = { 0x7D, 'X', 'C', (juce::uint8) (accent ? 1 : 0) };   // 0x7D = non-commercial/private
+        return juce::MidiMessage::createSysExMessage (d, (int) sizeof (d));
+    }
+
+    /** True if m is a click trigger; accent receives the bar-downbeat flag. */
+    inline bool parse (const juce::MidiMessage& m, bool& accent)
+    {
+        if (! m.isSysEx() || m.getSysExDataSize() != 4) return false;
+        const auto* d = m.getSysExData();
+        if (d[0] != 0x7D || d[1] != 'X' || d[2] != 'C') return false;
+        accent = d[3] != 0;
+        return true;
+    }
+}
+
 enum class LiveTargetPlayer { none, slicer, sf2, sfz, network, granular };
 struct SelectedLiveTarget { LiveTargetPlayer player = LiveTargetPlayer::none; int midiChannel = 0; };
 

@@ -4199,15 +4199,16 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             {
                 const auto msg = meta.getMessage();
 
-                // Channel 16 note-on is a private count-in click trigger.
+                // The private click trigger (XivaClick SysEx, no MIDI channel).
                 // Consume it here rather than allowing it into any musical
                 // MIDI destination. Accent the first beat of every bar.
-                if (msg.getChannel() == 16 && msg.isNoteOn())
+                bool clickAccent = false;
+                if (XivaClick::parse (msg, clickAccent))
                 {
                     const int clickLength = juce::jmax (1, (int) std::round (0.055 * currentSampleRate));
                     countInClickSamplesLeft = clickLength;
                     countInClickPhase = 0.0f;
-                    countInClickGain = (msg.getVelocity() >= 110 ? 0.5f : 0.35f) * sequencer.getMetronomeVolume();
+                    countInClickGain = (clickAccent ? 0.5f : 0.35f) * sequencer.getMetronomeVolume();
                     continue;
                 }
 
