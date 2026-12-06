@@ -105,7 +105,7 @@ public:
     void addOrUpdateSfTrackOnChannel(const Sf2PresetInfo& preset, int midiChannel0Based, juce::Colour colour);
     void addSfzTrack(const juce::String& name, int midiChannel0Based, juce::Colour colour); void removeSfzTrack();
     /** Single GRAIN track for the granular player (idempotent); setGranularChannel keeps it on the player's channel. */
-    void addGranularTrack (int midiChannel0Based, juce::Colour colour); void setGranularChannel (int midiChannel0Based);
+    void addGranularTrack (int midiChannel0Based, juce::Colour colour); void removeGranularTrack(); void setGranularChannel (int midiChannel0Based);
     /** Makes the SFZ instrument track's child tracks match the given layers (one child per
         layer, in note order, nested under the SFZ track), within the 64-track project budget.
         Non-layer tracks and clip-bearing layers take priority; stale clip-bearing layers are

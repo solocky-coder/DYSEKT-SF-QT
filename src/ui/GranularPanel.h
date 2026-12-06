@@ -234,7 +234,6 @@ public:
         add (kPan,      "PAN",      g.pan,       -1.0, 1.0,   0.0,  "",     2, -1.0, true);
 
         setSize (820, 520);
-        proc.sequencer.addGranularTrack (proc.granularChannel.load() - 1, juce::Colour (0xFFFFAB1A));   // the GRAIN arranger track
         proc.refreshGranularSource();
         rebuildPeaks();
         for (auto& k : knobs) k->syncFromTarget();

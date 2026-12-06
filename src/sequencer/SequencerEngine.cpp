@@ -1002,6 +1002,20 @@ void SequencerEngine::addGranularTrack (int midiChannel0Based, juce::Colour colo
     impl->publishTracks (std::move (next));
 }
 
+void SequencerEngine::removeGranularTrack()
+{
+    auto current = impl->getTracks();
+    auto next = std::make_shared<Impl::TrackList>();
+    next->reserve (current->size());
+    bool removedAny = false;
+    for (auto& t : *current)
+    {
+        if (t->type == TrackType::Granular) { removedAny = true; continue; }
+        next->push_back (t);
+    }
+    if (removedAny) impl->publishTracks (std::move (next));
+}
+
 void SequencerEngine::setGranularChannel (int midiChannel0Based)
 {
     const int ch = juce::jlimit (0, 15, midiChannel0Based);

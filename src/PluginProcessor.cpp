@@ -5620,6 +5620,7 @@ void XivaProcessor::loadGranularFile (const juce::File& file)
     granularSourcePath = file.getFullPathName();
     granularSourceName = file.getFileName();
     granular.setSource (aliasBuffer (held), currentSampleRate > 0 ? currentSampleRate : 44100.0);
+    syncGranularTrack();
 }
 
 void XivaProcessor::useSlicerSampleForGranular()
@@ -5638,18 +5639,29 @@ void XivaProcessor::refreshGranularSource()
         {
             const juce::File f (granularSourcePath);
             if (f.existsAsFile()) loadGranularFile (f);
+            if (granularHeldSample == nullptr) granularSourcePath = {};   // unreadable: don't retry every tick
         }
         else if (granularHeldSample != nullptr && ! granular.hasSampleLoaded())
             granular.setSource (aliasBuffer (granularHeldSample), currentSampleRate > 0 ? currentSampleRate : 44100.0);
+        syncGranularTrack();
         return;
     }
 
     auto snap = sampleData.getSnapshot();
-    if (snap == granularHeldSample) return;
+    if (snap == granularHeldSample) { syncGranularTrack(); return; }
     granularHeldSample = snap;
     granularSourceName = snap != nullptr ? snap->fileName : juce::String();
     granular.setSource (snap != nullptr ? aliasBuffer (snap) : nullptr,
                         currentSampleRate > 0 ? currentSampleRate : 44100.0);
+    syncGranularTrack();
+}
+
+void XivaProcessor::syncGranularTrack()
+{
+    if (granularHeldSample != nullptr)
+        sequencer.addGranularTrack (granularChannel.load() - 1, juce::Colour (0xFFFFAB1A));
+    else
+        sequencer.removeGranularTrack();
 }
 
 void XivaProcessor::saveGranularState()
@@ -5683,8 +5695,7 @@ void XivaProcessor::loadGranularState()
     f ("tune", p.tuneSemis); f ("spread", p.spread); f ("shape", p.shape); f ("stereo", p.stereo);
     f ("volumeDb", p.volumeDb); f ("pan", p.pan); f ("attackMs", p.attackMs); f ("releaseMs", p.releaseMs);
     granularChannel.store (juce::jlimit (2, 15, (int) node.getProperty ("channel", 14)));
-    sequencer.addGranularTrack (granularChannel.load() - 1, juce::Colour (0xFFFFAB1A));
-    granularSourceMode = (int) node.getProperty ("sourceMode", 1);
+    granularSourceMode = (int) node.getProperty ("sourceMode", 0);
     granularSourcePath = node.getProperty ("sourcePath", "").toString();
     granularHeldSample.reset();
     refreshGranularSource();

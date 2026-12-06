@@ -828,7 +828,7 @@ public:
     GranularPlayer granular;
     std::atomic<int>  granularChannel { 14 };   // 2..15 (16 is the count-in click)
     bool              granularWasFollowing = false;   // audio thread: was ch1 routed to the granular player last block
-    int           granularSourceMode = 1;          // 0 = own file, 1 = the slicer's sample
+    int           granularSourceMode = 0;          // 0 = own file, 1 = the slicer's sample
     juce::String  granularSourcePath;              // own file (mode 0)
     juce::String  granularSourceName;              // shown in the UI
     juce::MidiBuffer granularMidiScratch;
@@ -836,6 +836,7 @@ public:
     std::shared_ptr<const SampleData::DecodedSample> granularHeldSample;   // keeps the buffer alive
     void loadGranularFile (const juce::File& file);      // message thread
     void useSlicerSampleForGranular();                   // message thread
+    void syncGranularTrack();                            // GRAIN arranger track exists only while a sample is loaded
     void refreshGranularSource();                        // message thread, cheap; follows slicer changes
     void saveGranularState();                            // before getStateInformation
     void loadGranularState();                            // after setStateInformation

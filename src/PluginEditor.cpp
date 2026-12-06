@@ -2424,6 +2424,7 @@ bool XivaEditor::keyPressed (const juce::KeyPress& key)
 
 void XivaEditor::timerCallback()
 {
+ processor.refreshGranularSource();   // keeps the GRAIN arranger track in step with the granular sample
  if (navRail.isVisible()) syncNavRail();
  bool uiChanged = false, viewportChanged = false;
  const bool previewActive = waveformView.hasActiveSlicePreview();
