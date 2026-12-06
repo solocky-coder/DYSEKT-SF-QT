@@ -114,6 +114,27 @@ public:
         return n;
     }
 
+    //── UI hooks (lock-free) ──────────────────────────────────────────────────
+    /** Message thread: ask for a note on/off; the audio thread applies it at the start of the next block. */
+    void uiNote (int note, bool on)
+    {
+        const uint32_t h = qHead.load (std::memory_order_relaxed);
+        qBuf[h & 31].store (on ? note + 1 : -(note + 1), std::memory_order_relaxed);
+        qHead.store (h + 1, std::memory_order_release);
+    }
+
+    int   getVoiceNote  (int i) const noexcept { return uiVoiceNote[(size_t) i].load (std::memory_order_relaxed); }   // -1 = idle
+    float getVoiceLevel (int i) const noexcept { return uiVoiceLevel[(size_t) i].load (std::memory_order_relaxed); }
+    uint32_t getGrainStamp() const noexcept { return grainStamp.load (std::memory_order_relaxed); }
+    /** Recent grain log (32 entries): start position and length as fractions of the source, plus its sequence number. */
+    bool getGrainLog (int idx, float& pos, float& lenFrac, uint32_t& seq) const noexcept
+    {
+        seq = grainSeq[(size_t) idx].load (std::memory_order_relaxed);
+        pos = grainPos[(size_t) idx].load (std::memory_order_relaxed);
+        lenFrac = grainLen[(size_t) idx].load (std::memory_order_relaxed);
+        return seq != 0;
+    }
+
     /** Playback position (0..1) of the most recent grain start, for the UI. */
     float getDisplayPosition() const noexcept { return displayPos.load (std::memory_order_relaxed); }
 
@@ -121,6 +142,8 @@ public:
     /** Adds the granular output to `out` (does not clear it). */
     void process (juce::AudioBuffer<float>& out, int startSample, int numSamples)
     {
+        drainUiNotes();
+        publishUi();
         if (numSamples <= 0 || out.getNumChannels() < 1) return;
         if (getActiveVoiceCount() == 0) return;
         if (! hasSource.load (std::memory_order_acquire)) { allNotesOff (true); return; }
@@ -222,6 +245,29 @@ public:
     }
 
 private:
+    void drainUiNotes()
+    {
+        uint32_t t = qTail;
+        const uint32_t h = qHead.load (std::memory_order_acquire);
+        while (t != h)
+        {
+            const int v = qBuf[t & 31].load (std::memory_order_relaxed);
+            if (v > 0) noteOn (v - 1, 0.8f); else if (v < 0) noteOff (-v - 1);
+            ++t;
+        }
+        qTail = t;
+    }
+
+    void publishUi()
+    {
+        for (size_t i = 0; i < voices.size(); ++i)
+        {
+            const auto& v = voices[i];
+            uiVoiceNote[i].store (v.active ? v.note : -1, std::memory_order_relaxed);
+            uiVoiceLevel[i].store (v.active ? v.env * v.velocity : 0.0f, std::memory_order_relaxed);
+        }
+    }
+
     struct Grain
     {
         bool   active = false;
@@ -281,6 +327,11 @@ private:
         g.active = true;
 
         displayPos.store ((float) (g.pos / (double) juce::jmax (1, srcN)), std::memory_order_relaxed);
+        const uint32_t s = grainStamp.fetch_add (1, std::memory_order_relaxed) + 1;
+        const size_t gi = (size_t) (s & 31u);
+        grainPos[gi].store ((float) (g.pos / (double) juce::jmax (1, srcN)), std::memory_order_relaxed);
+        grainLen[gi].store ((float) (span / (double) juce::jmax (1, srcN)), std::memory_order_relaxed);
+        grainSeq[gi].store (s, std::memory_order_relaxed);
     }
 
     double sr = 44100.0, sourceRate = 44100.0;
@@ -288,6 +339,14 @@ private:
     mutable juce::CriticalSection sourceLock;
     std::atomic<bool>  hasSource { false };
     std::atomic<float> displayPos { 0.0f };
+    std::array<std::atomic<int>,   kMaxVoices> uiVoiceNote  {};
+    std::array<std::atomic<float>, kMaxVoices> uiVoiceLevel {};
+    std::atomic<uint32_t> grainStamp { 0 };
+    std::array<std::atomic<float>,    32> grainPos {}, grainLen {};
+    std::array<std::atomic<uint32_t>, 32> grainSeq {};
+    std::array<std::atomic<int>, 32> qBuf {};
+    std::atomic<uint32_t> qHead { 0 };
+    uint32_t qTail = 0;
     std::array<Voice, kMaxVoices> voices {};
     uint32_t rng = 0x9E3779B9u;
 };
