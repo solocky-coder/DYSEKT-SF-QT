@@ -1797,6 +1797,29 @@ void SequencerEngine::processBlock (juce::MidiBuffer& outMidi, const juce::MidiB
             ++impl->countInNextBeat;
         }
 
+        // Pickup: a note played slightly EARLY for beat 1 of the take lands in the last moments of the
+        // count-in, which would otherwise discard all MIDI. Keep note-ons from the final 1/32 note of the
+        // pre-roll and place them at tick 0 of the take.
+        if (impl->recording.load (std::memory_order_relaxed))
+        {
+            const int pickTi = impl->recordingTrackIndex.load (std::memory_order_relaxed);
+            const int64_t pickupFrom = blockStartElapsed + remaining - (int64_t) (MidiClip::kPPQ / 8);
+            for (const auto meta : inMidi)
+            {
+                const auto m = meta.getMessage();
+                if (! m.isNoteOn (true) || m.getChannel() == 16) continue;
+                const int64_t evElapsed = blockStartElapsed + (int64_t) std::llround (meta.samplePosition * ticksPerSample);
+                if (evElapsed < pickupFrom || evElapsed >= blockStartElapsed + remaining) continue;
+                Impl::RecordedNoteEvent ev;
+                ev.trackIndex = pickTi;
+                ev.note       = m.getNoteNumber();
+                ev.velocity   = m.getVelocity();
+                ev.isNoteOn   = true;
+                ev.tick       = 0;
+                impl->pushRecordedEvent (ev);
+            }
+        }
+
         impl->countInElapsedTicks = blockEndElapsed;
         if (remaining > blockTicks)
         {
@@ -1921,7 +1944,11 @@ void SequencerEngine::processBlock (juce::MidiBuffer& outMidi, const juce::MidiB
 
             // Latency compensation: shift earlier by the effective offset (never before tick 0).
             const double offsetTicks = (double) getEffectiveRecordOffsetMs() * 0.001 * sampleRate * ticksPerSample;
-            const double evTickGlobal = juce::jmax (0.0, impl->currentTick + meta.samplePosition * ticksPerSample - offsetTicks);
+            double evTickGlobal = juce::jmax (0.0, impl->currentTick + meta.samplePosition * ticksPerSample - offsetTicks);
+            // A note that lands after the loop end inside this block belongs to the NEXT pass: fold it back to
+            // the start of the loop (beat 1 of the first bar) instead of leaving it past the loop end.
+            if (doLoop && loopEnd > loopStart && evTickGlobal >= (double) loopEnd)
+                evTickGlobal = (double) loopStart + std::fmod (evTickGlobal - (double) loopStart, (double) loopLength);
 
             if (msg.isNoteOn (true))        // true = treat velocity-0 as note-off
             {
