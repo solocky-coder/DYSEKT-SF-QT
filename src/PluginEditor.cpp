@@ -418,7 +418,7 @@ XivaEditor::XivaEditor (XivaProcessor& p)
         if (activeSlot != SlotContent::Seq) return;
         using Mode = XivaProcessor::MidiRouteMode;
         processor.setMidiRouteMode (
-            (hasSelection && type != TrackType::SfPlayer)
+            (hasSelection && type != TrackType::SfPlayer && type != TrackType::Granular)
                 ? Mode::Slicer
                 : Mode::Sequencer);
 
@@ -426,7 +426,8 @@ XivaEditor::XivaEditor (XivaProcessor& p)
         // whichever track was just selected in the Arranger, so the player
         // showing on screen always agrees with the selected track.
         if (hasSelection)
-            setUiMode (type == TrackType::SfPlayer ? (isSfzInstrument ? 1 : 2) : 0);
+            setUiMode (type == TrackType::SfPlayer ? (isSfzInstrument ? 1 : 2)
+                                                   : (type == TrackType::Granular ? 3 : 0));
 
         // A genuine SF2 preset track (SfPlayer, not the .sfz-instrument
         // flavour) was selected — follow the selection all the way and make
