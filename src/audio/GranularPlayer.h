@@ -131,7 +131,7 @@ public:
     {
         seq = grainSeq[(size_t) idx].load (std::memory_order_relaxed);
         pos = grainPos[(size_t) idx].load (std::memory_order_relaxed);
-        lenFrac = grainLen[(size_t) idx].load (std::memory_order_relaxed);
+        lenFrac = grainLenLog[(size_t) idx].load (std::memory_order_relaxed);
         return seq != 0;
     }
 
@@ -330,7 +330,7 @@ private:
         const uint32_t s = grainStamp.fetch_add (1, std::memory_order_relaxed) + 1;
         const size_t gi = (size_t) (s & 31u);
         grainPos[gi].store ((float) (g.pos / (double) juce::jmax (1, srcN)), std::memory_order_relaxed);
-        grainLen[gi].store ((float) (span / (double) juce::jmax (1, srcN)), std::memory_order_relaxed);
+        grainLenLog[gi].store ((float) (span / (double) juce::jmax (1, srcN)), std::memory_order_relaxed);
         grainSeq[gi].store (s, std::memory_order_relaxed);
     }
 
@@ -342,7 +342,7 @@ private:
     std::array<std::atomic<int>,   kMaxVoices> uiVoiceNote  {};
     std::array<std::atomic<float>, kMaxVoices> uiVoiceLevel {};
     std::atomic<uint32_t> grainStamp { 0 };
-    std::array<std::atomic<float>,    32> grainPos {}, grainLen {};
+    std::array<std::atomic<float>,    32> grainPos {}, grainLenLog {};
     std::array<std::atomic<uint32_t>, 32> grainSeq {};
     std::array<std::atomic<int>, 32> qBuf {};
     std::atomic<uint32_t> qHead { 0 };
