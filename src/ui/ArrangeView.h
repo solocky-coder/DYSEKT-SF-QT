@@ -139,6 +139,9 @@ public:
     /** Fired when the user requests renaming a track (owner decides how to edit it). */
     std::function<void(int trackIndex)> onTrackRenameRequested;
 
+    /** Fired by + TRACK > Grain player. */
+    std::function<void()> onAddGranularTrack;
+
     /** Fired when an SFZ layer track is selected, to synchronize its key range with other panels. */
     std::function<void(int loKey, int hiKey)> onSfzLayerSelected;
 
@@ -358,6 +361,26 @@ public:
             repaint();
         };
         addAndMakeVisible (miniArrangerToggleButton);
+
+        // + TRACK: the one place instrument tracks are created on demand.
+        addTrackButton.setButtonText ("+ TRACK");
+        addTrackButton.setTooltip ("Add a track (Grain player ...)");
+        addTrackButton.setColour (juce::TextButton::buttonColourId, xiva::bench::Base::Elevated);
+        addTrackButton.setColour (juce::TextButton::textColourOffId, xiva::bench::Text::Secondary);
+        addTrackButton.getProperties().set ("flatFill", true);
+        addTrackButton.getProperties().set ("chip", true);
+        addTrackButton.onClick = [this]
+        {
+            bool hasGrain = false;
+            for (int i = 0; i < engine.getNumTracks(); ++i)
+                if (engine.getTrackInfo (i).type == TrackType::Granular) hasGrain = true;
+            juce::PopupMenu m;
+            m.addSectionHeader ("Add track");
+            m.addItem (1, hasGrain ? "Grain player (already added)" : "Grain player", ! hasGrain);
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&addTrackButton),
+                             [this] (int r) { if (r == 1 && onAddGranularTrack) onAddGranularTrack(); });
+        };
+        addAndMakeVisible (addTrackButton);
 
         // ── Horizontal scrollbar ──────────────────────────────────────────────
         hScroll.setRangeLimits (0.0, 1.0);
@@ -1341,6 +1364,7 @@ private:
     static constexpr int kNumArrangeTools = 8;
     juce::TextButton arrangerButtons[kNumArrangeTools];
     juce::TextButton miniArrangerToggleButton;
+    juce::TextButton addTrackButton;
     bool miniArrangerExpanded = true;
     bool editingLocked = false;
     bool inspectorVisible = false;
@@ -2599,6 +2623,7 @@ private:
         for (auto& b : quantizeButtons)  b.getProperties().set ("transportFontSize", size);
         for (auto& b : arrangerButtons)  b.getProperties().set ("transportFontSize", size);
         miniArrangerToggleButton.getProperties().set ("transportFontSize", size);
+        addTrackButton.getProperties().set ("transportFontSize", size);
     }
 
     void layoutDockedToolbar()
@@ -2622,13 +2647,13 @@ private:
             editRow.removeFromLeft (kDockedLabelW);
             layoutRow (editRow, gap, { { &a[0], 44 }, { &a[1], 46 }, { &a[2], 38 }, { &a[3], 40 },
                                   { &a[4], 38 }, { &a[5], 34 }, { &a[6], 36 }, { &a[7], 62 },
-                                  { &m,    42 } });
+                                  { &m,    42 }, { &addTrackButton, 54 } });
         }
         else
         {
             layoutRow (dockedRowBounds (1), gap, { { &a[0], 36 }, { &a[1], 32 }, { &a[2], 26 },
                                               { &a[3], 28 }, { &a[4], 26 }, { &a[5], 26 } });
-            layoutRow (dockedRowBounds (2), gap, { { &a[6], 40 }, { &a[7], 70 }, { &m, 50 } });
+            layoutRow (dockedRowBounds (2), gap, { { &a[6], 36 }, { &a[7], 62 }, { &m, 40 }, { &addTrackButton, 54 } });
         }
     }
 
@@ -2660,7 +2685,7 @@ private:
             g.drawRoundedRectangle (r.expanded (framePad).toFloat().reduced (0.5f), 4.0f, 1.0f);
         };
         auto quantizeGroup = quantizeButtons[0].getBounds().getUnion (quantizeButtons[kNumQuantizeOptions - 1].getBounds());
-        auto editGroup     = arrangerButtons[0].getBounds().getUnion (miniArrangerToggleButton.getBounds());
+        auto editGroup     = arrangerButtons[0].getBounds().getUnion (addTrackButton.getBounds());
         if (dockedToolbarNarrow())
         {
             // Three tight rows: one frame around the whole block

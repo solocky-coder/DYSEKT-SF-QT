@@ -370,6 +370,11 @@ XivaEditor::XivaEditor (XivaProcessor& p)
         pianoRollPanel.openFor (trackIndex, clipIndex);
     };
 
+    arrangeView.onAddGranularTrack = [this]
+    {
+        processor.sequencer.addGranularTrack (processor.granularChannel.load() - 1, juce::Colour (0xFFFFAB1A));
+    };
+
     // Chromatic Arranger rows rename the same source slice as other views.
     arrangeView.onTrackRenameRequested = [this] (int trackIndex)
     {
