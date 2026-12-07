@@ -5658,9 +5658,10 @@ void XivaProcessor::refreshGranularSource()
 
 void XivaProcessor::syncGranularTrack()
 {
-    // The GRAIN track is created only via the arranger's + TRACK menu and
-    // removed via its header menu; here we just keep its channel in step.
-    sequencer.setGranularChannel (granularChannel.load() - 1);
+    if (granularHeldSample != nullptr)
+        sequencer.addGranularTrack (granularChannel.load() - 1, juce::Colour (0xFFFFAB1A));
+    else
+        sequencer.removeGranularTrack();
 }
 
 void XivaProcessor::saveGranularState()

@@ -450,16 +450,6 @@ private:
             return;
         }
 
-        if (info.type == TrackType::Granular)
-        {
-            juce::PopupMenu menu;
-            menu.addItem (60, "Remove track");
-            menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
-                                    .withTargetScreenArea ({ pos.x, pos.y, 1, 1 }),
-                                [this] (int r) { if (r == 60) { engine.removeGranularTrack(); repaint(); } });
-            return;
-        }
-
         if (info.type != TrackType::SfPlayer) return;
 
         // The real .sfz-instrument track (isSfzInstrument) is a singleton —
