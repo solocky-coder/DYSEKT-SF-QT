@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <array>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -199,6 +200,13 @@ public:
             g.drawFittedText (c.line1, c.info.reduced (8, 4).removeFromTop (c.info.getHeight() / 2 - 4), juce::Justification::centredLeft, 2);
             g.setColour (dim());
             g.drawFittedText (c.line2, c.info.reduced (8, 4).removeFromBottom (c.info.getHeight() / 2 - 4), juce::Justification::centredLeft, 2);
+
+            g.setColour (well());
+            g.fillRoundedRectangle (c.display.toFloat(), 6.0f);
+            g.saveState();
+            g.reduceClipRegion (c.display);
+            drawDisplay (g, (int) (&c - cards.data()), c.display.toFloat().reduced (1.0f));
+            g.restoreState();
         }
     }
 
@@ -216,7 +224,11 @@ public:
             r.removeFromTop (3);
             c.header = r.removeFromTop (28);
             r.removeFromTop (6);
-            c.info = r.removeFromTop (juce::jlimit (52, 96, r.getHeight() / 4));
+            c.info = r.removeFromTop (40);
+            r.removeFromTop (6);
+            const int knobsH = juce::jmax (96, r.getHeight() / 3);
+            const int toggleH = c.toggles.empty() ? 0 : 32;
+            c.display = r.removeFromTop (juce::jmax (60, r.getHeight() - knobsH - toggleH - 8));
             r.removeFromTop (8);
             if (! c.toggles.empty())
             {
@@ -251,7 +263,7 @@ private:
     {
         juce::String title, tag, line1, line2;
         juce::Colour colour;
-        juce::Rectangle<int> bounds, header, info;
+        juce::Rectangle<int> bounds, header, info, display;
         std::vector<std::unique_ptr<Knob>>   knobOwned;
         std::vector<std::unique_ptr<Toggle>> toggleOwned;
         std::vector<Knob*>   knobs;
@@ -408,7 +420,155 @@ private:
         k ("VOLUME",   g.volumeDb,  { -60.0f, 12.0f },  -6.0f, " dB",   1, false);
     }
 
+    // ── Card displays ────────────────────────────────────────────────────────
+    using Peaks = std::vector<std::pair<float, float>>;
+
+    static void buildPeaks (const juce::AudioBuffer<float>& b, Peaks& out)
+    {
+        out.clear();
+        const int n = b.getNumSamples();
+        if (n < 2) return;
+        const int cols = 600;
+        out.resize ((size_t) cols);
+        const float* l = b.getReadPointer (0);
+        const float* r = b.getNumChannels() > 1 ? b.getReadPointer (1) : l;
+        for (int c = 0; c < cols; ++c)
+        {
+            const int a = (int) ((int64_t) c * n / cols), z = juce::jmax (a + 1, (int) ((int64_t) (c + 1) * n / cols));
+            float lo = 0.0f, hi = 0.0f;
+            const int stride = juce::jmax (1, (z - a) / 48);
+            for (int i = a; i < z; i += stride) { const float v = 0.5f * (l[i] + r[i]); lo = juce::jmin (lo, v); hi = juce::jmax (hi, v); }
+            out[(size_t) c] = { lo, hi };
+        }
+    }
+
+    static void drawPeaks (juce::Graphics& g, juce::Rectangle<float> a, const Peaks& pk, juce::Colour c)
+    {
+        if (pk.empty()) return;
+        const float cy = a.getCentreY(), half = a.getHeight() * 0.46f;
+        const int n = (int) pk.size();
+        g.setColour (c.withAlpha (0.85f));
+        for (int px = 0; px < (int) a.getWidth(); ++px)
+        {
+            const auto& e = pk[(size_t) juce::jmin (n - 1, (int) ((int64_t) px * n / juce::jmax (1.0f, a.getWidth())))];
+            g.drawVerticalLine ((int) a.getX() + px, cy - e.second * half - 0.5f, cy - e.first * half + 0.5f);
+        }
+    }
+
+    static void drawEmpty (juce::Graphics& g, juce::Rectangle<float> a, const juce::String& msg)
+    {
+        g.setColour (grain_ui::dim());
+        g.setFont (grain_ui::caps (13.0f));
+        g.drawText (msg, a, juce::Justification::centred);
+    }
+
+    void drawDisplay (juce::Graphics& g, int idx, juce::Rectangle<float> a)
+    {
+        const auto col = cards[(size_t) idx].colour;
+        if (idx == 0)           // Slicer: waveform + slice markers
+        {
+            if (slicerPeaks.empty()) { drawEmpty (g, a, "No sample"); return; }
+            drawPeaks (g, a, slicerPeaks, col);
+            if (slicerFrames > 0)
+                for (int i = 0; i < slicerNumSlices; ++i)
+                {
+                    const float x = a.getX() + a.getWidth() * (float) slicerStarts[(size_t) i] / (float) slicerFrames;
+                    g.setColour (i == slicerSelected ? col : juce::Colours::white.withAlpha (0.45f));
+                    g.drawVerticalLine ((int) x, a.getY(), a.getBottom());
+                }
+        }
+        else if (idx == 1)      // Multi: zone map (keys across, velocity up)
+        {
+            const auto& zs = multi.getInstrument().zones;
+            if (zs.empty()) { drawEmpty (g, a, "No zones"); return; }
+            const int sel = multi.getSelectedZoneIndex();
+            for (int pass = 0; pass < 2; ++pass)
+                for (int i = 0; i < (int) zs.size(); ++i)
+                {
+                    if ((i == sel) != (pass == 1)) continue;
+                    const auto& z = zs[(size_t) i];
+                    const float x0 = a.getX() + a.getWidth() * (float) z.lowKey / 128.0f;
+                    const float x1 = a.getX() + a.getWidth() * (float) (z.highKey + 1) / 128.0f;
+                    const float y1 = a.getBottom() - a.getHeight() * (float) (z.lowVelocity - 1) / 127.0f;
+                    const float y0 = a.getBottom() - a.getHeight() * (float) z.highVelocity / 127.0f;
+                    const auto r = juce::Rectangle<float> (x0, y0, juce::jmax (2.0f, x1 - x0), juce::jmax (2.0f, y1 - y0)).reduced (0.5f);
+                    g.setColour (col.withAlpha (i == sel ? 0.75f : 0.28f));
+                    g.fillRect (r);
+                    g.setColour (col);
+                    g.drawRect (r, i == sel ? 2.0f : 1.0f);
+                }
+        }
+        else if (idx == 2)      // SF2: loaded preset list summary
+        {
+            if (sf2PresetCount <= 0) { drawEmpty (g, a, "No SoundFont"); return; }
+            auto r = a.reduced (8.0f, 6.0f);
+            g.setColour (col);
+            g.setFont (grain_ui::capsBold (15.0f));
+            g.drawText (juce::String (sf2PresetCount) + " presets", r.removeFromTop (20.0f), juce::Justification::centredLeft);
+            g.setColour (grain_ui::text());
+            g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::plain)));
+            g.drawFittedText (sf2PresetName, r.toNearestInt(), juce::Justification::topLeft, 3);
+        }
+        else                    // Grain: waveform, jitter band, grain cloud, position
+        {
+            if (grainPeaks.empty()) { drawEmpty (g, a, "No sample"); return; }
+            const auto& pr = proc.granular.params;
+            const float pos = pr.position.load(), jit = pr.jitter.load();
+            const float px = a.getX() + a.getWidth() * pos;
+            const float jw = a.getWidth() * jit * 0.5f;
+            g.setColour (col.withAlpha (0.12f));
+            g.fillRect (juce::Rectangle<float> (px - jw, a.getY(), jw * 2.0f, a.getHeight()).getIntersection (a));
+            drawPeaks (g, a, grainPeaks, col.withAlpha (0.65f));
+            const uint32_t now = proc.granular.getGrainStamp();
+            for (int k = 0; k < 32; ++k)
+            {
+                float gp, gl; uint32_t seq;
+                if (! proc.granular.getGrainLog (k, gp, gl, seq)) continue;
+                const uint32_t age = now - seq;
+                if (age >= 32) continue;
+                const float row = (float) ((seq * 7u) % 11u) / 10.0f;
+                g.setColour (juce::Colours::white.withAlpha (0.9f * (1.0f - (float) age / 32.0f)));
+                g.fillRoundedRectangle (a.getX() + gp * a.getWidth(), a.getY() + 4.0f + row * (a.getHeight() - 12.0f),
+                                        juce::jmax (4.0f, gl * a.getWidth()), 3.0f, 1.5f);
+            }
+            g.setColour (grain_ui::text());
+            g.fillRect (px - 1.0f, a.getY(), 2.0f, a.getHeight());
+        }
+    }
+
     // ── Live refresh ─────────────────────────────────────────────────────────
+    void refreshDisplayData()
+    {
+        // Slicer waveform (rebuilt only when the sample object changes) and slice markers
+        auto snap = proc.sampleData.getSnapshot();
+        if (snap != slicerShown)
+        {
+            slicerShown = snap;
+            slicerPeaks.clear();
+            if (snap != nullptr) buildPeaks (snap->buffer, slicerPeaks);
+        }
+        {
+            const auto& s = proc.getUiSliceSnapshot();
+            slicerNumSlices = juce::jmin (s.numSlices, (int) slicerStarts.size());
+            slicerFrames    = s.sampleNumFrames;
+            slicerSelected  = s.selectedSlice;
+            for (int i = 0; i < slicerNumSlices; ++i) slicerStarts[(size_t) i] = s.slices[(size_t) i].startSample;
+            proc.releaseUiSliceSnapshot();
+        }
+        // Grain waveform
+        if (proc.granularHeldSample != grainShown)
+        {
+            grainShown = proc.granularHeldSample;
+            grainPeaks.clear();
+            if (grainShown != nullptr) buildPeaks (grainShown->buffer, grainPeaks);
+        }
+        // SF2 presets
+        const auto presets = proc.sfzPlayer.getPresetList();
+        sf2PresetCount = (int) presets.size();
+        const int ci = proc.sfzPlayer.getCurrentPresetIndex();
+        sf2PresetName = (ci >= 0 && ci < sf2PresetCount) ? presets[(size_t) ci].name : juce::String();
+    }
+
     static juce::String noteName (int n) { return juce::MidiMessage::getMidiNoteName (n, true, true, 4); }
 
     void timerCallback() override
@@ -421,6 +581,8 @@ private:
             for (auto* k : c.knobs)   k->sync();
             for (auto* t : c.toggles) t->sync();
         }
+
+        refreshDisplayData();
 
         // Slicer
         {
@@ -463,4 +625,12 @@ private:
     XivaProcessor&      proc;
     MultisamplerEditor& multi;
     std::vector<Card>   cards;
+
+    // display data, refreshed on the timer
+    Peaks slicerPeaks, grainPeaks;
+    SampleData::SnapshotPtr slicerShown, grainShown;
+    std::array<int, SliceManager::kMaxSlices> slicerStarts {};
+    int slicerNumSlices = 0, slicerFrames = 0, slicerSelected = -1;
+    int sf2PresetCount = 0;
+    juce::String sf2PresetName;
 };
