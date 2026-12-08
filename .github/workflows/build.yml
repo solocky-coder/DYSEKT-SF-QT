@@ -74,7 +74,12 @@ jobs:
         run: |
           if (-not (Test-Path "sfizz/CMakeLists.txt")) {
             Remove-Item -Recurse -Force sfizz -ErrorAction SilentlyContinue
-            git clone --depth 1 --recurse-submodules https://github.com/sfztools/sfizz.git sfizz
+            # Pinned to the last commit before sfizz bumped Abseil to LTS 20250127.2 (9439420): that
+            # bump raises sfizz's CMake policy level, so Abseil then follows the vcpkg static-CRT
+            # setting (/MT) and no longer links against our /MD app (LNK2038 RuntimeLibrary mismatch).
+            git clone https://github.com/sfztools/sfizz.git sfizz
+            git -C sfizz checkout f5c6e29f23b8057867c08e88f5f6ac6738baa30b
+            git -C sfizz submodule update --init --recursive
           }
 
       # link was added as a submodule via GitHub Desktop (see chat/PR history),
