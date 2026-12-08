@@ -16,7 +16,7 @@ class NavRail final : public juce::Component,
                       public juce::TooltipClient
 {
 public:
-    enum Item { Slicer = 0, Multi, Sf2, Browser, Mixer, Eq, Seq, Grain, Settings, NumItems };
+    enum Item { Slicer = 0, Multi, Sf2, Browser, Mixer, Eq, Seq, Grain, Settings, Overview, NumItems };
 
     /** Design width in layout units (scaled by the editor like every other region). */
     static constexpr int kDesignWidth = 60;
@@ -54,7 +54,7 @@ public:
 
         auto place = [&] (Item it) { rects[it] = { x, y, itemW, itemH }; y += itemH + gap; };
 
-        place (Slicer); place (Multi); place (Sf2); place (Grain);
+        place (Overview); place (Slicer); place (Multi); place (Sf2); place (Grain);
         dividerY = y + gap * 0.5f;
         y += gap * 2.0f;
         // Browser has no rail button: each tab has its own Load / Add zone / Browse button.
@@ -103,7 +103,7 @@ public:
         g.setColour (t.separator);
         g.fillRect (juce::Rectangle<float> (12.0f * sf, dividerY, (float) getWidth() - 24.0f * sf, 1.0f));
 
-        static const char* labels[NumItems] = { "Slicer", "Multi", "SF2", "Browser", "Mixer", "EQ", "Seq", "Grain", "Settings" };
+        static const char* labels[NumItems] = { "Slicer", "Multi", "SF2", "Browser", "Mixer", "EQ", "Seq", "Grain", "Settings", "All" };
 
         for (int i = 0; i < NumItems; ++i)
         {
@@ -167,6 +167,7 @@ private:
             case Multi:  return currentTab == 1;
             case Sf2:    return currentTab == 2;
             case Grain:  return currentTab == 3;
+            case Overview: return currentTab == 4;
             default:     return panelActive[it];
         }
     }
@@ -206,6 +207,15 @@ private:
                     const float x = box.getX() + box.getWidth() * i / 4.0f;
                     g.drawLine (x, box.getY(), x, box.getBottom(), 1.3f * sf);
                 }
+                break;
+            }
+            case Overview:
+            {
+                const float cw = W * 0.42f, ch = H * 0.42f;
+                g.drawRoundedRectangle (r.getX(), r.getY(), cw, ch, 2.0f * sf, 1.5f * sf);
+                g.drawRoundedRectangle (r.getRight() - cw, r.getY(), cw, ch, 2.0f * sf, 1.5f * sf);
+                g.drawRoundedRectangle (r.getX(), r.getBottom() - ch, cw, ch, 2.0f * sf, 1.5f * sf);
+                g.drawRoundedRectangle (r.getRight() - cw, r.getBottom() - ch, cw, ch, 2.0f * sf, 1.5f * sf);
                 break;
             }
             case Sf2:

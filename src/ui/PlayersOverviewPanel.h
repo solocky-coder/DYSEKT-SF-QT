@@ -1,0 +1,466 @@
+#pragma once
+#include <juce_gui_basics/juce_gui_basics.h>
+#include <functional>
+#include <memory>
+#include <vector>
+#include "../PluginProcessor.h"
+#include "../params/ParamIds.h"
+#include "multisampler/MultisamplerEditor.h"
+#include "GranularPanel.h"
+#include "XivaLookAndFeel.h"
+
+//==============================================================================
+//  PlayersOverviewPanel - one screen with the four players (Slicer, Multi, SF2,
+//  Grain) side by side. Every knob is bound to the same parameter the player's
+//  own tab edits, so the two views always agree. Each card carries the player's
+//  accent colour, which the rest of the UI can reuse.
+//==============================================================================
+namespace players_ui
+{
+    /** Arc knob bound to a getter/setter pair; the owner re-syncs it on a timer. */
+    class Knob final : public juce::Component
+    {
+    public:
+        Knob (const juce::String& labelText, juce::Colour accentColour, juce::NormalisableRange<float> r,
+              float defaultValue, const juce::String& suffix, int decimals, bool isBipolar,
+              std::function<float()> getter, std::function<void (float, bool)> setter)
+            : label (labelText), accent (accentColour), range (r), def (defaultValue), unit (suffix),
+              dp (decimals), bipolar (isBipolar), get (std::move (getter)), set (std::move (setter))
+        {
+            setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+            sync();
+        }
+
+        void sync()
+        {
+            if (dragging) return;
+            const float v = get();
+            if (v != value) { value = v; repaint(); }
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            using namespace grain_ui;
+            auto b = getLocalBounds();
+            const int labelH = juce::jlimit (11, 16, b.getHeight() / 5);
+            g.setColour (dim());
+            g.setFont (caps ((float) labelH));
+            g.drawText (label, b.removeFromTop (labelH), juce::Justification::centred);
+
+            auto valueArea = b.removeFromBottom (labelH + 2);
+            g.setColour (accent);
+            g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(),
+                                                      (float) labelH * 0.85f, juce::Font::plain)));
+            g.drawText (juce::String (value, dp) + unit, valueArea, juce::Justification::centred);
+
+            const float d = (float) juce::jmin (juce::jmin (b.getWidth() - 4, b.getHeight() - 2), 70);
+            if (d < 14.0f) return;
+            const auto c  = b.toFloat().getCentre();
+            const float th = juce::jmax (3.0f, d * 0.1f);
+            const float ra = d * 0.5f - th * 0.5f;
+            const float a0 = juce::MathConstants<float>::pi * 1.25f;
+            const float a1 = a0 + juce::MathConstants<float>::pi * 1.5f;
+            const float av = a0 + (a1 - a0) * range.convertTo0to1 (value);
+
+            juce::Path trk;
+            trk.addCentredArc (c.x, c.y, ra, ra, 0.0f, a0, a1, true);
+            g.setColour (track());
+            g.strokePath (trk, juce::PathStrokeType (th, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+            const float from = bipolar ? a0 + (a1 - a0) * range.convertTo0to1 (def) : a0;
+            if (std::abs (av - from) > 0.01f)
+            {
+                juce::Path f;
+                f.addCentredArc (c.x, c.y, ra, ra, 0.0f, juce::jmin (from, av), juce::jmax (from, av), true);
+                g.setColour (accent);
+                g.strokePath (f, juce::PathStrokeType (th, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            }
+            const float sx = std::sin (av), sy = -std::cos (av);
+            g.setColour (text());
+            g.drawLine (c.x + sx * ra * 0.2f, c.y + sy * ra * 0.2f, c.x + sx * ra * 0.7f, c.y + sy * ra * 0.7f,
+                        juce::jmax (2.0f, d * 0.04f));
+        }
+
+        void mouseDown (const juce::MouseEvent& e) override { dragging = true; startNorm = range.convertTo0to1 (value); startY = e.y; }
+        void mouseDrag (const juce::MouseEvent& e) override
+        {
+            const float sens = e.mods.isShiftDown() ? 900.0f : 180.0f;
+            const float n = juce::jlimit (0.0f, 1.0f, startNorm + (float) (startY - e.y) / sens);
+            apply (range.convertFrom0to1 (n), false);
+        }
+        void mouseUp (const juce::MouseEvent&) override
+        {
+            if (dragging) { dragging = false; set (value, true); }
+        }
+        void mouseDoubleClick (const juce::MouseEvent&) override { dragging = false; apply (def, true); }
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override
+        {
+            const float n = juce::jlimit (0.0f, 1.0f, range.convertTo0to1 (value) + w.deltaY * 0.15f);
+            apply (range.convertFrom0to1 (n), true);
+        }
+
+    private:
+        void apply (float v, bool commit)
+        {
+            const float q = std::pow (10.0f, (float) dp);
+            v = juce::jlimit (range.start, range.end, std::round (v * q) / q);
+            value = v;
+            set (v, commit);
+            repaint();
+        }
+
+        juce::String label;
+        juce::Colour accent;
+        juce::NormalisableRange<float> range;
+        float def, value = 0.0f, startNorm = 0.0f;
+        juce::String unit;
+        int dp, startY = 0;
+        bool bipolar, dragging = false;
+        std::function<float()> get;
+        std::function<void (float, bool)> set;
+    };
+
+    /** Toggle button (reuses the grain pill look, tinted with the player's colour). */
+    class Toggle final : public juce::Component
+    {
+    public:
+        Toggle (const juce::String& t, juce::Colour c, std::function<bool()> getter, std::function<void (bool)> setter)
+            : label (t), accent (c), get (std::move (getter)), set (std::move (setter)) {}
+
+        void sync() { const bool v = get(); if (v != on) { on = v; repaint(); } }
+
+        void paint (juce::Graphics& g) override
+        {
+            using namespace grain_ui;
+            auto r = getLocalBounds().toFloat().reduced (0.5f);
+            g.setColour (on ? accent : juce::Colour (0xff191815));
+            g.fillRoundedRectangle (r, 6.0f);
+            g.setColour (on ? accent : line());
+            g.drawRoundedRectangle (r, 6.0f, 1.0f);
+            g.setColour (on ? juce::Colour (0xff0e0e0e) : text());
+            g.setFont (capsBold (juce::jmax (11.0f, (float) getHeight() * 0.5f)));
+            g.drawText (label.toUpperCase(), getLocalBounds(), juce::Justification::centred);
+        }
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            if (getLocalBounds().contains (e.getPosition())) { on = ! on; set (on); repaint(); }
+        }
+
+    private:
+        juce::String label;
+        juce::Colour accent;
+        bool on = false;
+        std::function<bool()> get;
+        std::function<void (bool)> set;
+    };
+}
+
+class PlayersOverviewPanel final : public juce::Component, private juce::Timer
+{
+public:
+    PlayersOverviewPanel (XivaProcessor& p, MultisamplerEditor& m) : proc (p), multi (m)
+    {
+        buildSlicer();
+        buildMulti();
+        buildSf2();
+        buildGrain();
+        startTimerHz (15);
+    }
+
+    ~PlayersOverviewPanel() override { stopTimer(); }
+
+    /** Fired when a card header is clicked: 0 Slicer, 1 Multi, 2 SF2, 3 Grain. */
+    std::function<void (int)> onOpenTab;
+
+    void paint (juce::Graphics& g) override
+    {
+        using namespace grain_ui;
+        g.fillAll (bg());
+        for (auto& c : cards)
+        {
+            g.setColour (card());
+            g.fillRoundedRectangle (c.bounds.toFloat(), 10.0f);
+            g.setColour (line());
+            g.drawRoundedRectangle (c.bounds.toFloat().reduced (0.5f), 10.0f, 1.0f);
+            g.setColour (c.colour);
+            g.fillRoundedRectangle (c.bounds.toFloat().withHeight (3.0f), 1.5f);
+
+            g.setColour (c.colour);
+            g.setFont (capsBold (20.0f));
+            g.drawText (c.title, c.header.withTrimmedRight (c.header.getWidth() / 2), juce::Justification::centredLeft);
+            g.setColour (dim());
+            g.setFont (caps (13.0f));
+            g.drawText (c.tag, c.header.withTrimmedLeft (c.header.getWidth() / 2), juce::Justification::centredRight);
+
+            g.setColour (well());
+            g.fillRoundedRectangle (c.info.toFloat(), 6.0f);
+            g.setColour (text());
+            g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::plain)));
+            g.drawFittedText (c.line1, c.info.reduced (8, 4).removeFromTop (c.info.getHeight() / 2 - 4), juce::Justification::centredLeft, 2);
+            g.setColour (dim());
+            g.drawFittedText (c.line2, c.info.reduced (8, 4).removeFromBottom (c.info.getHeight() / 2 - 4), juce::Justification::centredLeft, 2);
+        }
+    }
+
+    void resized() override
+    {
+        const int pad = 12, gap = 12;
+        auto area = getLocalBounds().reduced (pad);
+        const int cw = (area.getWidth() - gap * 3) / 4;
+        for (size_t i = 0; i < cards.size(); ++i)
+        {
+            auto& c = cards[i];
+            c.bounds = area.removeFromLeft (cw);
+            area.removeFromLeft (gap);
+            auto r = c.bounds.reduced (12, 10);
+            r.removeFromTop (3);
+            c.header = r.removeFromTop (28);
+            r.removeFromTop (6);
+            c.info = r.removeFromTop (juce::jlimit (52, 96, r.getHeight() / 4));
+            r.removeFromTop (8);
+            if (! c.toggles.empty())
+            {
+                auto row = r.removeFromTop (24);
+                const int tw = row.getWidth() / (int) c.toggles.size();
+                for (auto* t : c.toggles) t->setBounds (row.removeFromLeft (tw).reduced (2, 0));
+                r.removeFromTop (8);
+            }
+            const int rows = 2, cols = 3;
+            const int kh = r.getHeight() / rows;
+            for (size_t k = 0; k < c.knobs.size(); ++k)
+            {
+                const int rr = (int) k / cols, cc = (int) k % cols;
+                c.knobs[k]->setBounds (r.getX() + cc * (r.getWidth() / cols), r.getY() + rr * kh,
+                                       r.getWidth() / cols, kh);
+            }
+        }
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        for (size_t i = 0; i < cards.size(); ++i)
+            if (cards[i].header.contains (e.getPosition()) && onOpenTab)
+                onOpenTab ((int) i);
+    }
+
+private:
+    using Knob   = players_ui::Knob;
+    using Toggle = players_ui::Toggle;
+
+    struct Card
+    {
+        juce::String title, tag, line1, line2;
+        juce::Colour colour;
+        juce::Rectangle<int> bounds, header, info;
+        std::vector<std::unique_ptr<Knob>>   knobOwned;
+        std::vector<std::unique_ptr<Toggle>> toggleOwned;
+        std::vector<Knob*>   knobs;
+        std::vector<Toggle*> toggles;
+    };
+
+    Card& newCard (const juce::String& title, juce::Colour c)
+    {
+        cards.emplace_back();
+        auto& card = cards.back();
+        card.title = title; card.colour = c;
+        return card;
+    }
+    Knob& addKnob (Card& c, std::unique_ptr<Knob> k)
+    {
+        auto* raw = k.get();
+        addAndMakeVisible (*raw);
+        c.knobOwned.push_back (std::move (k));
+        c.knobs.push_back (raw);
+        return *raw;
+    }
+    void addToggle (Card& c, std::unique_ptr<Toggle> t)
+    {
+        auto* raw = t.get();
+        addAndMakeVisible (*raw);
+        c.toggleOwned.push_back (std::move (t));
+        c.toggles.push_back (raw);
+    }
+
+    // ── Slicer: the global sample parameters ─────────────────────────────────
+    void buildSlicer()
+    {
+        const auto col = juce::Colour (0xff4aa3ff);
+        auto& c = newCard ("SLICER", col);
+        auto apv = [this, col, &c] (const char* label, const juce::String& id, const char* unit, int dp, bool bip)
+        {
+            auto* p = proc.apvts.getParameter (id);
+            jassert (p != nullptr);
+            const auto r = p->getNormalisableRange();
+            const float def = p->convertFrom0to1 (p->getDefaultValue());
+            addKnob (c, std::make_unique<Knob> (label, col, r, def, unit, dp, bip,
+                [p] { return p->convertFrom0to1 (p->getValue()); },
+                [p] (float v, bool) { p->beginChangeGesture(); p->setValueNotifyingHost (p->convertTo0to1 (v)); p->endChangeGesture(); }));
+        };
+        apv ("PITCH",   ParamIds::defaultPitch,        " st", 2, true);
+        apv ("PAN",     ParamIds::defaultPan,          "",    2, true);
+        apv ("ATTACK",  ParamIds::defaultAttack,       " ms", 0, false);
+        apv ("RELEASE", ParamIds::defaultRelease,      " ms", 0, false);
+        apv ("CUTOFF",  ParamIds::defaultFilterCutoff, " Hz", 0, false);
+        apv ("RES",     ParamIds::defaultFilterRes,    "",    2, false);
+
+        auto tog = [this, col, &c] (const char* label, const juce::String& id)
+        {
+            auto* p = proc.apvts.getParameter (id);
+            addToggle (c, std::make_unique<Toggle> (label, col,
+                [p] { return p->getValue() > 0.5f; },
+                [p] (bool b) { p->beginChangeGesture(); p->setValueNotifyingHost (b ? 1.0f : 0.0f); p->endChangeGesture(); }));
+        };
+        tog ("Loop",     ParamIds::defaultLoop);
+        tog ("Reverse",  ParamIds::defaultReverse);
+        tog ("One-shot", ParamIds::defaultOneShot);
+    }
+
+    // ── Multisampler: the selected zone ──────────────────────────────────────
+    const SampleZone* selectedZone() const
+    {
+        const int i = multi.getSelectedZoneIndex();
+        const auto& zs = multi.getInstrument().zones;
+        return (i >= 0 && i < (int) zs.size()) ? &zs[(size_t) i] : nullptr;
+    }
+
+    void buildMulti()
+    {
+        const auto col = juce::Colour (0xffa98bff);
+        auto& c = newCard ("MULTI", col);
+        auto zk = [this, col, &c] (const char* label, MultisamplerZoneField f, juce::NormalisableRange<float> r, float def,
+                                   const char* unit, int dp, bool bip, std::function<float (const SampleZone&)> read)
+        {
+            addKnob (c, std::make_unique<Knob> (label, col, r, def, unit, dp, bip,
+                [this, read] { if (auto* z = selectedZone()) return read (*z); return 0.0f; },
+                [this, f] (float v, bool commit) { if (selectedZone() != nullptr) multi.applyZoneFieldEdit (f, v, commit); }));
+        };
+        using F = MultisamplerZoneField;
+        zk ("TUNE",    F::tune,    { -1200.0f, 1200.0f }, 0.0f, " ct", 0, true,  [] (const SampleZone& z) { return z.tuneCents; });
+        zk ("PAN",     F::pan,     { -1.0f, 1.0f },       0.0f, "",     2, true,  [] (const SampleZone& z) { return z.pan; });
+        zk ("GAIN",    F::gain,    { -60.0f, 12.0f },     0.0f, " dB",  1, false, [] (const SampleZone& z) { return z.gainDb; });
+        {
+            juce::NormalisableRange<float> env (0.0f, 5.0f);
+            env.setSkewForCentre (0.5f);
+            zk ("ATTACK",  F::attack,  env, 0.005f, " s", 3, false, [] (const SampleZone& z) { return z.attackSeconds; });
+            zk ("RELEASE", F::release, env, 0.1f,   " s", 2, false, [] (const SampleZone& z) { return z.releaseSeconds; });
+        }
+        {
+            juce::NormalisableRange<float> cut (20.0f, 20000.0f);
+            cut.setSkewForCentre (1000.0f);
+            zk ("CUTOFF",  F::cutoff,  cut, 20000.0f, " Hz", 0, false, [] (const SampleZone& z) { return z.filterCutoffHz; });
+        }
+        addToggle (c, std::make_unique<Toggle> ("Loop", col,
+            [this] { auto* z = selectedZone(); return z != nullptr && z->loopMode != LoopMode::noLoop; },
+            [this] (bool b) { if (selectedZone() != nullptr) multi.applyZoneFieldEdit (MultisamplerZoneField::loopEnabled, b ? 2.0f : 0.0f, true); }));
+    }
+
+    // ── SF2 player: the global knobs ─────────────────────────────────────────
+    void buildSf2()
+    {
+        const auto col = juce::Colour (0xffff9a3c);
+        auto& c = newCard ("SF2", col);
+        auto& sp = proc.sfzPlayer;
+        auto k = [this, col, &c] (const char* label, juce::NormalisableRange<float> r, float def, const char* unit, int dp,
+                                  bool bip, std::function<float()> get, std::function<void (float)> set)
+        {
+            addKnob (c, std::make_unique<Knob> (label, col, r, def, unit, dp, bip, std::move (get),
+                                                [set = std::move (set)] (float v, bool) { set (v); }));
+        };
+        k ("LEVEL", { -60.0f, 6.0f }, 0.0f, " dB", 1, false,
+           [&sp] { return juce::Decibels::gainToDecibels (sp.getVolume(), -60.0f); },
+           [&sp] (float db) { sp.setVolume (db <= -59.9f ? 0.0f : juce::Decibels::decibelsToGain (db)); });
+        k ("TRANSPOSE", { -24.0f, 24.0f }, 0.0f, " st", 0, true,
+           [&sp] { return (float) sp.getTranspose(); },
+           [&sp] (float v) { sp.setTranspose (juce::roundToInt (v)); });
+        k ("PAN", { -1.0f, 1.0f }, 0.0f, "", 2, true,
+           [&sp] { return sp.getPan(); }, [&sp] (float v) { sp.setPan (v); });
+        {
+            juce::NormalisableRange<float> cut (20.0f, 20000.0f);
+            cut.setSkewForCentre (1000.0f);
+            k ("CUTOFF", cut, 20000.0f, " Hz", 0, false,
+               [&sp] { return sp.getSf2FilterCutoff(); }, [&sp] (float v) { sp.setSf2FilterCutoff (v); });
+        }
+        k ("REVERB", { 0.0f, 100.0f }, 0.0f, " %", 0, false,
+           [&sp] { return sp.getReverbMix(); }, [&sp] (float v) { sp.setReverbMix (v); });
+        k ("FINE", { -100.0f, 100.0f }, 0.0f, " ct", 0, true,
+           [&sp] { return sp.getFineTune(); }, [&sp] (float v) { sp.setFineTune (v); });
+    }
+
+    // ── Grain: the five sound-shaping controls plus volume ───────────────────
+    void buildGrain()
+    {
+        const auto col = juce::Colour (0xff4cd68a);
+        auto& c = newCard ("GRAIN", col);
+        auto& g = proc.granular.params;
+        auto k = [this, col, &c] (const char* label, std::atomic<float>& t, juce::NormalisableRange<float> r, float def,
+                                  const char* unit, int dp, bool bip)
+        {
+            addKnob (c, std::make_unique<Knob> (label, col, r, def, unit, dp, bip,
+                [&t] { return t.load(); }, [&t] (float v, bool) { t.store (v); }));
+        };
+        k ("POSITION", g.position,  { 0.0f, 1.0f },     0.25f, "",      2, false);
+        juce::NormalisableRange<float> size (5.0f, 500.0f);   size.setSkewForCentre (5.0f + 495.0f * 0.4f);
+        k ("SIZE",     g.grainMs,   size,               80.0f, " ms",   0, false);
+        juce::NormalisableRange<float> dens (1.0f, 100.0f);   dens.setSkewForCentre (1.0f + 99.0f * 0.5f);
+        k ("DENSITY",  g.density,   dens,               20.0f, " /s",   1, false);
+        k ("PITCH",    g.tuneSemis, { -24.0f, 24.0f },  0.0f,  " st",   2, true);
+        k ("JITTER",   g.jitter,    { 0.0f, 1.0f },     0.05f, "",      2, false);
+        k ("VOLUME",   g.volumeDb,  { -60.0f, 12.0f },  -6.0f, " dB",   1, false);
+    }
+
+    // ── Live refresh ─────────────────────────────────────────────────────────
+    static juce::String noteName (int n) { return juce::MidiMessage::getMidiNoteName (n, true, true, 4); }
+
+    void timerCallback() override
+    {
+        if (! isVisible()) return;
+        proc.refreshGranularSource();
+
+        for (auto& c : cards)
+        {
+            for (auto* k : c.knobs)   k->sync();
+            for (auto* t : c.toggles) t->sync();
+        }
+
+        // Slicer
+        {
+            const auto& s = proc.getUiSliceSnapshot();
+            const bool loaded = s.sampleLoaded;
+            const auto name = juce::String (s.sampleFileName);
+            const int slices = s.numSlices;
+            proc.releaseUiSliceSnapshot();
+            cards[0].tag   = "ch 1";
+            cards[0].line1 = loaded ? name : juce::String ("No sample loaded");
+            cards[0].line2 = loaded ? juce::String (slices) + " slices" : juce::String();
+        }
+        // Multi
+        {
+            const int n = (int) multi.getInstrument().zones.size();
+            cards[1].tag   = "ch 2";
+            if (auto* z = selectedZone())
+            {
+                cards[1].line1 = "Zone " + juce::String (multi.getSelectedZoneIndex() + 1) + " of " + juce::String (n);
+                cards[1].line2 = "keys " + noteName (z->lowKey) + "-" + noteName (z->highKey)
+                               + "  vel " + juce::String (z->lowVelocity) + "-" + juce::String (z->highVelocity);
+            }
+            else
+            {
+                cards[1].line1 = n > 0 ? juce::String (n) + " zones" : juce::String ("No zones");
+                cards[1].line2 = n > 0 ? "Select a zone to edit it" : juce::String();
+            }
+        }
+        // SF2
+        cards[2].tag   = "global";
+        cards[2].line1 = "SoundFont player";
+        cards[2].line2 = "Per-channel mix is in the SF2 tab";
+        // Grain
+        cards[3].tag   = "ch " + juce::String (proc.granularChannel.load());
+        cards[3].line1 = proc.granularSourceName.isNotEmpty() ? proc.granularSourceName : juce::String ("No sample loaded");
+        cards[3].line2 = juce::String();
+        repaint();
+    }
+
+    XivaProcessor&      proc;
+    MultisamplerEditor& multi;
+    std::vector<Card>   cards;
+};

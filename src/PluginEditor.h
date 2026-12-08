@@ -10,6 +10,7 @@
 #include "ui/MiniTransportBar.h"
 #include "ui/NavRail.h"
 #include "ui/GranularPanel.h"
+#include "ui/PlayersOverviewPanel.h"
 #include "ui/TopBar.h"
 #include "ui/SliceTable.h"
 #include "ui/SliceHeaderCard.h"
@@ -291,6 +292,7 @@ private:
     SliceStrip      sliceStrip     { processor };   // Bench slicer chip strip under the waveform
     SliceTable      sliceTable     { processor };   // Bench slicer dock — see resized()
     std::unique_ptr<GranularPanel> grainPanel;   // created on first use
+    std::unique_ptr<PlayersOverviewPanel> overviewPanel;   // PLAYERS tab (uiMode 4), created on first use
     NavRail         navRail;      // Bench layout only — see resized() / syncNavRail()
     MiniTransportBar transportBar { processor.sequencer };   // STOP/PLAY/REC/LOOP — where the UNDO/REDO row used to be
 

@@ -687,6 +687,7 @@ XivaEditor::XivaEditor (XivaProcessor& p)
          case NavRail::Seq:      toggleSeqPanel(); break;
 #endif
          case NavRail::Grain:    openTab (3);            break;
+         case NavRail::Overview: openTab (4);            break;
          case NavRail::Settings: toggleShortcutsPanel(); break;
          default: break;
      }
@@ -891,7 +892,7 @@ void XivaEditor::syncBrowserMode()
     // Slicer → audio files only, SFZ-PLAYER → .sfz only, SF2-PLAYER → .sf2 only
     browserPanel.setBrowserMode (uiMode == 0 ? SfzFileBrowser::Mode::kAddZone
                                 : uiMode == 1 ? (browserAddZone ? SfzFileBrowser::Mode::kAddZone : SfzFileBrowser::Mode::kSfz)
-                                : uiMode == 3 ? SfzFileBrowser::Mode::kAddZone
+                                : uiMode >= 3 ? SfzFileBrowser::Mode::kAddZone
                                              : SfzFileBrowser::Mode::kSf2);
 }
 
@@ -1639,6 +1640,7 @@ void XivaEditor::resized()
 
  auto area = designArea;
  if (grainPanel != nullptr) grainPanel->setVisible (false);   // re-shown by the Grain tab branch below
+ if (overviewPanel != nullptr) overviewPanel->setVisible (false);   // re-shown by the Players tab branch below
 
  // ── Bench layout: left navigation rail ───────────────────────────────────
  // Takes a strip off the left edge; everything below flows into what is left.
@@ -1678,7 +1680,7 @@ void XivaEditor::resized()
  // not needed, so the panel gets the whole area under the top bar.
  const bool benchMulti = bench && isMultisamplerTabActive() && trimDialog == nullptr;   // Multi tab: LCD row folds into the layout below
  const bool benchNoLcd = (bench && uiMode == 0 && trimDialog == nullptr && ! benchInspector) || benchMulti
-                       || (bench && (uiMode == 2 || uiMode == 3) && trimDialog == nullptr);   // SF2 tab: the workspace fills the area
+                       || (bench && (uiMode >= 2) && trimDialog == nullptr);   // SF2 tab: the workspace fills the area
  const bool benchTrim = bench && uiMode == 0 && trimDialog != nullptr;   // trim bar open: header card + trim card
  const int lcdRowH = (benchInspector || benchTrim) ? si (SliceHeaderCard::kDesignHeight + 8)
                    : benchNoLcd     ? 0
@@ -1713,7 +1715,7 @@ void XivaEditor::resized()
  // going blank while MULTISAMPLER is open.
  const bool sf2Mode = (uiMode == 2);
  const bool multiMode = isMultisamplerTabActive();
- const bool grainMode = (uiMode == 3);
+ const bool grainMode = (uiMode == 3 || uiMode == 4);   // full-area panel tabs: no LCD row
  sliceLcd.setVisible (! grainMode && ! sf2Mode && ! benchInspector && ! benchTrim && ! benchNoLcd);
  sliceWaveformLcd.setVisible (! grainMode && ! sf2Mode && ! multiMode && ! benchInspector && ! benchTrim && ! benchNoLcd);
  sf2Lcd.setVisible (sf2Mode && ! benchNoLcd);
@@ -1770,7 +1772,7 @@ void XivaEditor::resized()
      const float barSf = (float) topBarBounds.getHeight() / (float) TopBar::kDesignHeight;
      topBar.setVisible (true);
      topBar.setBounds (topBarBounds);
-     topBar.setModeTitle (uiMode == 1 ? "Multisampler" : (uiMode == 2 ? "SF2 player" : (uiMode == 3 ? "Granular player" : "Slicer")));
+     topBar.setModeTitle (uiMode == 1 ? "Multisampler" : (uiMode == 2 ? "SF2 player" : (uiMode == 3 ? "Granular player" : (uiMode == 4 ? "Players" : "Slicer"))));
      const auto slots = TopBar::computeSlots (topBarBounds, barSf);
      transportBar.setBounds (slots.transport);
      headerBar.setBounds (slots.buttons);
@@ -2132,6 +2134,22 @@ void XivaEditor::resized()
      const int gH   = juce::jmax (si (80), (frameBot - trimH) - frameTop);
      grainPanel->setBounds (kFrameX, gTop, kFrameW, gH);
      grainPanel->setVisible (true);
+     sfzDropdown.setVisible (false);  sfzDropdown.setBounds ({});
+     sfzPlayerDropdown.setVisible (false);  sfzPlayerDropdown.setBounds ({});
+     waveformView.setVisible (false);  waveformView.setBounds ({});
+     multisamplerEditor.setVisible (false);  multisamplerEditor.setBounds ({});
+ }
+ else if (uiMode == 4)
+ {
+     // PLAYERS overview: all four players on one screen
+     if (overviewPanel == nullptr)
+     {
+         overviewPanel = std::make_unique<PlayersOverviewPanel> (processor, multisamplerEditor);
+         overviewPanel->onOpenTab = [this] (int tab) { setUiMode (tab); resized(); repaint(); };
+         addChildComponent (*overviewPanel);
+     }
+     overviewPanel->setBounds (kFrameX, frameTop, kFrameW, juce::jmax (si (80), (frameBot - trimH) - frameTop));
+     overviewPanel->setVisible (true);
      sfzDropdown.setVisible (false);  sfzDropdown.setBounds ({});
      sfzPlayerDropdown.setVisible (false);  sfzPlayerDropdown.setBounds ({});
      waveformView.setVisible (false);  waveformView.setBounds ({});
@@ -2838,7 +2856,7 @@ void XivaEditor::loadUserSettings()
  else if (line.startsWith ("uiMode:"))
  {
  auto val = line.fromFirstOccurrenceOf (":", false, false).trim().getIntValue();
- uiMode = juce::jlimit (0, 3, val);
+ uiMode = juce::jlimit (0, 4, val);
  }
  }
  }
