@@ -295,6 +295,8 @@ private:
     bool overviewLocked = false;   // overview lock: selecting an arranger track doesn't switch away from the overview
     int  arrangerPlayer = -1;      // player (0..3) used by the arranger's selected track, -1 none
     void loadFromOverview (int player, const juce::File& f);
+    void openBrowserForPlayer (int player);   // XIVA browser, aimed at one player (0 Slicer, 1 Multi, 2 SF2, 3 Grain)
+    int  browserTarget = -1;                  // player the open browser loads into, -1 = by current tab
     std::unique_ptr<PlayersOverviewPanel> overviewPanel;   // PLAYERS tab (uiMode 4), created on first use
     NavRail         navRail;      // Bench layout only — see resized() / syncNavRail()
     MiniTransportBar transportBar { processor.sequencer };   // STOP/PLAY/REC/LOOP — where the UNDO/REDO row used to be

@@ -542,6 +542,23 @@ XivaEditor::XivaEditor (XivaProcessor& p)
  browserPanel.onLoadRequest = [this] (const juce::File& f)
  {
      const auto ext = f.getFileExtension().toLowerCase();
+     // Opened from the overview / Grain Load button, or with the Overview / Grain tab showing:
+     // route by the aimed player, or by file type and the arranger's selected track.
+     if (browserTarget >= 0 || uiMode >= 3)
+     {
+         int player = browserTarget;
+         if (player < 0)
+         {
+             if (ext == ".sfz")       player = 1;
+             else if (ext == ".sf2")  player = 2;
+             else if (uiMode == 3)    player = 3;
+             else                     player = (arrangerPlayer == 1 || arrangerPlayer == 3) ? arrangerPlayer : 0;
+         }
+         browserTarget = -1;
+         loadFromOverview (player, f);
+         if (initBrowserOpen || activeSlot == SlotContent::Browser) toggleBrowserPanel();
+         return;
+     }
      if (uiMode == 0)
      {
          // SLICER: audio files only — SFZ/SF2 are silently ignored
@@ -896,9 +913,10 @@ void XivaEditor::syncBrowserMode()
 {
     // Filter browser files to match the active tab:
     // Slicer → audio files only, SFZ-PLAYER → .sfz only, SF2-PLAYER → .sf2 only
-    browserPanel.setBrowserMode (uiMode == 0 ? SfzFileBrowser::Mode::kAddZone
-                                : uiMode == 1 ? (browserAddZone ? SfzFileBrowser::Mode::kAddZone : SfzFileBrowser::Mode::kSfz)
-                                : uiMode >= 3 ? SfzFileBrowser::Mode::kAddZone
+    const int bt = browserTarget >= 0 ? browserTarget : uiMode;
+    browserPanel.setBrowserMode (bt == 0 ? SfzFileBrowser::Mode::kAddZone
+                                : bt == 1 ? ((browserAddZone && browserTarget < 0) ? SfzFileBrowser::Mode::kAddZone : SfzFileBrowser::Mode::kSfz)
+                                : bt >= 3 ? SfzFileBrowser::Mode::kAddZone
                                              : SfzFileBrowser::Mode::kSf2);
 }
 
@@ -906,6 +924,20 @@ void XivaEditor::syncBrowserMode()
 // Loads a file picked on one of the overview cards, with the same code the
 // player's own tab uses. Slicer samples and Multisampler zones need their trim /
 // key-mapping overlays, so those two switch to their tab; the rest load in place.
+void XivaEditor::openBrowserForPlayer (int player)
+{
+    browserTarget = player;
+    browserAddZone = false;
+    if (initBrowserOpen || activeSlot == SlotContent::Browser)
+    {
+        syncBrowserMode();
+        resized();
+        repaint();
+        return;
+    }
+    toggleBrowserPanel();   // opens it; syncBrowserMode() runs inside
+}
+
 void XivaEditor::loadFromOverview (int player, const juce::File& f)
 {
     const auto ext = f.getFileExtension().toLowerCase();
@@ -1028,6 +1060,8 @@ void XivaEditor::setUiMode (int mode)
 // ─────────────────────────────────────────────────────────────────────────────
 void XivaEditor::toggleBrowserPanel()
 {
+    if (initBrowserOpen || activeSlot == SlotContent::Browser) browserTarget = -1;   // closing: forget the aimed player
+
     // If the init browser is open, the first browser-button press simply
     // closes it — exactly like a normal close — so the view behind
     // (waveform or SFZ player) becomes immediately visible.
@@ -2163,6 +2197,7 @@ void XivaEditor::resized()
      if (grainPanel == nullptr)
      {
          grainPanel = std::make_unique<GranularPanel> (processor);
+         grainPanel->onBrowse = [this] { openBrowserForPlayer (3); };
          addChildComponent (*grainPanel);
      }
      const int gTop = frameTop;
@@ -2181,6 +2216,7 @@ void XivaEditor::resized()
      {
          overviewPanel = std::make_unique<PlayersOverviewPanel> (processor, multisamplerEditor);
          overviewPanel->onOpenTab = [this] (int tab) { setUiMode (tab); resized(); repaint(); };
+         overviewPanel->onBrowseRequest = [this] (int player) { openBrowserForPlayer (player); };
          overviewPanel->onLoadFile = [this] (int player, const juce::File& f) { loadFromOverview (player, f); };
          overviewPanel->onLockChanged = [this] (bool on) { overviewLocked = on; };
          overviewPanel->setLocked (overviewLocked);

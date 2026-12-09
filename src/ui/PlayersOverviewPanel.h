@@ -179,6 +179,7 @@ public:
             pill.setTooltip (titles[i]);
             pill.onClick = [this, i]
             {
+                if (onBrowseRequest) { onBrowseRequest (i); return; }   // host opens the XIVA file browser
                 chooser = std::make_unique<juce::FileChooser> (titles[i], juce::File(), patterns[i]);
                 chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                                       [this, i] (const juce::FileChooser& fc)
@@ -207,6 +208,9 @@ public:
 
     /** Fired with the player (0 Slicer, 1 Multi, 2 SF2, 3 Grain) and the file the user picked. */
     std::function<void (int, const juce::File&)> onLoadFile;
+
+    /** Fired by a card's Load button; when set the host opens its own browser and the system dialog is not used. */
+    std::function<void (int)> onBrowseRequest;
 
     /** Fired when the view lock changes. */
     std::function<void (bool)> onLockChanged;

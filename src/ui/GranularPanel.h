@@ -187,6 +187,9 @@ namespace grain_ui
 class GranularPanel final : public juce::Component, private juce::Timer
 {
 public:
+    /** When set, the Load button calls this (the host opens its own file browser) instead of a system dialog. */
+    std::function<void()> onBrowse;
+
     explicit GranularPanel (XivaProcessor& p) : proc (p)
     {
         using namespace grain_ui;
@@ -195,6 +198,7 @@ public:
         loadPill.setLabel ("Load file...");
         loadPill.onClick = [this]
         {
+            if (onBrowse) { onBrowse(); return; }   // host opens the XIVA file browser
             chooser = std::make_unique<juce::FileChooser> ("Choose a sample for the granular player", juce::File(),
                                                            "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.m4a");
             chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
