@@ -189,8 +189,8 @@ public:
             };
             addAndMakeVisible (pill);
         }
-        lockPill.setLabel ("Keep panels open");
-        lockPill.setTooltip ("Keep the arranger, mixer and EQ windows open when you switch tabs");
+        lockPill.setLabel ("Lock view");
+        lockPill.setTooltip ("Keep the overview on screen when a track is selected in the arranger");
         lockPill.onClick = [this]
         {
             lockPill.setToggled (! lockPill.toggled);
@@ -208,10 +208,13 @@ public:
     /** Fired with the player (0 Slicer, 1 Multi, 2 SF2, 3 Grain) and the file the user picked. */
     std::function<void (int, const juce::File&)> onLoadFile;
 
-    /** Fired when the "keep panels open" lock changes. */
+    /** Fired when the view lock changes. */
     std::function<void (bool)> onLockChanged;
 
     void setLocked (bool b) { lockPill.setToggled (b); }
+
+    /** Marks the player used by the track selected in the arranger (0 Slicer, 1 Multi, 2 SF2, 3 Grain; -1 none). */
+    void setHighlightedPlayer (int idx) { if (idx != highlighted) { highlighted = idx; repaint(); } }
 
     void paint (juce::Graphics& g) override
     {
@@ -222,19 +225,25 @@ public:
         g.drawText ("PLAYERS", titleArea, juce::Justification::centredLeft);
         for (auto& c : cards)
         {
+            const bool hot = ((int) (&c - cards.data()) == highlighted);
             g.setColour (card());
             g.fillRoundedRectangle (c.bounds.toFloat(), 10.0f);
-            g.setColour (line());
-            g.drawRoundedRectangle (c.bounds.toFloat().reduced (0.5f), 10.0f, 1.0f);
+            if (hot)
+            {
+                g.setColour (c.colour.withAlpha (0.09f));
+                g.fillRoundedRectangle (c.bounds.toFloat(), 10.0f);
+            }
+            g.setColour (hot ? c.colour : line());
+            g.drawRoundedRectangle (c.bounds.toFloat().reduced (hot ? 1.0f : 0.5f), 10.0f, hot ? 2.0f : 1.0f);
             g.setColour (c.colour);
             g.fillRoundedRectangle (c.bounds.toFloat().withHeight (3.0f), 1.5f);
 
             g.setColour (c.colour);
             g.setFont (capsBold (20.0f));
             g.drawText (c.title, c.header.withTrimmedRight (c.header.getWidth() / 2 + 62), juce::Justification::centredLeft);
-            g.setColour (dim());
+            g.setColour (hot ? c.colour : dim());
             g.setFont (caps (13.0f));
-            g.drawText (c.tag, c.header.withTrimmedLeft (c.header.getWidth() / 2).withTrimmedRight (62), juce::Justification::centredRight);
+            g.drawText (hot ? "track selected  " + c.tag : c.tag, c.header.withTrimmedLeft (c.header.getWidth() / 2).withTrimmedRight (62), juce::Justification::centredRight);
 
             g.setColour (well());
             g.fillRoundedRectangle (c.info.toFloat(), 6.0f);
@@ -678,6 +687,7 @@ private:
     std::array<grain_ui::Pill, 4> loadPills;
     grain_ui::Pill      lockPill;
     juce::Rectangle<int> titleArea;
+    int highlighted = -1;
     std::unique_ptr<juce::FileChooser> chooser;
 
     // display data, refreshed on the timer

@@ -425,9 +425,14 @@ XivaEditor::XivaEditor (XivaProcessor& p)
         // Switch the main UI (Slicer / SFZ-PLAYER / SF2-PLAYER tab) to match
         // whichever track was just selected in the Arranger, so the player
         // showing on screen always agrees with the selected track.
-        if (hasSelection)
-            setUiMode (type == TrackType::SfPlayer ? (isSfzInstrument ? 1 : 2)
-                                                   : (type == TrackType::Granular ? 3 : 0));
+        arrangerPlayer = hasSelection ? (type == TrackType::SfPlayer ? (isSfzInstrument ? 1 : 2)
+                                                                     : (type == TrackType::Granular ? 3 : 0))
+                                      : -1;
+        if (overviewPanel != nullptr) overviewPanel->setHighlightedPlayer (arrangerPlayer);
+
+        // A locked overview stays on screen; the selected track's player is highlighted on it instead.
+        if (hasSelection && ! (overviewLocked && uiMode == 4))
+            setUiMode (arrangerPlayer);
 
         // A genuine SF2 preset track (SfPlayer, not the .sfz-instrument
         // flavour) was selected — follow the selection all the way and make
@@ -666,13 +671,11 @@ XivaEditor::XivaEditor (XivaProcessor& p)
      auto openTab = [this] (int mode)
      {
          if (initBrowserOpen || activeSlot == SlotContent::Browser) toggleBrowserPanel();
-#if XIVA_STANDALONE
-         else if (keepPanelsOpen) { /* overview lock: arranger / mixer / EQ windows stay open */ }
-#endif
+#if ! XIVA_STANDALONE
+         // In the plugin these panels cover the workspace, so a tab click has to close them. In the
+         // standalone app they are their own windows and stay open until the user closes them.
          else if (activeSlot == SlotContent::Mixer)                 toggleMixerPanel();
          else if (activeSlot == SlotContent::Eq)                    toggleEqPanel();
-#if XIVA_STANDALONE
-         else if (activeSlot == SlotContent::Seq)                   toggleSeqPanel();
 #endif
          setUiMode (mode);
          resized();
@@ -2179,8 +2182,9 @@ void XivaEditor::resized()
          overviewPanel = std::make_unique<PlayersOverviewPanel> (processor, multisamplerEditor);
          overviewPanel->onOpenTab = [this] (int tab) { setUiMode (tab); resized(); repaint(); };
          overviewPanel->onLoadFile = [this] (int player, const juce::File& f) { loadFromOverview (player, f); };
-         overviewPanel->onLockChanged = [this] (bool on) { keepPanelsOpen = on; };
-         overviewPanel->setLocked (keepPanelsOpen);
+         overviewPanel->onLockChanged = [this] (bool on) { overviewLocked = on; };
+         overviewPanel->setLocked (overviewLocked);
+         overviewPanel->setHighlightedPlayer (arrangerPlayer);
          addChildComponent (*overviewPanel);
      }
      overviewPanel->setBounds (kFrameX, frameTop, kFrameW, juce::jmax (si (80), (frameBot - trimH) - frameTop));
