@@ -448,41 +448,28 @@ private:
         const float x1 = (float) area.getX() + juce::jlimit (0.0f, 1.0f, pos + jit) * W;
         const float xp = (float) area.getX() + pos * W;
 
-        g.setColour (amber().withAlpha (0.08f));
-        g.fillRect (x0, (float) area.getY(), juce::jmax (2.0f, x1 - x0), (float) area.getHeight());
+        // Standard waveform: solid peaks, jitter range + position line, live grain tick.
+        g.setColour (alert().withAlpha (0.25f));
+        g.fillRect (x0, (float) area.getY(), juce::jmax (1.0f, x1 - x0), (float) area.getHeight());
 
-        const int barW = 2, step = 3;
-        for (int x = 0; x < area.getWidth() - barW; x += step)
+        g.setColour (amber().withAlpha (0.85f));
+        for (int x = 0; x < area.getWidth(); ++x)
         {
-            const int a = x * n / juce::jmax (1, area.getWidth()), z = juce::jmax (a + 1, (x + step) * n / juce::jmax (1, area.getWidth()));
-            float lo = 0.0f, hi = 0.0f;
-            for (int i = a; i < juce::jmin (n, z); ++i) { lo = juce::jmin (lo, peaks[(size_t) i].first); hi = juce::jmax (hi, peaks[(size_t) i].second); }
-            const float top = midY - juce::jmax (1.0f, hi * halfH), bot = midY + juce::jmax (1.0f, -lo * halfH);
-            g.setColour (amber().withAlpha (0.55f));
-            g.fillRect ((float) (area.getX() + x), top, (float) barW, bot - top);
+            const auto& pk = peaks[(size_t) juce::jlimit (0, n - 1, x * n / juce::jmax (1, area.getWidth()))];
+            const float top = midY - juce::jmax (1.0f, pk.second * halfH);
+            const float bot = midY + juce::jmax (1.0f, -pk.first * halfH);
+            g.drawVerticalLine (area.getX() + x, top, bot);
         }
 
-        // grain cloud: the most recent 32 grains, newest brightest
-        const uint32_t now = proc.granular.getGrainStamp();
-        for (int k = 0; k < 32; ++k)
-        {
-            float gp, gl; uint32_t seq;
-            if (! proc.granular.getGrainLog (k, gp, gl, seq)) continue;
-            const uint32_t age = now - seq;
-            if (age >= 32) continue;
-            const float row = (float) ((seq * 7u) % 11u) / 10.0f;
-            const float gx = (float) area.getX() + gp * W;
-            const float gw = juce::jmax (6.0f, gl * W);
-            const float gy = (float) area.getY() + 14.0f + row * ((float) area.getHeight() - 30.0f);
-            g.setColour (amber().withAlpha (0.9f * (1.0f - (float) age / 32.0f)));
-            g.fillRoundedRectangle (gx, gy, gw, 5.0f, 2.5f);
-        }
-
-        g.setColour (text());
+        g.setColour (alert());
         g.fillRect (xp - 1.0f, (float) area.getY(), 2.0f, (float) area.getHeight());
-        juce::Path tri;
-        tri.addTriangle (xp - 7.0f, (float) area.getY(), xp + 7.0f, (float) area.getY(), xp, (float) area.getY() + 9.0f);
-        g.fillPath (tri);
+
+        if (proc.granular.getActiveVoiceCount() > 0)
+        {
+            const float xg = (float) area.getX() + proc.granular.getDisplayPosition() * W;
+            g.setColour (juce::Colour (0xffffe9b8));
+            g.fillRect (xg - 0.5f, (float) area.getY(), 1.0f, (float) area.getHeight());
+        }
 
         // time ruler
         g.setColour (faint());
