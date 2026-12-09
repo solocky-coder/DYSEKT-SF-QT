@@ -292,6 +292,8 @@ private:
     SliceStrip      sliceStrip     { processor };   // Bench slicer chip strip under the waveform
     SliceTable      sliceTable     { processor };   // Bench slicer dock — see resized()
     std::unique_ptr<GranularPanel> grainPanel;   // created on first use
+    bool keepPanelsOpen = false;   // overview lock: tab switches leave the floating arranger/mixer/EQ windows open
+    void loadFromOverview (int player, const juce::File& f);
     std::unique_ptr<PlayersOverviewPanel> overviewPanel;   // PLAYERS tab (uiMode 4), created on first use
     NavRail         navRail;      // Bench layout only — see resized() / syncNavRail()
     MiniTransportBar transportBar { processor.sequencer };   // STOP/PLAY/REC/LOOP — where the UNDO/REDO row used to be

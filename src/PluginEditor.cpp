@@ -666,6 +666,9 @@ XivaEditor::XivaEditor (XivaProcessor& p)
      auto openTab = [this] (int mode)
      {
          if (initBrowserOpen || activeSlot == SlotContent::Browser) toggleBrowserPanel();
+#if XIVA_STANDALONE
+         else if (keepPanelsOpen) { /* overview lock: arranger / mixer / EQ windows stay open */ }
+#endif
          else if (activeSlot == SlotContent::Mixer)                 toggleMixerPanel();
          else if (activeSlot == SlotContent::Eq)                    toggleEqPanel();
 #if XIVA_STANDALONE
@@ -897,6 +900,35 @@ void XivaEditor::syncBrowserMode()
 }
 
 // ── Interface mode switch ─────────────────────────────────────────────────────
+// Loads a file picked on one of the overview cards, with the same code the
+// player's own tab uses. Slicer samples and Multisampler zones need their trim /
+// key-mapping overlays, so those two switch to their tab; the rest load in place.
+void XivaEditor::loadFromOverview (int player, const juce::File& f)
+{
+    const auto ext = f.getFileExtension().toLowerCase();
+    switch (player)
+    {
+        case 0:
+            if (ext == ".sfz" || ext == ".sf2") return;
+            setUiMode (0);  resized();  repaint();
+            showTrimDialog (f);
+            break;
+        case 1:
+            if (ext == ".sf2") return;
+            if (ext == ".sfz") { loadSfzIntoMultisampler (f, true); break; }
+            setUiMode (1);  resized();  repaint();
+            multisamplerEditor.addZoneFromFile (f);
+            break;
+        case 2:
+            if (ext == ".sf2") sfzDropdown.onFileChosen (f);
+            break;
+        case 3:
+            if (ext != ".sfz" && ext != ".sf2") processor.loadGranularFile (f);
+            break;
+        default: break;
+    }
+}
+
 void XivaEditor::setUiMode (int mode)
 {
  if (uiMode == mode) return;
@@ -2146,6 +2178,9 @@ void XivaEditor::resized()
      {
          overviewPanel = std::make_unique<PlayersOverviewPanel> (processor, multisamplerEditor);
          overviewPanel->onOpenTab = [this] (int tab) { setUiMode (tab); resized(); repaint(); };
+         overviewPanel->onLoadFile = [this] (int player, const juce::File& f) { loadFromOverview (player, f); };
+         overviewPanel->onLockChanged = [this] (bool on) { keepPanelsOpen = on; };
+         overviewPanel->setLocked (keepPanelsOpen);
          addChildComponent (*overviewPanel);
      }
      overviewPanel->setBounds (kFrameX, frameTop, kFrameW, juce::jmax (si (80), (frameBot - trimH) - frameTop));

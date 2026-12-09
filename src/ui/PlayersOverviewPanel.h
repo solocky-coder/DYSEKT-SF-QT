@@ -165,6 +165,38 @@ public:
         buildMulti();
         buildSf2();
         buildGrain();
+
+        static const char* const patterns[4] = {
+            "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3",
+            "*.sfz;*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3",
+            "*.sf2",
+            "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3" };
+        static const char* const titles[4] = { "Load a sample", "Load an SFZ or add a sample zone", "Load a SoundFont", "Load a sample for the granular player" };
+        for (int i = 0; i < 4; ++i)
+        {
+            auto& pill = loadPills[(size_t) i];
+            pill.setLabel ("Load");
+            pill.setTooltip (titles[i]);
+            pill.onClick = [this, i]
+            {
+                chooser = std::make_unique<juce::FileChooser> (titles[i], juce::File(), patterns[i]);
+                chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                                      [this, i] (const juce::FileChooser& fc)
+                {
+                    const auto f = fc.getResult();
+                    if (f.existsAsFile() && onLoadFile) onLoadFile (i, f);
+                });
+            };
+            addAndMakeVisible (pill);
+        }
+        lockPill.setLabel ("Keep panels open");
+        lockPill.setTooltip ("Keep the arranger, mixer and EQ windows open when you switch tabs");
+        lockPill.onClick = [this]
+        {
+            lockPill.setToggled (! lockPill.toggled);
+            if (onLockChanged) onLockChanged (lockPill.toggled);
+        };
+        addAndMakeVisible (lockPill);
         startTimerHz (15);
     }
 
@@ -173,10 +205,21 @@ public:
     /** Fired when a card header is clicked: 0 Slicer, 1 Multi, 2 SF2, 3 Grain. */
     std::function<void (int)> onOpenTab;
 
+    /** Fired with the player (0 Slicer, 1 Multi, 2 SF2, 3 Grain) and the file the user picked. */
+    std::function<void (int, const juce::File&)> onLoadFile;
+
+    /** Fired when the "keep panels open" lock changes. */
+    std::function<void (bool)> onLockChanged;
+
+    void setLocked (bool b) { lockPill.setToggled (b); }
+
     void paint (juce::Graphics& g) override
     {
         using namespace grain_ui;
         g.fillAll (bg());
+        g.setColour (juce::Colour (0xffffab1a));
+        g.setFont (capsBold (20.0f));
+        g.drawText ("PLAYERS", titleArea, juce::Justification::centredLeft);
         for (auto& c : cards)
         {
             g.setColour (card());
@@ -188,10 +231,10 @@ public:
 
             g.setColour (c.colour);
             g.setFont (capsBold (20.0f));
-            g.drawText (c.title, c.header.withTrimmedRight (c.header.getWidth() / 2), juce::Justification::centredLeft);
+            g.drawText (c.title, c.header.withTrimmedRight (c.header.getWidth() / 2 + 62), juce::Justification::centredLeft);
             g.setColour (dim());
             g.setFont (caps (13.0f));
-            g.drawText (c.tag, c.header.withTrimmedLeft (c.header.getWidth() / 2), juce::Justification::centredRight);
+            g.drawText (c.tag, c.header.withTrimmedLeft (c.header.getWidth() / 2).withTrimmedRight (62), juce::Justification::centredRight);
 
             g.setColour (well());
             g.fillRoundedRectangle (c.info.toFloat(), 6.0f);
@@ -214,6 +257,12 @@ public:
     {
         const int pad = 12, gap = 12;
         auto area = getLocalBounds().reduced (pad);
+        {
+            auto top = area.removeFromTop (28);
+            lockPill.setBounds (top.removeFromRight (160));
+            titleArea = top;
+            area.removeFromTop (8);
+        }
         const int cw = (area.getWidth() - gap * 3) / 4;
         for (size_t i = 0; i < cards.size(); ++i)
         {
@@ -223,6 +272,7 @@ public:
             auto r = c.bounds.reduced (12, 10);
             r.removeFromTop (3);
             c.header = r.removeFromTop (28);
+            loadPills[i].setBounds (c.header.withLeft (c.header.getRight() - 56).reduced (0, 2));
             r.removeFromTop (6);
             c.info = r.removeFromTop (40);
             r.removeFromTop (6);
@@ -251,7 +301,7 @@ public:
     void mouseUp (const juce::MouseEvent& e) override
     {
         for (size_t i = 0; i < cards.size(); ++i)
-            if (cards[i].header.contains (e.getPosition()) && onOpenTab)
+            if (cards[i].header.withTrimmedRight (62).contains (e.getPosition()) && onOpenTab)
                 onOpenTab ((int) i);
     }
 
@@ -625,6 +675,10 @@ private:
     XivaProcessor&      proc;
     MultisamplerEditor& multi;
     std::vector<Card>   cards;
+    std::array<grain_ui::Pill, 4> loadPills;
+    grain_ui::Pill      lockPill;
+    juce::Rectangle<int> titleArea;
+    std::unique_ptr<juce::FileChooser> chooser;
 
     // display data, refreshed on the timer
     Peaks slicerPeaks, grainPeaks;
