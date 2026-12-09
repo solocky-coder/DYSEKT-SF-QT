@@ -649,7 +649,7 @@ private:
             g.drawText (juce::String (sf2Presets.size()) + " presets - click a row to assign a MIDI channel",
                         a.removeFromBottom (14.0f).withTrimmedRight (6.0f), juce::Justification::centredRight);
         }
-        else                    // Grain: waveform, jitter band, grain cloud, position
+        else                    // Grain: waveform, jitter band, position, live grain tick
         {
             if (grainPeaks.empty()) { drawEmpty (g, a, "No sample"); return; }
             const auto& pr = proc.granular.params;
@@ -659,20 +659,16 @@ private:
             g.setColour (col.withAlpha (0.12f));
             g.fillRect (juce::Rectangle<float> (px - jw, a.getY(), jw * 2.0f, a.getHeight()).getIntersection (a));
             drawPeaks (g, a, grainPeaks, col.withAlpha (0.65f));
-            const uint32_t now = proc.granular.getGrainStamp();
-            for (int k = 0; k < 32; ++k)
-            {
-                float gp, gl; uint32_t seq;
-                if (! proc.granular.getGrainLog (k, gp, gl, seq)) continue;
-                const uint32_t age = now - seq;
-                if (age >= 32) continue;
-                const float row = (float) ((seq * 7u) % 11u) / 10.0f;
-                g.setColour (juce::Colours::white.withAlpha (0.9f * (1.0f - (float) age / 32.0f)));
-                g.fillRoundedRectangle (a.getX() + gp * a.getWidth(), a.getY() + 4.0f + row * (a.getHeight() - 12.0f),
-                                        juce::jmax (4.0f, gl * a.getWidth()), 3.0f, 1.5f);
-            }
             g.setColour (grain_ui::text());
             g.fillRect (px - 1.0f, a.getY(), 2.0f, a.getHeight());
+
+            // live grain tick: where the engine is reading right now
+            if (proc.granular.getActiveVoiceCount() > 0)
+            {
+                const float xg = a.getX() + proc.granular.getDisplayPosition() * a.getWidth();
+                g.setColour (juce::Colour (0xffffe9b8));
+                g.fillRect (xg - 0.5f, a.getY(), 1.0f, a.getHeight());
+            }
         }
     }
 
