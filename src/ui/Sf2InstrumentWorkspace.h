@@ -178,6 +178,10 @@ public:
      *  the currently-loaded preset list. */
     void selectPresetForTrack (int presetBank, int presetProgram);
 
+    /** Opens the same "assign MIDI channel" menu as right-clicking a preset row in this tab
+     *  (used by the Players overview so both views share one set of channel rules). */
+    void showChannelMenuForPreset (int presetIdx, juce::Point<int> screenPos) { handlePresetRightClicked (presetIdx, screenPos); }
+
     /** Direct access to the SF2 program grid (read-only) for PluginEditor.
      *  Still backs the preset list even though Sf2ProgramGrid's own grid
      *  paint route is no longer used in column 1. */

@@ -7,6 +7,7 @@
 #include "../PluginProcessor.h"
 #include "../params/ParamIds.h"
 #include "multisampler/MultisamplerEditor.h"
+#include "Sf2InstrumentWorkspace.h"
 #include "GranularPanel.h"
 #include "XivaLookAndFeel.h"
 
@@ -159,7 +160,7 @@ namespace players_ui
 class PlayersOverviewPanel final : public juce::Component, private juce::Timer
 {
 public:
-    PlayersOverviewPanel (XivaProcessor& p, MultisamplerEditor& m) : proc (p), multi (m)
+    PlayersOverviewPanel (XivaProcessor& p, MultisamplerEditor& m, Sf2InstrumentWorkspace& w) : proc (p), multi (m), sf2 (w)
     {
         buildSlicer();
         buildMulti();
@@ -198,7 +199,7 @@ public:
             if (onLockChanged) onLockChanged (lockPill.toggled);
         };
         addAndMakeVisible (lockPill);
-        startTimerHz (15);
+        startTimerHz (30);
     }
 
     ~PlayersOverviewPanel() override { stopTimer(); }
@@ -311,8 +312,26 @@ public:
         }
     }
 
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
+    {
+        if (cards.size() > 2 && cards[2].display.contains (e.getPosition()) && ! sf2Presets.empty())
+        {
+            const int visible = juce::jmax (1, cards[2].display.getHeight() / kSf2RowH);
+            const int maxScroll = juce::jmax (0, (int) sf2Presets.size() - visible + 1);
+            sf2Scroll = juce::jlimit (0, maxScroll, sf2Scroll - (int) std::round (w.deltaY * 6.0f));
+            repaint (cards[2].display);
+        }
+    }
+
     void mouseUp (const juce::MouseEvent& e) override
     {
+        if (cards.size() > 2 && ! sf2Presets.empty() && cards[2].display.contains (e.getPosition()))
+        {
+            const int pi = sf2Scroll + (e.y - cards[2].display.getY()) / kSf2RowH;
+            if (pi >= 0 && pi < (int) sf2Presets.size())
+                sf2.showChannelMenuForPreset (pi, e.getScreenPosition());
+            return;
+        }
         for (size_t i = 0; i < cards.size(); ++i)
             if (cards[i].header.withTrimmedRight (62).contains (e.getPosition()) && onOpenTab)
                 onOpenTab ((int) i);
@@ -531,14 +550,44 @@ private:
         if (idx == 0)           // Slicer: waveform + slice markers
         {
             if (slicerPeaks.empty()) { drawEmpty (g, a, "No sample"); return; }
-            drawPeaks (g, a, slicerPeaks, col);
+            drawPeaks (g, a, slicerPeaks, juce::Colours::white.withAlpha (0.55f));
             if (slicerFrames > 0)
+            {
+                // Same look as the Slicer's own waveform: tinted region, coloured top/bottom edges,
+                // coloured marker bar with a small flag, selected slice a touch brighter.
+                const float topY = a.getY() + 3.0f, botY = a.getBottom() - 3.0f;
+                auto xOf = [&] (int sample) { return a.getX() + a.getWidth() * (float) sample / (float) slicerFrames; };
                 for (int i = 0; i < slicerNumSlices; ++i)
                 {
-                    const float x = a.getX() + a.getWidth() * (float) slicerStarts[(size_t) i] / (float) slicerFrames;
-                    g.setColour (i == slicerSelected ? col : juce::Colours::white.withAlpha (0.45f));
-                    g.drawVerticalLine ((int) x, a.getY(), a.getBottom());
+                    const float x1 = xOf (slicerStarts[(size_t) i]);
+                    const float x2 = xOf (slicerEnds[(size_t) i]);
+                    if (x2 - x1 < 1.0f) continue;
+                    const auto sc = slicerColours[(size_t) i];
+                    g.setColour (sc.withAlpha (i == slicerSelected ? 0.40f : 0.18f));
+                    g.fillRect (x1, topY, x2 - x1, botY - topY);
+                    g.setColour (sc.withAlpha (0.75f));
+                    g.drawHorizontalLine ((int) topY, x1, x2);
+                    g.drawHorizontalLine ((int) botY, x1, x2);
+                    g.setColour (sc.withAlpha (0.92f));
+                    g.drawVerticalLine ((int) x1, topY, botY);
+                    juce::Path flag;
+                    flag.addTriangle (x1, topY, x1 + 7.0f, topY, x1, topY + 7.0f);
+                    g.fillPath (flag);
                 }
+                // Playhead: a white line with a flag for every sounding voice, as in the Slicer
+                g.setColour (juce::Colours::white.withAlpha (0.85f));
+                for (int v = 0; v < VoicePool::kMaxVoices; ++v)
+                {
+                    if (v == VoicePool::kPreviewVoiceIndex) continue;
+                    const float pos = proc.voicePool.voicePositions[(size_t) v].load (std::memory_order_relaxed);
+                    if (pos <= 0.0f || pos >= (float) slicerFrames) continue;
+                    const float px = xOf ((int) pos);
+                    g.drawVerticalLine ((int) px, a.getY(), a.getBottom());
+                    juce::Path tri;
+                    tri.addTriangle (px - 4.0f, a.getY(), px + 4.0f, a.getY(), px, a.getY() + 6.0f);
+                    g.fillPath (tri);
+                }
+            }
         }
         else if (idx == 1)      // Multi: zone map (keys across, velocity up)
         {
@@ -561,16 +610,44 @@ private:
                     g.drawRect (r, i == sel ? 2.0f : 1.0f);
                 }
         }
-        else if (idx == 2)      // SF2: loaded preset list summary
+        else if (idx == 2)      // SF2: every preset in the file, with its MIDI channel
         {
-            if (sf2PresetCount <= 0) { drawEmpty (g, a, "No SoundFont"); return; }
-            auto r = a.reduced (8.0f, 6.0f);
-            g.setColour (col);
-            g.setFont (grain_ui::capsBold (15.0f));
-            g.drawText (juce::String (sf2PresetCount) + " presets", r.removeFromTop (20.0f), juce::Justification::centredLeft);
-            g.setColour (grain_ui::text());
-            g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::plain)));
-            g.drawFittedText (sf2PresetName, r.toNearestInt(), juce::Justification::topLeft, 3);
+            if (sf2Presets.empty()) { drawEmpty (g, a, "No SoundFont"); return; }
+            const auto& chMap = sf2.getProgramGrid().getPresetChannels();
+            const int rowH = kSf2RowH;
+            const int first = sf2Scroll;
+            const int visible = (int) (a.getHeight() / (float) rowH) + 1;
+            g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::plain)));
+            for (int r = 0; r < visible; ++r)
+            {
+                const int pi = first + r;
+                if (pi >= (int) sf2Presets.size()) break;
+                const auto& pr = sf2Presets[(size_t) pi];
+                auto row = juce::Rectangle<float> (a.getX(), a.getY() + (float) (r * rowH), a.getWidth(), (float) rowH);
+                const auto it = chMap.find (pi);
+                const bool assigned = it != chMap.end();
+                const auto rc = assigned ? Sf2InstrumentWorkspace::trackColourForPreset (pr) : col;
+                if (assigned)
+                {
+                    g.setColour (rc.withAlpha (0.18f));
+                    g.fillRect (row);
+                }
+                g.setColour (assigned ? rc : grain_ui::dim());
+                g.drawText (juce::String (pr.bank).paddedLeft ('0', 3) + ":" + juce::String (pr.preset).paddedLeft ('0', 3),
+                            row.withTrimmedLeft (6.0f).withWidth (62.0f), juce::Justification::centredLeft);
+                g.setColour (assigned ? grain_ui::text() : grain_ui::dim());
+                g.drawText (pr.name, row.withTrimmedLeft (70.0f).withTrimmedRight (assigned ? 44.0f : 6.0f),
+                            juce::Justification::centredLeft, true);
+                if (assigned)
+                {
+                    g.setColour (rc);
+                    g.drawText ("ch " + juce::String (it->second), row.withTrimmedRight (6.0f), juce::Justification::centredRight);
+                }
+            }
+            g.setColour (grain_ui::dim());
+            g.setFont (grain_ui::caps (11.0f));
+            g.drawText (juce::String (sf2Presets.size()) + " presets - click a row to assign a MIDI channel",
+                        a.removeFromBottom (14.0f).withTrimmedRight (6.0f), juce::Justification::centredRight);
         }
         else                    // Grain: waveform, jitter band, grain cloud, position
         {
@@ -615,7 +692,12 @@ private:
             slicerNumSlices = juce::jmin (s.numSlices, (int) slicerStarts.size());
             slicerFrames    = s.sampleNumFrames;
             slicerSelected  = s.selectedSlice;
-            for (int i = 0; i < slicerNumSlices; ++i) slicerStarts[(size_t) i] = s.slices[(size_t) i].startSample;
+            for (int i = 0; i < slicerNumSlices; ++i)
+            {
+                slicerStarts[(size_t) i]  = s.slices[(size_t) i].startSample;
+                slicerEnds[(size_t) i]    = s.sliceEndSamples[(size_t) i];
+                slicerColours[(size_t) i] = s.slices[(size_t) i].colour;
+            }
             proc.releaseUiSliceSnapshot();
         }
         // Grain waveform
@@ -626,10 +708,13 @@ private:
             if (grainShown != nullptr) buildPeaks (grainShown->buffer, grainPeaks);
         }
         // SF2 presets
-        const auto presets = proc.sfzPlayer.getPresetList();
-        sf2PresetCount = (int) presets.size();
-        const int ci = proc.sfzPlayer.getCurrentPresetIndex();
-        sf2PresetName = (ci >= 0 && ci < sf2PresetCount) ? presets[(size_t) ci].name : juce::String();
+        if ((++sf2Tick % 8) == 1)
+        {
+            auto presets = proc.sfzPlayer.getPresetList();
+            if (presets.size() != sf2Presets.size() || (! presets.empty() && presets.front().name != sf2Presets.front().name))
+                sf2Scroll = 0;
+            sf2Presets = std::move (presets);
+        }
     }
 
     static juce::String noteName (int n) { return juce::MidiMessage::getMidiNoteName (n, true, true, 4); }
@@ -687,6 +772,7 @@ private:
 
     XivaProcessor&      proc;
     MultisamplerEditor& multi;
+    Sf2InstrumentWorkspace& sf2;
     std::vector<Card>   cards;
     std::array<grain_ui::Pill, 4> loadPills;
     grain_ui::Pill      lockPill;
@@ -697,8 +783,10 @@ private:
     // display data, refreshed on the timer
     Peaks slicerPeaks, grainPeaks;
     SampleData::SnapshotPtr slicerShown, grainShown;
-    std::array<int, SliceManager::kMaxSlices> slicerStarts {};
+    std::array<int, SliceManager::kMaxSlices> slicerStarts {}, slicerEnds {};
+    std::array<juce::Colour, SliceManager::kMaxSlices> slicerColours {};
     int slicerNumSlices = 0, slicerFrames = 0, slicerSelected = -1;
-    int sf2PresetCount = 0;
-    juce::String sf2PresetName;
+    std::vector<Sf2PresetInfo> sf2Presets;
+    int sf2Scroll = 0, sf2Tick = 0;
+    static constexpr int kSf2RowH = 20;
 };

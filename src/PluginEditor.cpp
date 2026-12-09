@@ -2214,7 +2214,7 @@ void XivaEditor::resized()
      // PLAYERS overview: all four players on one screen
      if (overviewPanel == nullptr)
      {
-         overviewPanel = std::make_unique<PlayersOverviewPanel> (processor, multisamplerEditor);
+         overviewPanel = std::make_unique<PlayersOverviewPanel> (processor, multisamplerEditor, sfzDropdown);
          overviewPanel->onOpenTab = [this] (int tab) { setUiMode (tab); resized(); repaint(); };
          overviewPanel->onBrowseRequest = [this] (int player) { openBrowserForPlayer (player); };
          overviewPanel->onLoadFile = [this] (int player, const juce::File& f) { loadFromOverview (player, f); };
