@@ -375,38 +375,93 @@ private:
         c.toggles.push_back (raw);
     }
 
-    // ── Slicer: the global sample parameters ─────────────────────────────────
+    // ── Slicer: the selected slice (same data + commands as the Slicer's own control bar) ──
+    // Reads a value from the selected slice (or `fallback` when none is selected).
+    template <typename Fn>
+    float readSlice (float fallback, Fn&& fn) const
+    {
+        float v = fallback;
+        const auto& s = proc.getUiSliceSnapshot();
+        if (s.selectedSlice >= 0 && s.selectedSlice < s.numSlices)
+            v = fn (s.slices[(size_t) s.selectedSlice]);
+        proc.releaseUiSliceSnapshot();
+        return v;
+    }
+    float apvtsRaw (const juce::String& id) const
+    {
+        auto* p = proc.apvts.getRawParameterValue (id);
+        return p != nullptr ? p->load() : 0.0f;
+    }
+    void pushSliceField (int field, float value, int skipLock)
+    {
+        XivaProcessor::Command cmd;
+        cmd.type = XivaProcessor::CmdSetSliceParam;
+        cmd.intParam1 = field;
+        cmd.floatParam1 = value;
+        cmd.intParam2 = skipLock;
+        cmd.targetEngine2 = false;
+        proc.pushCommand (cmd);
+    }
+
     void buildSlicer()
     {
         const auto col = juce::Colour (0xff4aa3ff);
         auto& c = newCard ("SLICER", col);
-        auto apv = [this, col, &c] (const char* label, const juce::String& id, const char* unit, int dp, bool bip)
+        using F = XivaProcessor;
+        auto apvDef = [this] (const juce::String& id)
         {
             auto* p = proc.apvts.getParameter (id);
-            jassert (p != nullptr);
-            const auto r = p->getNormalisableRange();
-            const float def = p->convertFrom0to1 (p->getDefaultValue());
-            addKnob (c, std::make_unique<Knob> (label, col, r, def, unit, dp, bip,
-                [p] { return p->convertFrom0to1 (p->getValue()); },
-                [p] (float v, bool) { p->beginChangeGesture(); p->setValueNotifyingHost (p->convertTo0to1 (v)); p->endChangeGesture(); }));
+            return p->convertFrom0to1 (p->getDefaultValue());
         };
-        apv ("PITCH",   ParamIds::defaultPitch,        " st", 2, true);
-        apv ("PAN",     ParamIds::defaultPan,          "",    2, true);
-        apv ("ATTACK",  ParamIds::defaultAttack,       " ms", 0, false);
-        apv ("RELEASE", ParamIds::defaultRelease,      " ms", 0, false);
-        apv ("CUTOFF",  ParamIds::defaultFilterCutoff, " Hz", 0, false);
-        apv ("RES",     ParamIds::defaultFilterRes,    "",    2, false);
+        auto rangeOf = [this] (const juce::String& id) { return proc.apvts.getParameter (id)->getNormalisableRange(); };
 
-        auto tog = [this, col, &c] (const char* label, const juce::String& id)
+        // knob: label, range, default, unit, decimals, bipolar, getter, setter
+        auto k = [this, col, &c] (const char* label, juce::NormalisableRange<float> r, float def, const char* unit, int dp,
+                                  bool bip, std::function<float()> get, std::function<void (float)> set)
         {
-            auto* p = proc.apvts.getParameter (id);
-            addToggle (c, std::make_unique<Toggle> (label, col,
-                [p] { return p->getValue() > 0.5f; },
-                [p] (bool b) { p->beginChangeGesture(); p->setValueNotifyingHost (b ? 1.0f : 0.0f); p->endChangeGesture(); }));
+            addKnob (c, std::make_unique<Knob> (label, col, r, def, unit, dp, bip, std::move (get),
+                                                [set = std::move (set)] (float v, bool) { set (v); }));
         };
-        tog ("Loop",     ParamIds::defaultLoop);
-        tog ("Reverse",  ParamIds::defaultReverse);
-        tog ("One-shot", ParamIds::defaultOneShot);
+
+        k ("PITCH", rangeOf (ParamIds::defaultPitch), apvDef (ParamIds::defaultPitch), " st", 2, true,
+           [this] { return readSlice (apvtsRaw (ParamIds::defaultPitch), [] (const Slice& sl) { return sl.pitchSemitones; }); },
+           [this] (float v) { pushSliceField (F::FieldPitch, v, 0); });
+        k ("PAN", rangeOf (ParamIds::defaultPan), apvDef (ParamIds::defaultPan), "", 2, true,
+           [this] { return readSlice (apvtsRaw (ParamIds::defaultPan),
+                                      [this] (const Slice& sl) { return (sl.lockMask & kLockPan) ? sl.pan : apvtsRaw (ParamIds::defaultPan); }); },
+           [this] (float v) { pushSliceField (F::FieldPan, v, 0); });
+        // Attack / release are per-slice seconds in the engine; shown in ms like the default params.
+        k ("ATTACK", rangeOf (ParamIds::defaultAttack), apvDef (ParamIds::defaultAttack), " ms", 0, false,
+           [this] { return 1000.0f * readSlice (apvtsRaw (ParamIds::defaultAttack) / 1000.0f, [] (const Slice& sl) { return sl.attackSec; }); },
+           [this] (float ms) { pushSliceField (F::FieldAttack, ms / 1000.0f, 1); });
+        k ("RELEASE", rangeOf (ParamIds::defaultRelease), apvDef (ParamIds::defaultRelease), " ms", 0, false,
+           [this] { return 1000.0f * readSlice (apvtsRaw (ParamIds::defaultRelease) / 1000.0f, [] (const Slice& sl) { return sl.releaseSec; }); },
+           [this] (float ms) { pushSliceField (F::FieldRelease, ms / 1000.0f, 1); });
+        k ("CUTOFF", rangeOf (ParamIds::defaultFilterCutoff), apvDef (ParamIds::defaultFilterCutoff), " Hz", 0, false,
+           [this] { return readSlice (apvtsRaw (ParamIds::defaultFilterCutoff),
+                                      [this] (const Slice& sl) { return (sl.lockMask & kLockFilter) ? sl.filterCutoff : apvtsRaw (ParamIds::defaultFilterCutoff); }); },
+           [this] (float v) { pushSliceField (F::FieldFilterCutoff, v, 0); });
+        k ("RES", rangeOf (ParamIds::defaultFilterRes), apvDef (ParamIds::defaultFilterRes), "", 2, false,
+           [this] { return readSlice (apvtsRaw (ParamIds::defaultFilterRes),
+                                      [this] (const Slice& sl) { return (sl.lockMask & kLockFilter) ? sl.filterRes : apvtsRaw (ParamIds::defaultFilterRes); }); },
+           [this] (float v) { pushSliceField (F::FieldFilterRes, v, 0); });
+
+        auto tog = [this, col, &c] (const char* label, std::function<bool()> get, std::function<void (bool)> set)
+        {
+            addToggle (c, std::make_unique<Toggle> (label, col, std::move (get), std::move (set)));
+        };
+        tog ("Loop",
+             [this] { return readSlice (apvtsRaw (ParamIds::defaultLoop),
+                                        [this] (const Slice& sl) { return (sl.lockMask & kLockLoop) ? (float) sl.loopMode : apvtsRaw (ParamIds::defaultLoop); }) > 0.5f; },
+             [this] (bool b) { pushSliceField (F::FieldLoop, b ? 1.0f : 0.0f, 0); });
+        tog ("Reverse",
+             [this] { return readSlice (apvtsRaw (ParamIds::defaultReverse),
+                                        [this] (const Slice& sl) { return (sl.lockMask & kLockReverse) ? (sl.reverse ? 1.0f : 0.0f) : apvtsRaw (ParamIds::defaultReverse); }) > 0.5f; },
+             [this] (bool b) { pushSliceField (F::FieldReverse, b ? 1.0f : 0.0f, 0); });
+        tog ("One-shot",
+             [this] { return readSlice (apvtsRaw (ParamIds::defaultOneShot),
+                                        [this] (const Slice& sl) { return (sl.lockMask & kLockOneShot) ? (sl.oneShot ? 1.0f : 0.0f) : apvtsRaw (ParamIds::defaultOneShot); }) > 0.5f; },
+             [this] (bool b) { pushSliceField (F::FieldOneShot, b ? 1.0f : 0.0f, 0); });
     }
 
     // ── Multisampler: the selected zone ──────────────────────────────────────
