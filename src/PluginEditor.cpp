@@ -2288,7 +2288,8 @@ void XivaEditor::showGrainTab()
 
 void XivaEditor::syncNavRail()
 {
-    navRail.setTab (uiMode);
+    // While the file browser covers the workspace no player tab is showing, so none is lit.
+    navRail.setTab ((initBrowserOpen || activeSlot == SlotContent::Browser) ? -1 : uiMode);
     navRail.setPanelActive (NavRail::Browser, activeSlot == SlotContent::Browser);
     navRail.setPanelActive (NavRail::Mixer,   activeSlot == SlotContent::Mixer);
     navRail.setPanelActive (NavRail::Eq,      activeSlot == SlotContent::Eq);
