@@ -181,6 +181,13 @@ public:
     /** Opens the same "assign MIDI channel" menu as right-clicking a preset row in this tab
      *  (used by the Players overview so both views share one set of channel rules). */
     void showChannelMenuForPreset (int presetIdx, juce::Point<int> screenPos) { handlePresetRightClicked (presetIdx, screenPos); }
+    /** Same as left-clicking a preset row in the SF2 tab: selects it and previews it (the list is refreshed first,
+        because the workspace timer may not be running while another tab is showing). */
+    void selectAndPreviewPreset (int presetIdx)
+    {
+        presetList = processor.sfzPlayer.getPresetList();
+        handlePresetLeftClicked (presetIdx);
+    }
 
     /** Direct access to the SF2 program grid (read-only) for PluginEditor.
      *  Still backs the preset list even though Sf2ProgramGrid's own grid

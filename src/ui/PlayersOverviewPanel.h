@@ -331,7 +331,12 @@ public:
         {
             const int pi = sf2Scroll + (e.y - cards[2].display.getY()) / kSf2RowH;
             if (pi >= 0 && pi < (int) sf2Presets.size())
-                sf2.showChannelMenuForPreset (pi, e.getScreenPosition());
+            {
+                if (e.mods.isPopupMenu())
+                    sf2.showChannelMenuForPreset (pi, e.getScreenPosition());   // right-click: channel assignment
+                else
+                    sf2.selectAndPreviewPreset (pi);                            // left-click: select + audition, like the SF2 tab
+            }
             return;
         }
         for (size_t i = 0; i < cards.size(); ++i)
