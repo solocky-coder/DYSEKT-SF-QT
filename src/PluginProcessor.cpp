@@ -3765,6 +3765,16 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                     snap.valid = false;
             }
 
+            // The snapshot restore above overwrites oneShot on every pinned slice with the value the
+            // PREVIOUS build had (false), which silently undid the head's one-shot flag. A chained
+            // attack head must be a one-shot or VoicePool never hands the voice over to the loop tail.
+            for (int i = 0; i < sliceManager2.getNumSlices(); ++i)
+            {
+                auto& s = sliceManager2.getSlice (i);
+                if (s.active && s.nextSliceIdx >= 0)
+                    s.oneShot = true;
+            }
+
             uiSnapshotDirty.store (true, std::memory_order_release);
         }
     }
