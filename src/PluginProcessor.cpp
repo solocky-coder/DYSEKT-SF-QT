@@ -3591,6 +3591,10 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                 if (headIdx >= 0 && tailIdx >= 0)
                 {
                     sliceManager2.getSlice (headIdx).nextSliceIdx = tailIdx;
+                    // VoicePool only hands a voice over to nextSliceIdx when the head ends as a
+                    // ONE-SHOT ("sample played to end" path); a gate voice instead force-releases
+                    // there, so the note died after the attack head and the loop tail never played.
+                    sliceManager2.getSlice (headIdx).oneShot = true;
 
                     // Tail is intentionally left unpinned (midiMap never
                     // points to it) and marked as the actual loop region.
