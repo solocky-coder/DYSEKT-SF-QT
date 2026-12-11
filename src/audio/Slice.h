@@ -135,6 +135,10 @@ struct Slice
      *  path, only taken when a non-null SliceManager pointer is supplied. */
     int      nextSliceIdx   = -1;
 
+    /** SFZ-PLAYER loop tails only: explicit end (frames). The marker model derives a slice's end from the next
+     *  slice's start, which would let the loop wrap over the baked release fade; -1 = use the derived end. */
+    int      endOverride    = -1;
+
     juce::String name;              // user-defined label; empty = show slice number
     uint32_t lockMask       = 0;
     juce::Colour colour     { []() -> juce::Colour {

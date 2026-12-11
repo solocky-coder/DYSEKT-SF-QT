@@ -20,6 +20,9 @@ int SliceManager::getEndForSlice (int idx, int totalFrames) const noexcept
     if (idx < 0 || idx >= numSlices)
         return totalFrames;
 
+    if (slices[(size_t) idx].endOverride > slices[(size_t) idx].startSample)
+        return std::min (slices[(size_t) idx].endOverride, totalFrames);
+
     // The end of slice N is the start of slice N+1.
     // Slices are kept sorted by startSample (sortByStart is called whenever
     // the array is modified), so slices[idx+1].startSample is always correct.
@@ -70,6 +73,8 @@ void SliceManager::assignDefaults (Slice& s, int idx)
     s.active         = true;
     s.midiNote       = std::min (rootNote.load() + idx, 127);
     s.lockMask       = 0;
+    s.endOverride    = -1;
+    s.nextSliceIdx   = -1;
     s.bpm            = 120.0f;
     s.pitchSemitones = 0.0f;
     s.algorithm      = 0;

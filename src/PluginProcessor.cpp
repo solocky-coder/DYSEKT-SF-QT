@@ -3503,7 +3503,7 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                     snap.grainMode         = s.grainMode;
                     snap.releaseTail       = s.releaseTail;
                     snap.reverse           = s.reverse;
-                    snap.oneShot           = s.oneShot;
+                    snap.oneShot           = s.oneShot && s.nextSliceIdx < 0;   // the chained head's one-shot is forced by the build, never user state
                     snap.centsDetune       = s.centsDetune;
                     snap.filterCutoff      = s.filterCutoff;
                     snap.filterRes         = s.filterRes;
@@ -3604,6 +3604,9 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                 if (headIdx >= 0 && tailIdx >= 0)
                 {
                     sliceManager2.getSlice (headIdx).nextSliceIdx = tailIdx;
+                    // Loop only the sustained part; the baked release fade after loopEnd must not be part of the loop.
+                    if (desc.loopEnd > desc.loopStart && desc.loopEnd < desc.endSample)
+                        sliceManager2.getSlice (tailIdx).endOverride = desc.loopEnd;
                     // VoicePool only hands a voice over to nextSliceIdx when the head ends as a
                     // ONE-SHOT ("sample played to end" path); a gate voice instead force-releases
                     // there, so the note died after the attack head and the loop tail never played.

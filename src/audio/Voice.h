@@ -30,6 +30,7 @@ struct Voice
     float        volume       = 1.0f;
     bool         releaseTail  = false;
     bool         oneShot      = false;
+    bool         releasePending = false;   // note-off arrived while a one-shot head was playing (suppresses the loop-tail chain)
     int          bufferEnd    = 0;       // actual end of sample buffer (for release tail)
     int          outputBus    = 0;       // output bus index (0-15)
 

@@ -248,6 +248,7 @@ void VoicePool::startVoice (int voiceIdx, const VoiceStartParams& p,
     const auto& s = sm.getSlice (sliceIdx);
 
     v.active   = true;
+    v.releasePending = false;
     v.sliceIdx = sliceIdx;
     v.midiNote = p.note;
     v.velocity = p.velocity / 127.0f;
@@ -428,8 +429,11 @@ void VoicePool::releaseNote (int note)
         if (voices[i].active && voices[i].midiNote == note)
         {
             if (voices[i].oneShot && !voices[i].looping)
+            {
+                voices[i].releasePending = true;   // remembered so a chained loop tail is not started after the key is up
                 continue; // ignore note-off; voice plays through to endSample
                           // (but NOT for looping voices — they have no natural end)
+            }
             voices[i].envelope.noteOff();
         }
     }
@@ -744,9 +748,10 @@ void VoicePool::processVoiceSample (int i, const SampleData& sample, double samp
                         const int chainTo  = chainSource ? sliceChainTargetOf (chainSource, v.sliceIdx) : -1;
                         const int origNote = v.midiNote;
                         const float origVel = v.velocity;
+                        const bool  relPending = v.releasePending;
                         v.active = false;
                         voicePositions[i].store (0.0f, std::memory_order_relaxed);
-                        if (chainTo >= 0)
+                        if (chainTo >= 0 && ! relPending)
                             retriggerChainedSlice (i, chainSource, chainTo, origNote, origVel, sample);
                         return;
                     }
@@ -849,11 +854,12 @@ void VoicePool::processVoiceSample (int i, const SampleData& sample, double samp
                         const int chainTo  = chainSource ? sliceChainTargetOf (chainSource, v.sliceIdx) : -1;
                         const int origNote = v.midiNote;
                         const float origVel = v.velocity;
+                        const bool  relPending = v.releasePending;
                         v.active = false;
                         voicePositions[i].store (0.0f, std::memory_order_relaxed);
                         outL = voiceL * v.panL;
                         outR = voiceR * v.panR;
-                        if (chainTo >= 0)
+                        if (chainTo >= 0 && ! relPending)
                             retriggerChainedSlice (i, chainSource, chainTo, origNote, origVel, sample);
                         return;
                     }
