@@ -129,7 +129,19 @@ namespace players_ui
         Toggle (const juce::String& t, juce::Colour c, std::function<bool()> getter, std::function<void (bool)> setter)
             : label (t), accent (c), get (std::move (getter)), set (std::move (setter)) {}
 
-        void sync() { const bool v = get(); if (v != on) { on = v; repaint(); } }
+        /** Optional: a button that cycles through states instead of flipping on/off (label shows the state). */
+        void setCycle (std::function<juce::String()> labelFn, std::function<void()> clickFn)
+        {
+            dynLabel = std::move (labelFn);
+            cycle    = std::move (clickFn);
+        }
+
+        void sync()
+        {
+            const bool v = get();
+            const auto l = dynLabel ? dynLabel() : juce::String();
+            if (v != on || l != lastLabel) { on = v; lastLabel = l; repaint(); }
+        }
 
         void paint (juce::Graphics& g) override
         {
@@ -141,15 +153,19 @@ namespace players_ui
             g.drawRoundedRectangle (r, 6.0f, 1.0f);
             g.setColour (on ? juce::Colour (0xff0e0e0e) : text());
             g.setFont (capsBold (juce::jmax (11.0f, (float) getHeight() * 0.5f)));
-            g.drawText (label.toUpperCase(), getLocalBounds(), juce::Justification::centred);
+            g.drawText ((dynLabel ? dynLabel() : label).toUpperCase(), getLocalBounds(), juce::Justification::centred);
         }
         void mouseUp (const juce::MouseEvent& e) override
         {
-            if (getLocalBounds().contains (e.getPosition())) { on = ! on; set (on); repaint(); }
+            if (! getLocalBounds().contains (e.getPosition())) return;
+            if (cycle) { cycle(); repaint(); return; }
+            on = ! on; set (on); repaint();
         }
 
     private:
-        juce::String label;
+        juce::String label, lastLabel;
+        std::function<juce::String()> dynLabel;
+        std::function<void()> cycle;
         juce::Colour accent;
         bool on = false;
         std::function<bool()> get;
@@ -500,9 +516,22 @@ private:
             zk ("CUTOFF",  F::cutoff,  cut, 20000.0f, " Hz", 0, false, [] (const SampleZone& z) { return z.filterCutoffHz; });
         }
         zk ("RES",     F::resonance, { 0.0f, 1.0f },     0.0f, "",     2, false, [] (const SampleZone& z) { return z.filterResonance; });
-        addToggle (c, std::make_unique<Toggle> ("Loop", col,
-            [this] { auto* z = selectedZone(); return z != nullptr && z->loopMode != LoopMode::noLoop; },
-            [this] (bool b) { if (selectedZone() != nullptr) multi.applyZoneFieldEdit (MultisamplerZoneField::loopEnabled, b ? 2.0f : 0.0f, true); }));
+        // Same 4-way cycle as the zone LCD's LOOP cell: OFF > 1-SHOT > LOOP > SUSTAIN.
+        auto loopIdx = [this]() -> int { auto* z = selectedZone(); return z != nullptr ? (int) z->loopMode : 0; };
+        auto loopTog = std::make_unique<Toggle> ("Loop", col,
+            [loopIdx] { return loopIdx() != 0; },
+            [] (bool) {});
+        loopTog->setCycle ([loopIdx]
+                           {
+                               static const char* names[] { "Loop off", "1-shot", "Loop", "Sustain loop" };
+                               return juce::String (names[juce::jlimit (0, 3, loopIdx())]);
+                           },
+                           [this, loopIdx]
+                           {
+                               if (selectedZone() != nullptr)
+                                   multi.applyZoneFieldEdit (MultisamplerZoneField::loopEnabled, (float) ((loopIdx() + 1) % 4), true);
+                           });
+        addToggle (c, std::move (loopTog));
     }
 
     // ── SF2 player: the global knobs ─────────────────────────────────────────
