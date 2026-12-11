@@ -3609,6 +3609,10 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                     // slice is chained — see SliceLcdDisplay.cpp and
                     // SliceControlBar.cpp.
                     sliceManager2.getSlice (tailIdx).loopMode = 1;   // forward loop, whole-slice
+                    // VoicePool resolves loopMode through resolveParam(kLockLoop): an unlocked slice
+                    // falls back to the GLOBAL loop default (off), which silently turned every
+                    // multisampler/SFZ loop into a one-shot. Lock the bit so the tail's own mode wins.
+                    sliceManager2.getSlice (tailIdx).lockMask |= kLockLoop;
 
                     pendingZonePins.push_back ({ headIdx, desc.midiNote, hasZoneColour, desc.zoneColourArgb, desc.zoneLoKey, desc.zoneHiKey, desc.zoneRegionIdx, desc.outputBus, desc.showInMixer });
 
