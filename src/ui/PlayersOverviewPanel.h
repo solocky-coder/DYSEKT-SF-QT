@@ -291,7 +291,7 @@ public:
             c.info = r.removeFromTop (40);
             r.removeFromTop (6);
             const int knobsH = juce::jmax (96, r.getHeight() / 3);
-            const int toggleH = c.toggles.empty() ? 0 : 32;
+            const int toggleH = 32;   // same reserve on every card so all four displays share one height
             c.display = r.removeFromTop (juce::jmax (60, r.getHeight() - knobsH - toggleH - 8));
             r.removeFromTop (8);
             if (! c.toggles.empty())
@@ -301,6 +301,8 @@ public:
                 for (auto* t : c.toggles) t->setBounds (row.removeFromLeft (tw).reduced (2, 0));
                 r.removeFromTop (8);
             }
+            else
+                r.removeFromTop (32);
             const int rows = 2, cols = 3;
             const int kh = r.getHeight() / rows;
             for (size_t k = 0; k < c.knobs.size(); ++k)
@@ -488,16 +490,11 @@ private:
         zk ("PAN",     F::pan,     { -1.0f, 1.0f },       0.0f, "",     2, true,  [] (const SampleZone& z) { return z.pan; });
         zk ("GAIN",    F::gain,    { -60.0f, 12.0f },     0.0f, " dB",  1, false, [] (const SampleZone& z) { return z.gainDb; });
         {
-            juce::NormalisableRange<float> env (0.0f, 5.0f);
-            env.setSkewForCentre (0.5f);
-            zk ("ATTACK",  F::attack,  env, 0.005f, " s", 3, false, [] (const SampleZone& z) { return z.attackSeconds; });
-            zk ("RELEASE", F::release, env, 0.1f,   " s", 2, false, [] (const SampleZone& z) { return z.releaseSeconds; });
-        }
-        {
             juce::NormalisableRange<float> cut (20.0f, 20000.0f);
             cut.setSkewForCentre (1000.0f);
             zk ("CUTOFF",  F::cutoff,  cut, 20000.0f, " Hz", 0, false, [] (const SampleZone& z) { return z.filterCutoffHz; });
         }
+        zk ("RES",     F::resonance, { 0.0f, 1.0f },     0.0f, "",     2, false, [] (const SampleZone& z) { return z.filterResonance; });
         addToggle (c, std::make_unique<Toggle> ("Loop", col,
             [this] { auto* z = selectedZone(); return z != nullptr && z->loopMode != LoopMode::noLoop; },
             [this] (bool b) { if (selectedZone() != nullptr) multi.applyZoneFieldEdit (MultisamplerZoneField::loopEnabled, b ? 2.0f : 0.0f, true); }));
@@ -649,6 +646,15 @@ private:
             const auto& zs = multi.getInstrument().zones;
             if (zs.empty()) { drawEmpty (g, a, "No zones"); return; }
             const int sel = multi.getSelectedZoneIndex();
+            const float stripH = 16.0f, labelH = 14.0f;
+            auto mapA   = a.withTrimmedBottom (stripH + labelH);
+            auto stripA = a.withTop (mapA.getBottom()).withHeight (stripH);
+            auto labelA = a.withTop (stripA.getBottom());
+            const float kw = a.getWidth() / 128.0f;
+            // octave guides
+            g.setColour (juce::Colours::white.withAlpha (0.06f));
+            for (int m = 0; m < 128; m += 12)
+                g.drawVerticalLine ((int) (a.getX() + m * kw), mapA.getY(), mapA.getBottom());
             for (int pass = 0; pass < 2; ++pass)
                 for (int i = 0; i < (int) zs.size(); ++i)
                 {
@@ -656,14 +662,40 @@ private:
                     const auto& z = zs[(size_t) i];
                     const float x0 = a.getX() + a.getWidth() * (float) z.lowKey / 128.0f;
                     const float x1 = a.getX() + a.getWidth() * (float) (z.highKey + 1) / 128.0f;
-                    const float y1 = a.getBottom() - a.getHeight() * (float) (z.lowVelocity - 1) / 127.0f;
-                    const float y0 = a.getBottom() - a.getHeight() * (float) z.highVelocity / 127.0f;
+                    const float y1 = mapA.getBottom() - mapA.getHeight() * (float) (z.lowVelocity - 1) / 127.0f;
+                    const float y0 = mapA.getBottom() - mapA.getHeight() * (float) z.highVelocity / 127.0f;
                     const auto r = juce::Rectangle<float> (x0, y0, juce::jmax (2.0f, x1 - x0), juce::jmax (2.0f, y1 - y0)).reduced (0.5f);
                     g.setColour (col.withAlpha (i == sel ? 0.75f : 0.28f));
                     g.fillRect (r);
-                    g.setColour (col);
+                    g.setColour (i == sel ? juce::Colours::white : col);
                     g.drawRect (r, i == sel ? 2.0f : 1.0f);
                 }
+            // keyboard strip: the selected zone's keys are tinted, its root key is marked
+            const SampleZone* sz = selectedZone();
+            for (int m = 0; m < 128; ++m)
+            {
+                const int pc = m % 12;
+                const bool black = pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10;
+                const bool inSel = sz != nullptr && m >= sz->lowKey && m <= sz->highKey;
+                juce::Colour kc = inSel ? (black ? col.darker (0.6f) : col) : (black ? juce::Colour (0xff262626) : juce::Colour (0xffb9b9b9));
+                g.setColour (kc);
+                g.fillRect (a.getX() + m * kw, stripA.getY(), kw, stripA.getHeight());
+                g.setColour (juce::Colour (0xff0a0a0a));
+                g.drawVerticalLine ((int) (a.getX() + m * kw), stripA.getY(), stripA.getBottom());
+            }
+            if (sz != nullptr)
+            {
+                const float px = a.getX() + ((float) sz->rootKey + 0.5f) * kw;
+                juce::Path tri;
+                tri.addTriangle (px - 4.0f, stripA.getBottom(), px + 4.0f, stripA.getBottom(), px, stripA.getBottom() - 7.0f);
+                g.setColour (juce::Colours::white);
+                g.fillPath (tri);
+            }
+            g.setColour (grain_ui::dim());
+            g.setFont (grain_ui::caps (10.0f));
+            for (int m = 12; m < 128; m += 12)
+                g.drawText ("C" + juce::String (m / 12 - 1), juce::Rectangle<float> (a.getX() + m * kw - 14.0f, labelA.getY(), 28.0f, labelA.getHeight()),
+                            juce::Justification::centred);
         }
         else if (idx == 2)      // SF2: every preset in the file, with its MIDI channel
         {
@@ -802,7 +834,7 @@ private:
             {
                 cards[1].line1 = "Zone " + juce::String (multi.getSelectedZoneIndex() + 1) + " of " + juce::String (n);
                 cards[1].line2 = "keys " + noteName (z->lowKey) + "-" + noteName (z->highKey)
-                               + "  vel " + juce::String (z->lowVelocity) + "-" + juce::String (z->highVelocity);
+                               + "  root " + noteName (z->rootKey) + "  vel " + juce::String (z->lowVelocity) + "-" + juce::String (z->highVelocity);
             }
             else
             {
