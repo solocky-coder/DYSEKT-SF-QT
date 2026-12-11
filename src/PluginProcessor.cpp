@@ -3071,6 +3071,19 @@ void XivaProcessor::processMidi2 (const juce::MidiBuffer& midi)
                                    : (sliceIdx < 0 ? "  -> NO SLICE MAPPED, note will not sound" : "")));
             if (sliceIdx >= 0)
             {
+                {
+                    const auto& hs = sliceManager2.getSlice (sliceIdx);
+                    juce::String d = "   slice " + juce::String (sliceIdx) + " [" + juce::String (hs.startSample) + ","
+                        + juce::String (hs.endSample) + ") oneShot=" + juce::String ((int) hs.oneShot)
+                        + " next=" + juce::String (hs.nextSliceIdx);
+                    if (hs.nextSliceIdx >= 0 && hs.nextSliceIdx < sliceManager2.getNumSlices())
+                    {
+                        const auto& ts = sliceManager2.getSlice (hs.nextSliceIdx);
+                        d << " | tail [" << ts.startSample << "," << ts.endSample << ") loopMode=" << ts.loopMode
+                          << " lockLoop=" << (int) ((ts.lockMask & kLockLoop) != 0) << " oneShot=" << (int) ts.oneShot;
+                    }
+                    crashLogger.log (d);
+                }
                 // Unconditional — matches WaveformView's mouse-click selection for
                 // sliceManager2, which isn't gated by midiSelectsSlice either. That
                 // flag is an engine-1-only preference (auto-enabled by slicing

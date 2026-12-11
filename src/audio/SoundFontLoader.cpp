@@ -1116,6 +1116,12 @@ private:
                     break;   // first matching region wins
                 }
             }
+            for (const auto& rl : regionLoops)
+                processor.crashLogger.log ("   loop region keys " + juce::String (rl.loKey) + "-" + juce::String (rl.hiKey)
+                    + " frames " + juce::String (rl.loopStart) + ".." + juce::String (rl.loopEnd));
+            for (const auto& d : payload->slices)
+                processor.crashLogger.log ("   note " + juce::String (d.midiNote) + " render [" + juce::String (d.startSample)
+                    + "," + juce::String (d.endSample) + ") loop " + juce::String (d.loopStart) + ".." + juce::String (d.loopEnd));
             processor.crashLogger.log ("SFZ-PLAYER loops: " + juce::String ((int) regionLoops.size())
                 + " region(s) define a loop, " + juce::String (diagLooped) + " of "
                 + juce::String ((int) payload->slices.size()) + " rendered note(s) got a loop tail");
