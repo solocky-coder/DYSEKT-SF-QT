@@ -3074,12 +3074,12 @@ void XivaProcessor::processMidi2 (const juce::MidiBuffer& midi)
                 {
                     const auto& hs = sliceManager2.getSlice (sliceIdx);
                     juce::String d = "   slice " + juce::String (sliceIdx) + " [" + juce::String (hs.startSample) + ","
-                        + juce::String (hs.endSample) + ") oneShot=" + juce::String ((int) hs.oneShot)
+                        + juce::String (sliceManager2.getEndForSlice (sliceIdx, sampleData2.getNumFrames())) + ") oneShot=" + juce::String ((int) hs.oneShot)
                         + " next=" + juce::String (hs.nextSliceIdx);
                     if (hs.nextSliceIdx >= 0 && hs.nextSliceIdx < sliceManager2.getNumSlices())
                     {
                         const auto& ts = sliceManager2.getSlice (hs.nextSliceIdx);
-                        d << " | tail [" << ts.startSample << "," << ts.endSample << ") loopMode=" << ts.loopMode
+                        d << " | tail [" << ts.startSample << "," << sliceManager2.getEndForSlice (hs.nextSliceIdx, sampleData2.getNumFrames()) << ") loopMode=" << ts.loopMode
                           << " lockLoop=" << (int) ((ts.lockMask & kLockLoop) != 0) << " oneShot=" << (int) ts.oneShot;
                     }
                     crashLogger.log (d);
