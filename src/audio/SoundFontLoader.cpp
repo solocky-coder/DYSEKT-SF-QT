@@ -1079,6 +1079,7 @@ private:
         {
             const auto regionLoops = parseSfzPerRegionLoopPoints (file);
             const int  releaseSamples = (int) (sampleRate * SfzConst::kReleaseSec);
+            int diagLooped = 0;
 
             for (auto& desc : payload->slices)
             {
@@ -1110,10 +1111,14 @@ private:
                         const int headLen    = juce::jmax (1, juce::jmin ((int) (sampleRate * 0.25), sustainLen / 2));
                         desc.loopStart = bufStart + headLen;
                         desc.loopEnd   = bufEnd;
+                        ++diagLooped;
                     }
                     break;   // first matching region wins
                 }
             }
+            processor.crashLogger.log ("SFZ-PLAYER loops: " + juce::String ((int) regionLoops.size())
+                + " region(s) define a loop, " + juce::String (diagLooped) + " of "
+                + juce::String ((int) payload->slices.size()) + " rendered note(s) got a loop tail");
         }
 
         // ── Step 3d: per-zone colour for SfzPlayer2 target ──────────────────────
