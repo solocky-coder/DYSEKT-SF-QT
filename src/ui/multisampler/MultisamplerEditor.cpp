@@ -1101,7 +1101,14 @@ void MultisamplerEditor::applySliceControlBarFieldEdit (int zoneIndex, int field
         {
             // Frame positions in the file's own sample space (dragged on the waveform).
             const int64_t lo = juce::jmax ((int64_t) 0, z.sampleStart);
-            const int64_t hi = z.sampleEnd > 0 ? z.sampleEnd : (z.loopEnd > 0 ? z.loopEnd : (int64_t) value + 64);
+            int64_t hi = z.sampleEnd > 0 ? z.sampleEnd : 0;
+            if (hi <= 0)
+            {
+                juce::AudioFormatManager fm;
+                fm.registerBasicFormats();
+                std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (z.sampleFile));
+                hi = rd != nullptr ? (int64_t) rd->lengthInSamples : juce::jmax ((int64_t) z.loopEnd, (int64_t) value + 64);
+            }
             const int64_t v  = (int64_t) std::llround (value);
             if (z.loopStart < 0) z.loopStart = lo;
             if (z.loopEnd   < 0) z.loopEnd   = hi;
