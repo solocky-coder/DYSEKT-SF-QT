@@ -1184,6 +1184,7 @@ void MultisamplerZoneLcd::mouseDoubleClick (const juce::MouseEvent& e)
     {
         if (! cell.bounds.contains (e.getPosition())) continue;
         if (isNoteDropdownField (cell.field)) return;   // a dropdown, not a knob - nothing to reset
+        if (! snapshot.envelopeOn && isEnvelopeKnob (cell.field)) return;   // ADSR off: inert
         applyDrag (cell.field, defaultValueFor (cell.field), /*commit=*/true);
         return;
     }
