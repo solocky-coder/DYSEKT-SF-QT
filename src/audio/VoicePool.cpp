@@ -276,7 +276,14 @@ void VoicePool::startVoice (int voiceIdx, const VoiceStartParams& p,
 
     // In one-shot mode, default decay to the natural slice duration so the
     // envelope rides the full sample without the user needing to adjust anything.
-    if (isOneShot && decay < 0.0001f)
+    // A chained loop head (nextSliceIdx >= 0) is a one-shot only for VOICE purposes (ignore note-off,
+    // hand over to the tail at its natural end). Its ENVELOPE must stay a plain gate: the one-shot
+    // envelope decays to silence over the slice, so the head faded out and the voice was finished
+    // (envelope Done) before it could chain into the loop tail - the loop was never audible.
+    const bool chainHead = s.nextSliceIdx >= 0;
+    const bool envOneShot = isOneShot && ! chainHead;
+
+    if (envOneShot && decay < 0.0001f)
         decay = (float)(sliceEnd - s.startSample) / (float) sampleRate;
 
     // Resolve hold time for this slice.
@@ -285,7 +292,7 @@ void VoicePool::startVoice (int voiceIdx, const VoiceStartParams& p,
                                            p.globalHoldSec);
 
     v.envelope.noteOn (attack, decay, sustain, release, sampleRate,
-                       holdSec, isOneShot);
+                       holdSec, envOneShot);
 
     int resolvedLoopMode = (int) sm.resolveParam (sliceIdx, kLockLoop, (float) s.loopMode, (float) p.globalLoopMode);
     v.looping  = (resolvedLoopMode == 1);
