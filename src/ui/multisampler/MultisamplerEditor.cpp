@@ -949,6 +949,15 @@ void MultisamplerEditor::refreshEditLayerCombo()
     editLayerCombo.setSelectedId (selectId, juce::dontSendNotification);
 }
 
+void MultisamplerEditor::ensureTotalFrames (SampleZone& z)
+{
+    if (z.totalFramesHint != 0) return;
+    juce::AudioFormatManager fm;
+    fm.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> rd (z.sampleFile.existsAsFile() ? fm.createReaderFor (z.sampleFile) : nullptr);
+    z.totalFramesHint = rd != nullptr ? (int64_t) rd->lengthInSamples : -1;
+}
+
 void MultisamplerEditor::refreshZoneLcdDisplay()
 {
     const auto& selectedIds = zoneMapView.getSelectedZoneIds();
@@ -998,6 +1007,7 @@ void MultisamplerEditor::refreshZoneLcdDisplay()
         return;
     }
 
+    ensureTotalFrames (instrument.zones[(size_t) displayIndex]);
     zoneLcd.setZoneForDisplay (zone, displayIndex, isPreview, /*isAuditioning*/ false);
     // Editable whenever the zone being shown is a genuine selection target
     // — the true single selection, or the auto-elected top layer of a
@@ -1273,6 +1283,20 @@ void MultisamplerEditor::applyZoneFieldEdit (MultisamplerZoneField field, float 
         case MultisamplerZoneField::envelopeOn:
             z.envelopeOn = value > 0.5f;
             break;
+        case MultisamplerZoneField::loopStartPos:
+        case MultisamplerZoneField::loopEndPos:
+        {
+            ensureTotalFrames (z);
+            const int64_t lo = z.loopWindowStart(), hi = z.loopWindowEnd();
+            const int64_t frame = lo + (int64_t) std::llround ((double) juce::jlimit (0.0f, 100.0f, value) * 0.01 * (double) (hi - lo));
+            if (z.loopStart < 0) z.loopStart = lo;
+            if (z.loopEnd   < 0) z.loopEnd   = hi;
+            if (field == MultisamplerZoneField::loopStartPos)
+                z.loopStart = juce::jlimit (lo, juce::jmax (lo, z.loopEnd - 64), frame);
+            else
+                z.loopEnd = juce::jlimit (juce::jmin (hi, z.loopStart + 64), hi, frame);
+            break;
+        }
         case MultisamplerZoneField::loopXfade:
             z.loopCrossfade = juce::jlimit (0.0f, 0.5f, value);
             break;
@@ -1698,6 +1722,13 @@ float MultisamplerEditor::getLiveFieldValue (MultisamplerZoneField field) const
         case MultisamplerZoneField::showInMixer: return z.showInMixer ? 1.0f : 0.0f;
         case MultisamplerZoneField::envelopeOn:  return z.envelopeOn ? 1.0f : 0.0f;
         case MultisamplerZoneField::loopXfade:   return z.loopCrossfade;
+        case MultisamplerZoneField::loopStartPos:
+        case MultisamplerZoneField::loopEndPos:
+        {
+            const double lo = (double) z.loopWindowStart(), span = juce::jmax (1.0, (double) z.loopWindowEnd() - lo);
+            const double p = (field == MultisamplerZoneField::loopStartPos ? (double) z.loopStart : (double) z.loopEnd);
+            return (float) juce::jlimit (0.0, 100.0, 100.0 * (p - lo) / span);
+        }
         case MultisamplerZoneField::eq1Freq:     return z.eq1Freq;
         case MultisamplerZoneField::eq1Gain:     return z.eq1Gain;
         case MultisamplerZoneField::eq1Bw:       return z.eq1Bw;

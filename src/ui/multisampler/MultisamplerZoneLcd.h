@@ -187,6 +187,7 @@ private:
         bool showInMixer = false;
         bool envelopeOn  = true;
         float loopCrossfade = 0.0f;
+        float loopStartPct = 0.0f, loopEndPct = 100.0f;
         float filterCutoffHz = 20000.0f, filterResonance = 0.0f;
         float eq1Freq = 100.0f, eq1Gain = 0.0f, eq1Bw = 1.0f;
         float eq2Freq = 1000.0f, eq2Gain = 0.0f, eq2Bw = 1.0f;

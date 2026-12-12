@@ -307,7 +307,7 @@ void MultisamplerWaveformLcd::commitNodes()
 
 MultisamplerWaveformLcd::NodeRole MultisamplerWaveformLcd::hitTest (juce::Point<float> pos) const
 {
-    if (screenArea.isEmpty()) return NodeRole::None;
+    if (screenArea.isEmpty() || ! envelopeShown()) return NodeRole::None;
 
     const float W  = screenArea.getWidth();
     const float H  = screenArea.getHeight();
@@ -330,6 +330,13 @@ MultisamplerWaveformLcd::NodeRole MultisamplerWaveformLcd::hitTest (juce::Point<
 }
 
 // ── Mouse ─────────────────────────────────────────────────────────────────────
+
+bool MultisamplerWaveformLcd::envelopeShown() const
+{
+    int zi = -1;
+    const SampleZone* z = resolveSelectedZone (zi);
+    return z == nullptr || z->envelopeOn;
+}
 
 int MultisamplerWaveformLcd::loopMarkerAt (float x) const
 {
@@ -813,6 +820,7 @@ void MultisamplerWaveformLcd::drawHeader (juce::Graphics& g,
 void MultisamplerWaveformLcd::drawEnvelope (juce::Graphics& g,
                                              const juce::Rectangle<float>& area)
 {
+    if (! envelopeShown()) return;
     const float W  = area.getWidth();
     const float H  = area.getHeight();
     const float ox = area.getX();
@@ -869,6 +877,7 @@ void MultisamplerWaveformLcd::drawEnvelope (juce::Graphics& g,
 void MultisamplerWaveformLcd::drawNodes (juce::Graphics& g,
                                           const juce::Rectangle<float>& area)
 {
+    if (! envelopeShown()) return;
     const float W  = area.getWidth();
     const float H  = area.getHeight();
     const float ox = area.getX();

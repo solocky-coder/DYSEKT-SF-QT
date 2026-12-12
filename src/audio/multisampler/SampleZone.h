@@ -146,6 +146,18 @@ struct SampleZone
         (instant attack, full sustain, ~5 ms release click guard). */
     bool envelopeOn = true;
 
+    /** Runtime-only (not serialised): file length in frames, cached by the editor so loop
+        knobs can express loop points as a percentage of the zone window. 0 = unknown, -1 = unreadable. */
+    int64_t totalFramesHint = 0;
+
+    int64_t loopWindowStart() const noexcept { return sampleStart > 0 ? sampleStart : 0; }
+    int64_t loopWindowEnd() const noexcept
+    {
+        if (sampleEnd > 0) return sampleEnd;
+        if (totalFramesHint > 0) return totalFramesHint;
+        return loopEnd > 0 ? loopEnd : 1;
+    }
+
     /** Reverse playback. Round-tripped through the real sfz `direction`
         opcode (value `reverse`; the forward default is simply omitted from
         the exported region — see SfzExporter) rather than a `xiva_`

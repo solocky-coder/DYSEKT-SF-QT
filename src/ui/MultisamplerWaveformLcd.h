@@ -177,6 +177,7 @@ private:
     int windowStartFrame { 0 };
     int windowEndFrame   { 0 };
     void buildWaveformPeaks();
+    bool envelopeShown() const;          // false when the zone's ADSR is switched off
     int  loopMarkerAt (float x) const;   // 1 = start, 2 = end, 0 = none
     int  dragMarker { 0 };
 

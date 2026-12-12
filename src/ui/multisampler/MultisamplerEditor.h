@@ -474,6 +474,7 @@ private:
         changed), the onZoneHovered lambda (hover changed), and
         applyZoneFieldEdit() (the displayed zone's own data changed). */
     void refreshZoneLcdDisplay();
+    void ensureTotalFrames (SampleZone& z);
 
     /** Rebuilds editLayerCombo's items from whatever key/velocity-overlaps
         inspectedZoneId right now (MultisamplerInstrument::
