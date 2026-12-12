@@ -341,8 +341,8 @@ int MultisamplerWaveformLcd::loopMarkerAt (float x) const
     auto toX = [&] (int64_t s) { return screenArea.getX() + ((float) s - (float) windowStartFrame)
                                           / (float) (windowEndFrame - windowStartFrame) * screenArea.getWidth(); };
     const float ds = std::abs (x - toX (z->loopStart)), de = std::abs (x - toX (z->loopEnd));
-    if (ds <= 6.0f && ds <= de) return 1;
-    if (de <= 6.0f) return 2;
+    if (ds <= 9.0f && ds <= de) return 1;
+    if (de <= 9.0f) return 2;
     return 0;
 }
 
@@ -688,19 +688,28 @@ void MultisamplerWaveformLcd::drawLoopOverlay (juce::Graphics& g, const juce::Re
     if (x1 <= x0 + 1.0f) return;
 
     const juce::Colour loopColour { 0xFFFFE800 };
-    g.setColour (loopColour.withAlpha (0.06f));
+    g.setColour (loopColour.withAlpha (0.07f));
     g.fillRect  (x0, area.getY(), x1 - x0, area.getHeight());
 
-    g.setColour (loopColour.withAlpha (0.50f));
-    g.drawVerticalLine (juce::roundToInt (x0), area.getY(), area.getBottom());
-    g.drawVerticalLine (juce::roundToInt (x1), area.getY(), area.getBottom());
+    // Marker lines span only the middle band; a grab handle sits on each so they read as draggable.
+    const float lineTop = area.getY() + area.getHeight() * 0.30f;
+    const float lineBot = area.getBottom() - area.getHeight() * 0.18f;
+    g.setColour (loopColour.withAlpha (0.85f));
+    g.drawLine (x0, lineTop, x0, lineBot, 1.5f);
+    g.drawLine (x1, lineTop, x1, lineBot, 1.5f);
+    const float hw = 7.0f, hh = 10.0f;
+    g.fillRoundedRectangle (x0 - 1.0f, lineTop - hh, hw, hh, 2.0f);        // start handle points right
+    g.fillRoundedRectangle (x1 - hw + 1.0f, lineTop - hh, hw, hh, 2.0f);   // end handle points left
 
-    const float labelX = (x0 + x1) * 0.5f - 18.0f;
-    const float labelY = area.getY() + 3.0f;
-    g.setFont (XivaLookAndFeel::makeFont (7.0f, true));
-    g.setColour (loopColour.withAlpha (0.55f));
-    g.drawText ("LOOP", juce::Rectangle<float> (labelX, labelY, 36.0f, 10.0f),
-                juce::Justification::centred, false);
+    // Legible label: dark pill behind bold text, centred in the loop region.
+    const float labW = 34.0f, labH = 12.0f;
+    const float cx = juce::jlimit (area.getX() + labW * 0.5f, area.getRight() - labW * 0.5f, (x0 + x1) * 0.5f);
+    const juce::Rectangle<float> lab (cx - labW * 0.5f, area.getY() + 3.0f, labW, labH);
+    g.setColour (juce::Colours::black.withAlpha (0.75f));
+    g.fillRoundedRectangle (lab, 3.0f);
+    g.setColour (loopColour);
+    g.setFont (XivaLookAndFeel::makeFont (10.0f, true));
+    g.drawText ("LOOP", lab, juce::Justification::centred, false);
 }
 
 void MultisamplerWaveformLcd::mouseWheelMove (const juce::MouseEvent& e,
@@ -980,16 +989,33 @@ void MultisamplerWaveformLcd::drawPlayhead (juce::Graphics& g, const juce::Recta
         if (v.sliceIdx < 0 || v.sliceIdx >= sm2.getNumSlices())
             continue;
 
-        const int segStart = sm2.getSlice (v.sliceIdx).startSample;
-        const int segEnd   = (v.sliceIdx + 1 < sm2.getNumSlices())
-                                  ? sm2.getSlice (v.sliceIdx + 1).startSample
-                                  : processor.sampleData2.getNumFrames();
+        const auto& vs = sm2.getSlice (v.sliceIdx);
+        const int segStart = vs.startSample;
+        const int segEnd   = sm2.getEndForSlice (v.sliceIdx, processor.sampleData2.getNumFrames());
         const int segRange = segEnd - segStart;
         if (segRange <= 0) continue;
 
         const float rawPos = processor.voicePool2.voicePositions[i].load (std::memory_order_relaxed);
-        const float xn = juce::jlimit (0.0f, 1.0f, (rawPos - (float) segStart) / (float) segRange);
-        const float x  = area.getX() + xn * area.getWidth();
+        const float frac   = juce::jlimit (0.0f, 1.0f, (rawPos - (float) segStart) / (float) segRange);
+
+        // Map the baked-render position back to the ORIGINAL sample so the playhead follows the real
+        // loop: the head covers [start, loopStart), the looping tail cycles over [loopStart, loopEnd].
+        const bool loopZone = (z->loopMode == LoopMode::loopContinuous || z->loopMode == LoopMode::loopSustain)
+                              && z->loopStart >= 0 && z->loopEnd > z->loopStart;
+        float xn;
+        if (loopZone && windowEndFrame > windowStartFrame)
+        {
+            double frame;
+            if (vs.nextSliceIdx >= 0)          // attack head
+                frame = (double) data.startSample + frac * (double) (z->loopStart - data.startSample);
+            else                               // looping tail
+                frame = (double) z->loopStart + frac * (double) (z->loopEnd - z->loopStart);
+            xn = juce::jlimit (0.0f, 1.0f, (float) ((frame - (double) windowStartFrame)
+                                                     / (double) (windowEndFrame - windowStartFrame)));
+        }
+        else
+            xn = frac;
+        const float x = area.getX() + xn * area.getWidth();
 
         g.setColour (msLcdPhosphor().withAlpha (0.85f));
         g.drawLine (x, area.getY(), x, area.getBottom(), 1.5f);
