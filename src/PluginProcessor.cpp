@@ -3568,6 +3568,7 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                 bool     showInMixer; // manual pin override — see SfzSliceDescriptor::showInMixer
             };
             std::vector<PendingZonePin> pendingZonePins;
+            std::array<bool, 128> zoneOneShotNotes {};   // zone loop_mode=one_shot, per rendered note
             pendingZonePins.reserve (zonesOwner2->slices.size());
 
             for (auto& desc : zonesOwner2->slices)
@@ -3585,6 +3586,8 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                 {
                     // No (valid) loop region for this note — plain one-shot slice.
                     int idx = sliceManager2.createSlice (desc.startSample, desc.endSample);
+                    if (idx >= 0)
+                        zoneOneShotNotes[(size_t) juce::jlimit (0, 127, desc.midiNote)] = desc.oneShot;
                     if (idx >= 0)
                         pendingZonePins.push_back ({ idx, desc.midiNote, hasZoneColour, desc.zoneColourArgb, desc.zoneLoKey, desc.zoneHiKey, desc.zoneRegionIdx, desc.outputBus, desc.showInMixer });
                     continue;
@@ -3774,8 +3777,11 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             for (int i = 0; i < sliceManager2.getNumSlices(); ++i)
             {
                 auto& s = sliceManager2.getSlice (i);
-                if (s.active && s.nextSliceIdx >= 0)
-                    s.oneShot = true;
+                if (! s.active) continue;
+                if (s.nextSliceIdx >= 0)
+                    s.oneShot = true;                                   // chained attack head (loop zones)
+                else if (s.midiNote >= 0 && s.midiNote < 128)
+                    s.oneShot = zoneOneShotNotes[(size_t) s.midiNote];  // zone mode is the authority: one_shot = play through
             }
 
             uiSnapshotDirty.store (true, std::memory_order_release);

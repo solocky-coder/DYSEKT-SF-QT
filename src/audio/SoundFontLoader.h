@@ -107,6 +107,7 @@ struct SfzSliceDescriptor
     int midiNote    = 36;
     int loopStart   = -1;   // -1 = no loop; sample offset within the concatenated buffer
     int loopEnd     = -1;
+    bool oneShot    = false;   // zone's loop_mode=one_shot (SfzPlayer2 / Multisampler)
 
     // ARGB colour of the <region>/zone this note belongs to (SfzPlayer2
     // target only; 0 = "unset", meaning the consumer should fall back to

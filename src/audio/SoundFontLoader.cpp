@@ -121,6 +121,7 @@ struct SfzRegionLoop
 {
     int loKey = -1, hiKey = -1;   // inclusive MIDI key range this region covers
     int loopStart = -1, loopEnd = -1;   // raw sample-frame offsets, this region's own sample
+    bool oneShot = false;               // loop_mode=one_shot: play the whole sample, ignore note-off
 };
 
 static std::vector<SfzRegionLoop> parseSfzPerRegionLoopPoints (const juce::File& sfzFile)
@@ -198,8 +199,31 @@ static std::vector<SfzRegionLoop> parseSfzPerRegionLoopPoints (const juce::File&
         else if (pkc >= 0)                   { rl.loKey = pkc;   rl.hiKey = pkc; }
         else continue;   // no key info — can't match this region to a rendered note
 
+        // loop_mode=one_shot is a playback mode of its own (whole sample, note-off ignored): keep such
+        // regions in the result even though they define no loop, so the note can be flagged below.
+        {
+            int mp = 0;
+            for (;;)
+            {
+                mp = chunk.indexOfIgnoreCase (mp, "loop_mode=");
+                if (mp < 0) break;
+                if (mp > 0 && juce::CharacterFunctions::isLetter (chunk[mp - 1])) { ++mp; continue; }
+                const int vs = mp + 10;
+                int ve = vs;
+                while (ve < chunk.length() && ! juce::CharacterFunctions::isWhitespace (chunk[ve])) ++ve;
+                rl.oneShot = chunk.substring (vs, ve).trim().equalsIgnoreCase ("one_shot");
+                break;
+            }
+        }
+
         rl.loopStart = scanIntOpcode (chunk, "loop_start");
         rl.loopEnd   = scanIntOpcode (chunk, "loop_end");
+        if (rl.oneShot)
+        {
+            rl.loopStart = rl.loopEnd = -1;
+            result.push_back (rl);
+            continue;
+        }
         if (rl.loopStart < 0 || rl.loopEnd <= rl.loopStart)
             continue;   // this region has no (valid) loop — skip, leave as one-shot
 
@@ -1087,6 +1111,11 @@ private:
                 {
                     if (desc.midiNote < rl.loKey || desc.midiNote > rl.hiKey)
                         continue;
+                    if (rl.oneShot)
+                    {
+                        desc.oneShot = true;   // loop_mode=one_shot: play through, ignore note-off
+                        break;
+                    }
                     if (rl.loopEnd <= rl.loopStart)
                         break;   // region matched but defines no real loop
 
