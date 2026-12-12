@@ -668,7 +668,10 @@ void VoicePool::retriggerChainedSlice (int voiceIdx, SliceManager* chainSource,
     VoiceStartParams p;          // defaults: SFZ-PLAYER has no global knobs (see processMidi2)
     p.sliceIdx = targetSliceIdx;
     p.note     = note;
-    p.velocity = velocity;
+    // `velocity` is the head voice's stored (normalised 0..1) Voice::velocity, but VoiceStartParams::velocity is
+    // raw MIDI 0-127 and startVoice() divides it by 127 again. Passing it through unscaled played the loop
+    // tail at ~1/127 of the head's level (about -44 dB), so the loop was effectively silent.
+    p.velocity = velocity * 127.0f;
 
     const auto& targetSlice = chainSource->getSlice (targetSliceIdx);
     p.globalMuteGroup = (int) chainSource->resolveParam (targetSliceIdx, kLockMuteGroup,
