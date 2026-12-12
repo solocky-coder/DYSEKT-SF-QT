@@ -89,7 +89,7 @@ public:
     bool setMute (int64_t routeId, bool muted) noexcept { return setBool (routeId, &NetworkAudioInput::mute, muted); }
     bool setSolo (int64_t routeId, bool soloed) noexcept { return setBool (routeId, &NetworkAudioInput::solo, soloed); }
     bool setEnabled (int64_t routeId, bool enabled) noexcept { return setBool (routeId, &NetworkAudioInput::enabled, enabled); }
-    bool setGainDb (int64_t routeId, float db) noexcept { return setFloat (routeId, &NetworkAudioInput::gainDb, juce::jlimit (-60.0f, 12.0f, db)); }
+    bool setGainDb (int64_t routeId, float db) noexcept { return setFloat (routeId, &NetworkAudioInput::gainDb, juce::jlimit (-60.0f, 6.0f, db)); }
     bool setPan (int64_t routeId, float value) noexcept { return setFloat (routeId, &NetworkAudioInput::pan, juce::jlimit (-1.0f, 1.0f, value)); }
 
 private:

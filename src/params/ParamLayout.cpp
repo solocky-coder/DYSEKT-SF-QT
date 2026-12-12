@@ -52,7 +52,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout ParamLayout::createLayout()
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIds::masterVolume, 1 },
         "Master Gain",
-        juce::NormalisableRange<float> (-100.0f, 24.0f, 0.1f),
+        juce::NormalisableRange<float> (-100.0f, 6.0f, 0.1f),
         0.0f));
 
     // ── Secondary sample params ────────────────────────────────────────────────

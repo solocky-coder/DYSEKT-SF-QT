@@ -366,7 +366,7 @@ private:
                 processor.sequencer.setTrackVolumeDb (index, juce::jlimit (-60.0f, 6.0f, faderToDb (pos01, -60.0f)));
             return;
         }
-        sliceParam (index, XivaProcessor::FieldVolume, juce::jlimit (-100.0f, 24.0f, faderToDb (pos01, -100.0f)));
+        sliceParam (index, XivaProcessor::FieldVolume, juce::jlimit (-60.0f, 12.0f, faderToDb (pos01, -60.0f)));
     }
 
     void nudgeStripPan (int index, int ticks)
@@ -418,7 +418,7 @@ private:
     void setMasterDb (float db)
     {
         if (auto* p = processor.apvts.getParameter (ParamIds::masterVolume))
-            p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (-100.0f, 24.0f, db)));
+            p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (-100.0f, 6.0f, db)));
     }
 
     //==========================================================================

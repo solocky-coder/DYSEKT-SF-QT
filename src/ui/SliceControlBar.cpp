@@ -317,7 +317,7 @@ float SliceControlBar::toNorm (int fieldId, float v) const
  case F::FieldRelease: return juce::jlimit (0.f, 1.f, v / kSlicerMaxReleaseSec);
  case F::FieldMuteGroup: return juce::jlimit (0.f, 1.f, v / 32.f);
  case F::FieldMidiNote: return juce::jlimit (0.f, 1.f, v / 127.f);
- case F::FieldVolume: return juce::jlimit (0.f, 1.f, (v + 100.f) / 124.f);
+ case F::FieldVolume: return juce::jlimit (0.f, 1.f, (v + 60.f) / 72.f);
  case F::FieldOutputBus: return juce::jlimit (0.f, 1.f, v / 15.f);
  case F::FieldPan: return juce::jlimit (0.f, 1.f, (v + 1.f) * 0.5f);
         case F::FieldEqLowGain:  return juce::jlimit (0.f, 1.f, (v + 18.f) / 36.f);
@@ -1178,7 +1178,7 @@ void SliceControlBar::paint (juce::Graphics& g)
  drawKnobCell (g, x, row1y, "GAIN",
  (gv >= 0.f ? "+" : "") + juce::String (gv, 1) + "dB",
  toNorm (F::FieldVolume, gv),
- true, 0, F::FieldVolume, -100.f, 24.f, 0.1f, cw);
+ true, 0, F::FieldVolume, -60.f, 12.f, 0.1f, cw);
  x += cw + si (4);
  }
 

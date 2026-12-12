@@ -687,7 +687,7 @@ void PadGridView::showPadContextMenu (int idx, juce::Point<int> screenPos)
         return (v >= 0.f ? "+" : "") + juce::String (v, 1) + " dB";
     };
     auto* volSlider = new MenuSliderItem (
-        "VOL", effVolume, -100.f, 24.f, 0.f, makeVolLabel,
+        "VOL", effVolume, -60.f, 12.f, 0.f, makeVolLabel,
         [this] (float v)
         {
             XivaProcessor::Command cmd;

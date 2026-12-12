@@ -33,7 +33,7 @@ public:
 
     void setGainDb (float value) noexcept
     {
-        gainDb.store (juce::jlimit (-100.0f, 24.0f, value), std::memory_order_relaxed);
+        gainDb.store (juce::jlimit (-100.0f, 6.0f, value), std::memory_order_relaxed);
     }
 
     void setPan (float value) noexcept

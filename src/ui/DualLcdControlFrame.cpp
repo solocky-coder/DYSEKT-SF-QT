@@ -614,7 +614,7 @@ void DualLcdControlFrame::paint (juce::Graphics& g)
         {
             // 0 dB → norm=0.5 (12 o'clock).  -24 dB → 0.0 (CCW stop).  +24 dB → 1.0 (CW stop).
             // Values outside -24..+24 are clamped visually (the param itself goes to -100..+24).
-            constexpr float kVisMin = -24.0f, kVisMax = 24.0f;
+            constexpr float kVisMin = -24.0f, kVisMax = 6.0f;
             const float volN = juce::jlimit (0.0f, 1.0f, (gVol - kVisMin) / (kVisMax - kVisMin));
 
             const float kStart   = juce::MathConstants<float>::pi * 0.75f;  // 7 o'clock
@@ -813,7 +813,7 @@ void DualLcdControlFrame::mouseDrag (const juce::MouseEvent& e)
         {
             // Vertical drag: up = louder, down = quieter — matches knob visual
             float sens = e.mods.isShiftDown() ? 0.05f : 0.5f;
-            float newV = juce::jlimit (-100.0f, 24.0f, dragStartValue + delta * sens);
+            float newV = juce::jlimit (-100.0f, 6.0f, dragStartValue + delta * sens);
             if (auto* p = processor.apvts.getParameter (ParamIds::masterVolume))
                 p->setValueNotifyingHost (p->convertTo0to1 (newV));
             repaint();

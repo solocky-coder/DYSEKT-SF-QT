@@ -134,7 +134,7 @@ static Slice sanitiseRestoredSlice (Slice s)
     s.tonalityHz = juce::jlimit (0.0f, 8000.0f, s.tonalityHz);
     s.formantSemitones = juce::jlimit (-24.0f, 24.0f, s.formantSemitones);
     s.grainMode = juce::jlimit (0, 2, s.grainMode);
-    s.volume = juce::jlimit (-100.0f, 24.0f, s.volume);
+    s.volume = juce::jlimit (-60.0f, 12.0f, s.volume);
     s.outputBus = juce::jlimit (0, 15, s.outputBus);
     s.centsDetune = juce::jlimit (-100.0f, 100.0f, s.centsDetune);
     s.pan         = juce::jlimit (-1.0f, 1.0f, s.pan);
@@ -2533,7 +2533,7 @@ void XivaProcessor::processMidi (const juce::MidiBuffer& midi)
                             case FieldDecay:        nativeVal = juce::jlimit (0.0f,   120.0f,  raw); break;
                             case FieldSustain:      nativeVal = juce::jlimit (0.0f,     1.0f,  raw); break;
                             case FieldRelease:      nativeVal = juce::jlimit (0.0f,   120.0f,  raw); break;
-                            case FieldVolume:       nativeVal = juce::jlimit (-100.0f,  24.0f, raw); break;
+                            case FieldVolume:       nativeVal = juce::jlimit (-60.0f,   12.0f, raw); break;
                             case FieldMuteGroup:    nativeVal = std::round (juce::jlimit (0.0f, 32.0f, raw)); break;
                             case FieldMidiNote:     nativeVal = std::round (juce::jlimit (0.0f, 127.0f, raw)); break;
                             case FieldOutputBus:    nativeVal = std::round (juce::jlimit (0.0f,  15.0f, raw)); break;
@@ -2559,7 +2559,7 @@ void XivaProcessor::processMidi (const juce::MidiBuffer& midi)
                                 case FieldCentsDetune:  mappedNative = -100.0f + outNorm * 200.0f;         break;
                                 case FieldPan:          mappedNative = -1.0f + outNorm * 2.0f;             break;
                                 case FieldFilterCutoff: mappedNative = 20.0f + outNorm * (20000.0f-20.0f); break;
-                                case FieldVolume:       mappedNative = -100.0f + outNorm * 124.0f;         break;
+                                case FieldVolume:       mappedNative = -60.0f + outNorm * 72.0f;         break;
                                 default:                mappedNative = outNorm; break;
                             }
                             // Allow 4% of range as pickup dead-zone
@@ -2597,7 +2597,7 @@ void XivaProcessor::processMidi (const juce::MidiBuffer& midi)
                             case FieldRelease:      nativeVal = outNorm * 5.0f;                    break;
                             case FieldMuteGroup:    nativeVal = std::round (outNorm * 32.0f);      break;
                             case FieldMidiNote:     nativeVal = std::round (outNorm * 127.0f);     break;
-                            case FieldVolume:       nativeVal = -100.0f + outNorm * 124.0f;        break;
+                            case FieldVolume:       nativeVal = -60.0f + outNorm * 72.0f;        break;
                             case FieldOutputBus:    nativeVal = std::round (outNorm * 15.0f);      break;
                             case FieldAlgorithm:    nativeVal = std::round (outNorm * 2.0f);       break;
                             case FieldLoop:         nativeVal = std::round (outNorm * 2.0f);       break;

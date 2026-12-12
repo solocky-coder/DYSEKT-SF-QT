@@ -481,9 +481,8 @@ juce::String MixerPanel::fmtMute (int mg) const
 // ─────────────────────────────────────────────────────────────────────────────
 //  Norm helpers
 // ─────────────────────────────────────────────────────────────────────────────
-// 0 dB maps to 0.5 (12 o'clock).  Range: -24 dB (fully CCW) → +24 dB (fully CW).
-// Values below -24 clamp to 0; values above +24 clamp to 1.
-float MixerPanel::toNormGain (float db)  const { return juce::jlimit (0.f, 1.f, (db + 24.f) / 48.f); }
+// Knob sweep: -24 dB (fully CCW) → +12 dB (fully CW); values outside clamp.
+float MixerPanel::toNormGain (float db)  const { return juce::jlimit (0.f, 1.f, (db + 24.f) / 36.f); }
 float MixerPanel::toNormPan  (float pan) const { return juce::jlimit (0.f, 1.f, (pan + 1.f) * 0.5f); }
 float MixerPanel::toNormFcut (float hz)  const
 {
@@ -1941,7 +1940,7 @@ void MixerPanel::drawStrip (juce::Graphics& g, const Cell& c, int x) const
 
     juce::String name, sub;
     juce::Colour tint = theme.accent;
-    float gainDb = 0.f, pan = 0.f, gLo = -24.f, gHi = 24.f;
+    float gainDb = 0.f, pan = 0.f, gLo = -60.f, gHi = 6.f;
     bool  gainLocked = false, panLocked = false, selected = false;
     float pkL = 0.f, pkR = 0.f;
     int   holdSlot = 0;
@@ -1965,7 +1964,7 @@ void MixerPanel::drawStrip (juce::Graphics& g, const Cell& c, int x) const
         const double srate = processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 44100.0;
         const int end = snap.sliceEndSamples[c.row];
         sub = juce::String ((end - sl.startSample) / srate, 2) + " s";
-        gainDb = sl.volume; pan = sl.pan;
+        gainDb = sl.volume; pan = sl.pan; gHi = 12.f;
         gainLocked = (sl.lockMask & kLockVolume) != 0;
         panLocked  = (sl.lockMask & kLockPan) != 0;
         filterLocked = (sl.lockMask & kLockFilter) != 0;
@@ -2026,7 +2025,7 @@ void MixerPanel::drawStrip (juce::Graphics& g, const Cell& c, int x) const
                                  : (sl.name.isNotEmpty() ? sl.name.substring (0, 12)
                                                          : "Zone " + juce::String (zoneIdx + 1));
         sub = "ZONE";
-        gainDb = sl.volume; pan = sl.pan;
+        gainDb = sl.volume; pan = sl.pan; gHi = 12.f;
         selected = sl.zoneLoKey >= 0 && sl.zoneLoKey == selectedSfzZoneLo && sl.zoneHiKey == selectedSfzZoneHi;
         if (zoneIdx < kMaxMeterSlices)
         {
@@ -2310,7 +2309,7 @@ void MixerPanel::mouseDown (const juce::MouseEvent& e)
     auto gainPerPxFor = [this] (const Cell& cell) -> float
     {
         if (! stripMode()) return 0.5f;
-        const float range = cell.isNet ? 66.f : 48.f;
+        const float range = (cell.isNet || cell.isMaster || cell.isSf2 || cell.isSf2Ch || cell.isSfz2) ? 66.f : 72.f;
         return range / (float) juce::jmax (40, stripZones (cell.stripX).fader.getHeight());
     };
 
@@ -2604,7 +2603,7 @@ void MixerPanel::mouseDrag (const juce::MouseEvent& e)
     {
         if (drag.col == ColGain)
         {
-            const float newDb = juce::jlimit (-100.f, 24.f, drag.startVal + dy * drag.gainPerPx * fineMult);
+            const float newDb = juce::jlimit (-100.f, 6.f, drag.startVal + dy * drag.gainPerPx * fineMult);
             processor.sfzPlayer.setChannelVolume (drag.sf2Channel,
                 juce::Decibels::decibelsToGain (newDb, -100.f));
         }
@@ -2620,7 +2619,7 @@ void MixerPanel::mouseDrag (const juce::MouseEvent& e)
     {
         if (drag.col == ColGain)
         {
-            const float newDb  = juce::jlimit (-100.f, 24.f, drag.startVal + dy * drag.gainPerPx * fineMult);
+            const float newDb  = juce::jlimit (-100.f, 6.f, drag.startVal + dy * drag.gainPerPx * fineMult);
             processor.sfzPlayer.setVolume (juce::Decibels::decibelsToGain (newDb, -100.f));
         }
         else if (drag.col == ColPan)
@@ -2634,7 +2633,7 @@ void MixerPanel::mouseDrag (const juce::MouseEvent& e)
     {
         if (drag.col == ColGain)
         {
-            const float newDb  = juce::jlimit (-100.f, 24.f, drag.startVal + dy * drag.gainPerPx * fineMult);
+            const float newDb  = juce::jlimit (-100.f, 6.f, drag.startVal + dy * drag.gainPerPx * fineMult);
             processor.sfzPlayer2.setVolume (juce::Decibels::decibelsToGain (newDb, -100.f));
         }
         else if (drag.col == ColPan)
@@ -2648,7 +2647,7 @@ void MixerPanel::mouseDrag (const juce::MouseEvent& e)
     {
         if (drag.col == ColGain)
         {
-            newVal = juce::jlimit (-100.f, 24.f, drag.startVal + dy * drag.gainPerPx * fineMult);
+            newVal = juce::jlimit (-100.f, 6.f, drag.startVal + dy * drag.gainPerPx * fineMult);
             processor.apvts.getRawParameterValue (ParamIds::masterVolume)->store (newVal);
         }
         else if (drag.col == ColPan)
@@ -2672,7 +2671,7 @@ void MixerPanel::mouseDrag (const juce::MouseEvent& e)
         cmd2.zoneWide      = true;
         if (drag.col == ColGain)
         {
-            newVal = juce::jlimit (-100.f, 24.f, drag.startVal + dy * drag.gainPerPx * fineMult);
+            newVal = juce::jlimit (-60.f, 12.f, drag.startVal + dy * drag.gainPerPx * fineMult);
             cmd2.intParam1 = XivaProcessor::FieldVolume;
         }
         else if (drag.col == ColPan)
@@ -2692,7 +2691,7 @@ void MixerPanel::mouseDrag (const juce::MouseEvent& e)
     switch (drag.col)
     {
         case ColGain:
-            newVal = juce::jlimit (-100.f, 24.f, drag.startVal + dy * drag.gainPerPx * fineMult);
+            newVal = juce::jlimit (-60.f, 12.f, drag.startVal + dy * drag.gainPerPx * fineMult);
             cmd.intParam1 = XivaProcessor::FieldVolume;
             break;
         case ColPan:
@@ -2886,7 +2885,7 @@ void MixerPanel::mouseDoubleClick (const juce::MouseEvent& e)
         {
             if (col == ColGain)
                 processor.sfzPlayer.setChannelVolume (sf2ChIdx,
-                    juce::Decibels::decibelsToGain (juce::jlimit (-100.f, 24.f, v), -100.f));
+                    juce::Decibels::decibelsToGain (juce::jlimit (-100.f, 6.f, v), -100.f));
             else if (col == ColPan)
                 processor.sfzPlayer.setChannelPan (sf2ChIdx, juce::jlimit (-1.f, 1.f, v));
             repaint(); return;
@@ -2895,7 +2894,7 @@ void MixerPanel::mouseDoubleClick (const juce::MouseEvent& e)
         if (isSf2)
         {
             if (col == ColGain)
-                processor.sfzPlayer.setVolume (juce::Decibels::decibelsToGain (juce::jlimit (-100.f, 24.f, v), -100.f));
+                processor.sfzPlayer.setVolume (juce::Decibels::decibelsToGain (juce::jlimit (-100.f, 6.f, v), -100.f));
             else if (col == ColPan)
                 processor.sfzPlayer.setPan (juce::jlimit (-1.f, 1.f, v));
             repaint(); return;
@@ -2904,7 +2903,7 @@ void MixerPanel::mouseDoubleClick (const juce::MouseEvent& e)
         if (isSfz2)
         {
             if (col == ColGain)
-                processor.sfzPlayer2.setVolume (juce::Decibels::decibelsToGain (juce::jlimit (-100.f, 24.f, v), -100.f));
+                processor.sfzPlayer2.setVolume (juce::Decibels::decibelsToGain (juce::jlimit (-100.f, 6.f, v), -100.f));
             else if (col == ColPan)
                 processor.sfzPlayer2.setPan (juce::jlimit (-1.f, 1.f, v));
             repaint(); return;
@@ -2927,7 +2926,7 @@ void MixerPanel::mouseDoubleClick (const juce::MouseEvent& e)
             if (col == ColGain)
             {
                 cmd2.intParam1   = XivaProcessor::FieldVolume;
-                cmd2.floatParam1 = juce::jlimit (-100.f, 24.f, v);
+                cmd2.floatParam1 = juce::jlimit (-60.f, 12.f, v);
             }
             else if (col == ColPan)
             {
@@ -2943,7 +2942,7 @@ void MixerPanel::mouseDoubleClick (const juce::MouseEvent& e)
         {
             if (col == ColGain)
             {
-                v = juce::jlimit (-100.f, 24.f, v);
+                v = juce::jlimit (-100.f, 6.f, v);
                 processor.apvts.getRawParameterValue (ParamIds::masterVolume)->store (v);
             }
             else if (col == ColPan)
@@ -2964,7 +2963,7 @@ void MixerPanel::mouseDoubleClick (const juce::MouseEvent& e)
         cmd.type = XivaProcessor::CmdSetSliceParam;
         switch (col)
         {
-            case ColGain: cmd.intParam1 = XivaProcessor::FieldVolume;       cmd.floatParam1 = juce::jlimit (-100.f, 24.f, v);    break;
+            case ColGain: cmd.intParam1 = XivaProcessor::FieldVolume;       cmd.floatParam1 = juce::jlimit (-60.f, 12.f, v);    break;
             case ColPan:  cmd.intParam1 = XivaProcessor::FieldPan;          cmd.floatParam1 = juce::jlimit (-1.f, 1.f, v);       break;
             case ColFcut: cmd.intParam1 = XivaProcessor::FieldFilterCutoff; cmd.floatParam1 = juce::jlimit (20.f, 20000.f, v);   break;
             case ColPres: cmd.intParam1 = XivaProcessor::FieldFilterRes;    cmd.floatParam1 = juce::jlimit (0.f, 1.f, v / 100.f); break;
