@@ -685,11 +685,14 @@ void MultisamplerZoneLcd::paint (juce::Graphics& g)
                                                ZoneEnv::kMaxAttackSec, ZoneEnv::kMaxDecaySec,
                                                ZoneEnv::kMaxReleaseSec };
             const int hl = haveActiveDrag ? envSegmentForField (activeField) : (int) EnvDisplay::SegNone;
+            const bool envDim = ! snapshot.envelopeOn;
+            if (envDim) g.beginTransparencyLayer (0.28f);
             EnvDisplay::drawCurve (g,
                                    juce::Rectangle<float> ((float) cx, (float) cellsY + 2.0f * sc,
                                                            (float) leadW - 6.0f * sc, (float) cellsH - 2.0f * sc),
                                    cp, hl, true, sc,
                                    theme.darkBar.darker (0.15f), theme.separator);
+            if (envDim) g.endTransparencyLayer();
             cx += leadW;
         }
 
@@ -727,6 +730,12 @@ void MultisamplerZoneLcd::paint (juce::Graphics& g)
     }   // rows
 }
 
+static bool isEnvelopeKnob (MultisamplerZoneField f)
+{
+    return f == MultisamplerZoneField::attack || f == MultisamplerZoneField::decay
+        || f == MultisamplerZoneField::sustain || f == MultisamplerZoneField::release;
+}
+
 void MultisamplerZoneLcd::drawCell (juce::Graphics& g, juce::Rectangle<int> bounds, MultisamplerZoneField field)
 {
     // cells.back() at this point is exactly this cell (paint()'s layoutRow()
@@ -758,6 +767,9 @@ void MultisamplerZoneLcd::drawCell (juce::Graphics& g, juce::Rectangle<int> boun
         g.drawRect (fb.reduced (0.5f), 1.0f + 1.0f * pulse);
     }
 
+    const bool dimCell = ! snapshot.envelopeOn && isEnvelopeKnob (field);
+    if (dimCell) g.beginTransparencyLayer (0.28f);
+
     if (isNoteDropdownField (field))
         drawDropdownField (g, bounds, field, idx);
     else if (field == MultisamplerZoneField::loopEnabled)
@@ -768,6 +780,8 @@ void MultisamplerZoneLcd::drawCell (juce::Graphics& g, juce::Rectangle<int> boun
         drawEnvToggleCell (g, bounds, idx);
     else
         drawKnobField (g, bounds, field, idx);
+
+    if (dimCell) g.endTransparencyLayer();
 
     // ── MIDI Learn CC label overlay ──────────────────────────────────────
     // Drawn one level up, after the dispatch above, rather than threaded
@@ -1076,6 +1090,9 @@ void MultisamplerZoneLcd::mouseDown (const juce::MouseEvent& e)
                 onFieldLearnMenuRequested (cell.field, e.getScreenPosition());
             return;
         }
+
+        if (! snapshot.envelopeOn && isEnvelopeKnob (cell.field))
+            return;   // ADSR is off: its knobs are greyed out and inert
 
         if (isNoteDropdownField (cell.field))
         {
