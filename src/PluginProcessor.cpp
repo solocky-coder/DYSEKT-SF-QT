@@ -3784,6 +3784,36 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                     s.oneShot = zoneOneShotNotes[(size_t) s.midiNote];  // zone mode is the authority: one_shot = play through
             }
 
+            // The loop tail is a second, unpinned slice: it was created with Slice defaults, so on
+            // the chain hand-over the voice jumped to output bus 0 / default volume, pan, filter,
+            // EQ and pitch instead of the zone's routing and settings (silent or wrong-bus audio on
+            // a Multi zone routed to its own channel). Mirror the head's voice settings onto it.
+            for (int i = 0; i < sliceManager2.getNumSlices(); ++i)
+            {
+                const auto& h = sliceManager2.getSlice (i);
+                if (! h.active || h.nextSliceIdx < 0 || h.nextSliceIdx >= sliceManager2.getNumSlices())
+                    continue;
+                auto& t = sliceManager2.getSlice (h.nextSliceIdx);
+                t.outputBus      = h.outputBus;
+                t.volume         = h.volume;
+                t.pan            = h.pan;
+                t.filterCutoff   = h.filterCutoff;
+                t.filterRes      = h.filterRes;
+                t.eqLowGain      = h.eqLowGain;
+                t.eqMidGain      = h.eqMidGain;
+                t.eqMidFreq      = h.eqMidFreq;
+                t.eqMidQ         = h.eqMidQ;
+                t.eqHighGain     = h.eqHighGain;
+                t.pitchSemitones = h.pitchSemitones;
+                t.centsDetune    = h.centsDetune;
+                t.muteGroup      = h.muteGroup;
+                t.releaseSec     = h.releaseSec;
+                t.releaseTail    = h.releaseTail;
+                t.lockMask       = h.lockMask | kLockLoop;   // keep the tail's own loop mode authoritative
+                t.loopMode       = 1;
+                t.oneShot        = false;
+            }
+
             uiSnapshotDirty.store (true, std::memory_order_release);
         }
     }
