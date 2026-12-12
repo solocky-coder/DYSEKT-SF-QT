@@ -50,7 +50,7 @@ namespace
         if (transposeSemitones != 0)
             out << "transpose=" << transposeSemitones << "\n";
 
-        const float volume = z.gainDb + extraGainDb;
+        const float volume = juce::jlimit (-60.0f, 12.0f, z.gainDb + extraGainDb);
         if (volume != 0.0f)
             out << "volume=" << juce::String (volume, 2) << "\n";
         if (z.pan != 0.0f)

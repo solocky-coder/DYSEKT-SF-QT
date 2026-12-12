@@ -1041,7 +1041,7 @@ void MultisamplerEditor::applySliceControlBarFieldEdit (int zoneIndex, int field
         case SliceControlBar::ZoneRoot:    z.rootKey      = juce::roundToInt (value); break;
         case SliceControlBar::ZonePitch:   z.tuneCents    = value; break;
         case SliceControlBar::ZonePan:     z.pan          = value; break;
-        case SliceControlBar::ZoneVolume:  z.gainDb       = value; break;
+        case SliceControlBar::ZoneVolume:  z.gainDb       = juce::jlimit (-60.0f, 12.0f, value); break;
         // Attack/Decay/Sustain node drags on MultisamplerWaveformLcd's
         // envelope graph route here (see PluginEditor's onZoneParamEdited
         // wiring) but were previously missing from this switch, so they
@@ -1204,7 +1204,7 @@ void MultisamplerEditor::applyZoneFieldEdit (MultisamplerZoneField field, float 
             z.pan = juce::jlimit (-1.0f, 1.0f, value);
             break;
         case MultisamplerZoneField::gain:
-            z.gainDb = value;
+            z.gainDb = juce::jlimit (-60.0f, 12.0f, value);
             break;
         case MultisamplerZoneField::attack:
             z.attackSeconds = juce::jmax (0.0f, value);
@@ -1231,7 +1231,7 @@ void MultisamplerEditor::applyZoneFieldEdit (MultisamplerZoneField field, float 
             z.eq1Freq = juce::jlimit (20.0f, 1000.0f, value);
             break;
         case MultisamplerZoneField::eq1Gain:
-            z.eq1Gain = juce::jlimit (-24.0f, 24.0f, value);
+            z.eq1Gain = juce::jlimit (-12.0f, 12.0f, value);
             break;
         case MultisamplerZoneField::eq1Bw:
             z.eq1Bw = juce::jlimit (0.1f, 4.0f, value);
@@ -1241,7 +1241,7 @@ void MultisamplerEditor::applyZoneFieldEdit (MultisamplerZoneField field, float 
             z.eq2Freq = juce::jlimit (100.0f, 10000.0f, value);
             break;
         case MultisamplerZoneField::eq2Gain:
-            z.eq2Gain = juce::jlimit (-24.0f, 24.0f, value);
+            z.eq2Gain = juce::jlimit (-12.0f, 12.0f, value);
             break;
         case MultisamplerZoneField::eq2Bw:
             z.eq2Bw = juce::jlimit (0.1f, 4.0f, value);
@@ -1251,7 +1251,7 @@ void MultisamplerEditor::applyZoneFieldEdit (MultisamplerZoneField field, float 
             z.eq3Freq = juce::jlimit (1000.0f, 20000.0f, value);
             break;
         case MultisamplerZoneField::eq3Gain:
-            z.eq3Gain = juce::jlimit (-24.0f, 24.0f, value);
+            z.eq3Gain = juce::jlimit (-12.0f, 12.0f, value);
             break;
         case MultisamplerZoneField::eq3Bw:
             z.eq3Bw = juce::jlimit (0.1f, 4.0f, value);

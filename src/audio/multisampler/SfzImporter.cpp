@@ -414,7 +414,7 @@ namespace
         // this region's, not the instrument's, so it must not be lost.
         z.tuneCents += 100.0f * (float) intOpcode (resolved, "transpose", 0);
 
-        z.gainDb = floatOpcode (resolved, "volume", 0.0f);
+        z.gainDb = juce::jlimit (-60.0f, 12.0f, floatOpcode (resolved, "volume", 0.0f));
         z.pan    = juce::jlimit (-1.0f, 1.0f, floatOpcode (resolved, "pan", 0.0f) / 100.0f);
 
         // `offset`/`loop_start` already mean "first played frame" in both SFZ
@@ -459,13 +459,13 @@ namespace
         // Per-zone 3-band EQ — see SampleZone::eq1Freq's doc comment for why
         // these are the real sfz opcodes rather than xiva_-prefixed ones.
         z.eq1Freq = floatOpcode (resolved, "eq1_freq", 100.0f);
-        z.eq1Gain = floatOpcode (resolved, "eq1_gain", 0.0f);
+        z.eq1Gain = juce::jlimit (-12.0f, 12.0f, floatOpcode (resolved, "eq1_gain", 0.0f));
         z.eq1Bw   = floatOpcode (resolved, "eq1_bw",   1.0f);
         z.eq2Freq = floatOpcode (resolved, "eq2_freq", 1000.0f);
-        z.eq2Gain = floatOpcode (resolved, "eq2_gain", 0.0f);
+        z.eq2Gain = juce::jlimit (-12.0f, 12.0f, floatOpcode (resolved, "eq2_gain", 0.0f));
         z.eq2Bw   = floatOpcode (resolved, "eq2_bw",   1.0f);
         z.eq3Freq = floatOpcode (resolved, "eq3_freq", 8000.0f);
-        z.eq3Gain = floatOpcode (resolved, "eq3_gain", 0.0f);
+        z.eq3Gain = juce::jlimit (-12.0f, 12.0f, floatOpcode (resolved, "eq3_gain", 0.0f));
         z.eq3Bw   = floatOpcode (resolved, "eq3_bw",   1.0f);
 
         // Custom colour override — see SfzExporter for the write side.

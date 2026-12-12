@@ -71,7 +71,7 @@ struct SampleZone
 
     // ── Tuning / level ───────────────────────────────────────────────────
     float tuneCents = 0.0f;   ///< -1200 .. +1200 (sfz `tune`, extended range)
-    float gainDb    = 0.0f;   ///< sfz `volume`
+    float gainDb    = 0.0f;   ///< sfz `volume`, limited to -60..+12 dB
     float pan       = 0.0f;   ///< -1 (L) .. +1 (R), sfz `pan` is -100..100
 
     // ── Sample region ────────────────────────────────────────────────────
@@ -102,13 +102,13 @@ struct SampleZone
         MultisamplerZoneLcd's EQ1/EQ2/EQ3 row — see
         MultisamplerEditor::applyZoneFieldEdit. */
     float eq1Freq = 100.0f;    ///< 20..1000 Hz, low-shelf corner frequency
-    float eq1Gain = 0.0f;      ///< -24..+24 dB
+    float eq1Gain = 0.0f;      ///< -12..+12 dB
     float eq1Bw   = 1.0f;      ///< 0.1..4.0 octaves
     float eq2Freq = 1000.0f;   ///< 100..10000 Hz, mid-band centre frequency
-    float eq2Gain = 0.0f;      ///< -24..+24 dB
+    float eq2Gain = 0.0f;      ///< -12..+12 dB
     float eq2Bw   = 1.0f;      ///< 0.1..4.0 octaves
     float eq3Freq = 8000.0f;   ///< 1000..20000 Hz, high-shelf corner frequency
-    float eq3Gain = 0.0f;      ///< -24..+24 dB
+    float eq3Gain = 0.0f;      ///< -12..+12 dB
     float eq3Bw   = 1.0f;      ///< 0.1..4.0 octaves
 
     // ── Voicing ──────────────────────────────────────────────────────────

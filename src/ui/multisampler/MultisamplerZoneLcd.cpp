@@ -231,7 +231,7 @@ float MultisamplerZoneLcd::normForField (MultisamplerZoneField field) const
         case MultisamplerZoneField::pan:     return juce::jlimit (0.0f, 1.0f, (v + 1.0f) * 0.5f);
         // Matches SliceControlBar::toNorm's FieldVolume mapping (-100..+24dB)
         // so a gain knob sweeps the same visual arc everywhere in the app.
-        case MultisamplerZoneField::gain:    return juce::jlimit (0.0f, 1.0f, (v + 100.0f) / 124.0f);
+        case MultisamplerZoneField::gain:    return juce::jlimit (0.0f, 1.0f, (v + 60.0f) / 72.0f);
         case MultisamplerZoneField::attack:  return ZoneEnv::timeToKnob (v, ZoneEnv::kMaxAttackSec);
         case MultisamplerZoneField::decay:   return ZoneEnv::timeToKnob (v, ZoneEnv::kMaxDecaySec);
         case MultisamplerZoneField::sustain: return juce::jlimit (0.0f, 1.0f, v);
@@ -269,7 +269,7 @@ float MultisamplerZoneLcd::normForField (MultisamplerZoneField field) const
         case MultisamplerZoneField::eq1Gain:
         case MultisamplerZoneField::eq2Gain:
         case MultisamplerZoneField::eq3Gain:
-            return juce::jlimit (0.0f, 1.0f, (v + 24.0f) / 48.0f);
+            return juce::jlimit (0.0f, 1.0f, (v + 12.0f) / 24.0f);
         case MultisamplerZoneField::eq1Bw:
         case MultisamplerZoneField::eq2Bw:
         case MultisamplerZoneField::eq3Bw:
@@ -298,7 +298,7 @@ float MultisamplerZoneLcd::nativeFromNorm (MultisamplerZoneField field, float no
         case MultisamplerZoneField::group:     return norm * 32.0f;
         case MultisamplerZoneField::tune:      return norm * 2400.0f - 1200.0f;
         case MultisamplerZoneField::pan:       return norm * 2.0f - 1.0f;
-        case MultisamplerZoneField::gain:      return norm * 124.0f - 100.0f;
+        case MultisamplerZoneField::gain:      return norm * 72.0f - 60.0f;
         case MultisamplerZoneField::attack:    return ZoneEnv::knobToTime (norm, ZoneEnv::kMaxAttackSec);
         case MultisamplerZoneField::decay:     return ZoneEnv::knobToTime (norm, ZoneEnv::kMaxDecaySec);
         case MultisamplerZoneField::sustain:   return norm;
@@ -324,7 +324,7 @@ float MultisamplerZoneLcd::nativeFromNorm (MultisamplerZoneField field, float no
         case MultisamplerZoneField::eq1Gain:
         case MultisamplerZoneField::eq2Gain:
         case MultisamplerZoneField::eq3Gain:
-            return norm * 48.0f - 24.0f;
+            return norm * 24.0f - 12.0f;
         case MultisamplerZoneField::eq1Bw:
         case MultisamplerZoneField::eq2Bw:
         case MultisamplerZoneField::eq3Bw:
@@ -1166,7 +1166,7 @@ void MultisamplerZoneLcd::applyDrag (MultisamplerZoneField field, float rawValue
         case MultisamplerZoneField::group:       snapshot.group   = juce::roundToInt (rawValue); break;
         case MultisamplerZoneField::tune:        snapshot.tuneCents = rawValue; break;
         case MultisamplerZoneField::pan:         snapshot.pan = rawValue; break;
-        case MultisamplerZoneField::gain:        snapshot.gainDb = rawValue; break;
+        case MultisamplerZoneField::gain:        snapshot.gainDb = juce::jlimit (-60.0f, 12.0f, rawValue); break;
         case MultisamplerZoneField::loopEnabled:
             snapshot.loopModeIdx = juce::jlimit (0, 3, juce::roundToInt (rawValue));
             snapshot.loopOn = snapshot.loopModeIdx != 0;

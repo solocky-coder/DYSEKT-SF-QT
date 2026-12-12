@@ -101,7 +101,7 @@ namespace
         outZone.highVelocity = (int) v.getProperty ("highVelocity", 127);
 
         outZone.tuneCents = (float) (double) v.getProperty ("tuneCents", 0.0);
-        outZone.gainDb    = (float) (double) v.getProperty ("gainDb", 0.0);
+        outZone.gainDb    = juce::jlimit (-60.0f, 12.0f, (float) (double) v.getProperty ("gainDb", 0.0));
         outZone.pan       = (float) (double) v.getProperty ("pan", 0.0);
 
         outZone.sampleStart = (int64_t) (double) v.getProperty ("sampleStart", 0.0);
