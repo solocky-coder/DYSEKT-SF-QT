@@ -30,6 +30,8 @@ enum class MultisamplerZoneField
     group,
     outputBus,
     showInMixer,
+    envelopeOn,
+    loopXfade,
     eq1Freq,
     eq1Gain,
     eq1Bw,

@@ -139,6 +139,9 @@ struct Slice
      *  slice's start, which would let the loop wrap over the baked release fade; -1 = use the derived end. */
     int      endOverride    = -1;
 
+    /** Loop tails: equal-power crossfade length (frames) at the wrap seam; 0 = none. */
+    int      loopXfadeFrames = 0;
+
     juce::String name;              // user-defined label; empty = show slice number
     uint32_t lockMask       = 0;
     juce::Colour colour     { []() -> juce::Colour {

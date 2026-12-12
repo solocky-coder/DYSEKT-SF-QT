@@ -81,7 +81,7 @@ public:
     enum SfzZoneField { ZoneLoKey = -100, ZoneHiKey, ZoneRoot, ZonePitch,
                         ZonePan, ZoneVolume, ZoneRelease, ZoneLoop,
                         ZoneAttack, ZoneDecay, ZoneSustain, ZoneCutoff, ZoneResonance, ZoneGroup,
-                        ZoneOneShot, ZoneReverse };
+                        ZoneOneShot, ZoneReverse, ZoneLoopStart, ZoneLoopEnd };
     struct SfzZoneCell { juce::Rectangle<int> bounds; int field; };
 private:
     void timerCallback() override;

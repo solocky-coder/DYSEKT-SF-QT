@@ -195,6 +195,7 @@ void VoicePool::startVoiceUnsliced (int voiceIdx, const VoiceStartParams& p,
     v.bufferEnd   = sample.getNumFrames();
     v.muteGroup   = p.globalMuteGroup;
     v.looping     = false;
+    v.loopXfade   = 0;
     v.pingPong    = false;
     v.outputBus   = 0;
     v.releaseTail = p.globalReleaseTail;
@@ -296,6 +297,7 @@ void VoicePool::startVoice (int voiceIdx, const VoiceStartParams& p,
 
     int resolvedLoopMode = (int) sm.resolveParam (sliceIdx, kLockLoop, (float) s.loopMode, (float) p.globalLoopMode);
     v.looping  = (resolvedLoopMode == 1);
+    v.loopXfade = v.looping ? s.loopXfadeFrames : 0;
     v.pingPong = (resolvedLoopMode == 2);
     v.muteGroup = (int) sm.resolveParam (sliceIdx, kLockMuteGroup, (float) s.muteGroup, (float) p.globalMuteGroup);
 
@@ -814,8 +816,28 @@ void VoicePool::processVoiceSample (int i, const SampleData& sample, double samp
         }
 
         // Linear interpolation
-        voiceL = sample.getInterpolatedSample (v.position, 0) * env * v.velocity * v.volume;
-        voiceR = sample.getInterpolatedSample (v.position, 1) * env * v.velocity * v.volume;
+        float rawL = sample.getInterpolatedSample (v.position, 0);
+        float rawR = sample.getInterpolatedSample (v.position, 1);
+        if (v.looping && ! v.pingPong && v.loopXfade > 0 && v.direction > 0)
+        {
+            // Equal-power crossfade into the audio that precedes the loop start, so the
+            // wrap (end -> start) is continuous.
+            const double remain = (double) v.endSample - v.position;
+            if (remain < (double) v.loopXfade)
+            {
+                const double altPos = v.position - (double) (v.endSample - v.startSample);
+                if (altPos >= 0.0)
+                {
+                    const float t = juce::jlimit (0.0f, 1.0f, 1.0f - (float) (remain / (double) v.loopXfade));
+                    const float gOut = std::cos (t * juce::MathConstants<float>::halfPi);
+                    const float gIn  = std::sin (t * juce::MathConstants<float>::halfPi);
+                    rawL = rawL * gOut + sample.getInterpolatedSample (altPos, 0) * gIn;
+                    rawR = rawR * gOut + sample.getInterpolatedSample (altPos, 1) * gIn;
+                }
+            }
+        }
+        voiceL = rawL * env * v.velocity * v.volume;
+        voiceR = rawR * env * v.velocity * v.volume;
 
         // Advance position
         double newPos = v.position + v.speed * v.direction;

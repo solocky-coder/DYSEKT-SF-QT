@@ -13,13 +13,13 @@ namespace
         static const std::set<juce::String> s = {
             "sample", "key", "lokey", "hikey", "lovel", "hivel",
             "pitch_keycenter", "tune", "transpose", "volume", "pan",
-            "offset", "end", "loop_mode", "loop_start", "loop_end",
+            "offset", "end", "loop_mode", "loop_start", "loop_end", "loop_crossfade",
             "ampeg_attack", "ampeg_decay", "ampeg_sustain", "ampeg_release",
             "cutoff", "resonance", "group", "off_by", "seq_position", "seq_length",
             "direction",
             "eq1_freq", "eq1_gain", "eq1_bw", "eq2_freq", "eq2_gain", "eq2_bw",
             "eq3_freq", "eq3_gain", "eq3_bw",
-            "xiva_zone_color", "xiva_output_bus", "xiva_show_in_mixer",
+            "xiva_zone_color", "xiva_output_bus", "xiva_show_in_mixer", "xiva_envelope_off",
             "xiva_drum_kit"
         };
         return s;
@@ -445,6 +445,7 @@ namespace
         z.reverse = resolved.count ("direction")
                         && resolved.at ("direction").trim().equalsIgnoreCase ("reverse");
 
+        z.loopCrossfade  = juce::jmax (0.0f, floatOpcode (resolved, "loop_crossfade", 0.0f));
         z.attackSeconds  = juce::jmax (0.0f, floatOpcode (resolved, "ampeg_attack", 0.005f));
         z.decaySeconds   = juce::jmax (0.0f, floatOpcode (resolved, "ampeg_decay", 0.1f));
         z.sustainLevel   = juce::jlimit (0.0f, 100.0f, floatOpcode (resolved, "ampeg_sustain", 100.0f)) / 100.0f;
@@ -491,6 +492,14 @@ namespace
         // Manual mixer-pin override — see SfzExporter for the write side
         // and SampleZone::showInMixer for the round-trip rationale.
         z.showInMixer = resolved.count ("xiva_show_in_mixer") != 0;
+        if (resolved.count ("xiva_envelope_off") != 0)
+        {
+            z.envelopeOn       = false;
+            z.attackSeconds    = 0.005f;
+            z.decaySeconds     = 0.1f;
+            z.sustainLevel     = 1.0f;
+            z.releaseSeconds   = 0.1f;
+        }
 
         z.group           = intOpcode (resolved, "group", 0);
         z.offBy           = intOpcode (resolved, "off_by", 0);

@@ -102,6 +102,8 @@ void MultisamplerZoneLcd::setZoneForDisplay (const SampleZone* zone, int display
     snapshot.eq3Gain = zone->eq3Gain;
     snapshot.eq3Bw   = zone->eq3Bw;
     snapshot.showInMixer    = zone->showInMixer;
+    snapshot.envelopeOn     = zone->envelopeOn;
+    snapshot.loopCrossfade  = zone->loopCrossfade;
     snapshot.isPreview      = isPreview;
     snapshot.isAuditioning  = isAuditioning;
 
@@ -158,6 +160,8 @@ juce::String MultisamplerZoneLcd::labelFor (MultisamplerZoneField field) const
         case MultisamplerZoneField::resonance:   return "RES";
         case MultisamplerZoneField::outputBus:   return "OUT";
         case MultisamplerZoneField::showInMixer: return "MIX";
+        case MultisamplerZoneField::envelopeOn:  return "ADSR";
+        case MultisamplerZoneField::loopXfade:   return "XFADE";
         case MultisamplerZoneField::eq1Freq:     return "FREQ 1";
         case MultisamplerZoneField::eq1Gain:     return "GAIN 1";
         case MultisamplerZoneField::eq1Bw:       return "BW 1";
@@ -194,6 +198,8 @@ float MultisamplerZoneLcd::getFieldValue (MultisamplerZoneField field) const
         case MultisamplerZoneField::resonance:   return snapshot.filterResonance;
         case MultisamplerZoneField::outputBus:   return (float) snapshot.outputBus;
         case MultisamplerZoneField::showInMixer: return snapshot.showInMixer ? 1.0f : 0.0f;
+        case MultisamplerZoneField::envelopeOn:  return snapshot.envelopeOn ? 1.0f : 0.0f;
+        case MultisamplerZoneField::loopXfade:   return snapshot.loopCrossfade;
         case MultisamplerZoneField::eq1Freq:     return snapshot.eq1Freq;
         case MultisamplerZoneField::eq1Gain:     return snapshot.eq1Gain;
         case MultisamplerZoneField::eq1Bw:       return snapshot.eq1Bw;
@@ -242,6 +248,8 @@ float MultisamplerZoneLcd::normForField (MultisamplerZoneField field) const
         // (0 = Main, 1-15 = Aux).
         case MultisamplerZoneField::outputBus: return juce::jlimit (0.0f, 1.0f, v / 15.0f);
         case MultisamplerZoneField::showInMixer: return v; // unused — MIX draws as a toggle, not a knob
+        case MultisamplerZoneField::envelopeOn:  return v; // toggle
+        case MultisamplerZoneField::loopXfade:   return juce::jlimit (0.0f, 1.0f, v / 0.5f);
         // Per-zone EQ — freq bands use the same log-frequency mapping as
         // `cutoff` above (each over its own documented range from
         // SampleZone.h); gain/bandwidth are linear over their documented
@@ -305,6 +313,8 @@ float MultisamplerZoneLcd::nativeFromNorm (MultisamplerZoneField field, float no
         case MultisamplerZoneField::loopEnabled:   return norm;
         case MultisamplerZoneField::outputBus:     return norm * 15.0f;
         case MultisamplerZoneField::showInMixer:   return norm;
+        case MultisamplerZoneField::envelopeOn:    return norm;
+        case MultisamplerZoneField::loopXfade:     return norm * 0.5f;
         case MultisamplerZoneField::eq1Freq:
             return std::exp2 (std::log2 (20.0f) + norm * (std::log2 (1000.0f) - std::log2 (20.0f)));
         case MultisamplerZoneField::eq2Freq:
@@ -349,6 +359,8 @@ float MultisamplerZoneLcd::defaultValueFor (MultisamplerZoneField field) const
         case MultisamplerZoneField::resonance:   return 0.0f;
         case MultisamplerZoneField::outputBus:   return 0.0f;   // Main
         case MultisamplerZoneField::showInMixer: return 0.0f;   // hidden
+        case MultisamplerZoneField::envelopeOn:  return 1.0f;   // on
+        case MultisamplerZoneField::loopXfade:   return 0.0f;
         case MultisamplerZoneField::eq1Freq:     return 100.0f;
         case MultisamplerZoneField::eq1Gain:     return 0.0f;
         case MultisamplerZoneField::eq1Bw:       return 1.0f;
@@ -390,6 +402,8 @@ float MultisamplerZoneLcd::dragScaleFor (MultisamplerZoneField field, bool fineM
         case MultisamplerZoneField::loopEnabled: scale = 0.0f;   break; // toggle, not a drag
         case MultisamplerZoneField::outputBus:   scale = 0.25f;  break; // ~4px per bus step
         case MultisamplerZoneField::showInMixer: scale = 0.0f;   break; // toggle, not a drag
+        case MultisamplerZoneField::envelopeOn:  scale = 0.0f;   break; // toggle
+        case MultisamplerZoneField::loopXfade:   scale = 0.002f; break; // 2 ms per px
         // Scaled to each field's own documented range (see SampleZone.h) —
         // roughly the same "full sweep over ~150-400px" feel as cutoff/pan
         // above, proportioned to how wide each range is.
@@ -449,6 +463,8 @@ juce::String MultisamplerZoneLcd::formatFieldValue (MultisamplerZoneField field)
                                             : "AUX " + juce::String (snapshot.outputBus);
         case MultisamplerZoneField::showInMixer: // A zone routed to an Aux bus always gets a mixer row, whatever this pin says.
             return snapshot.showInMixer ? "SHOWN" : (snapshot.outputBus > 0 ? "AUTO" : "HIDDEN");
+        case MultisamplerZoneField::envelopeOn: return snapshot.envelopeOn ? "ON" : "OFF";
+        case MultisamplerZoneField::loopXfade:  return EnvDisplay::formatTime (snapshot.loopCrossfade);
         case MultisamplerZoneField::eq1Freq:
             return snapshot.eq1Freq >= 1000.0f
                        ? juce::String (snapshot.eq1Freq / 1000.0f, 1) + "kHz"
@@ -542,6 +558,7 @@ void MultisamplerZoneLcd::paint (juce::Graphics& g)
     Fields playback { MultisamplerZoneField::loopEnabled };
     if (outputBusVisible)
         playback.push_back (MultisamplerZoneField::outputBus);
+    playback.push_back (MultisamplerZoneField::loopXfade);
     playback.push_back (MultisamplerZoneField::showInMixer);
 
     addModule ("KEY / VELOCITY", { Fields { MultisamplerZoneField::lowKey, MultisamplerZoneField::highKey,
@@ -550,7 +567,8 @@ void MultisamplerZoneLcd::paint (juce::Graphics& g)
     addModule ("TUNE / LEVEL", { Fields { MultisamplerZoneField::tune, MultisamplerZoneField::pan,
                                           MultisamplerZoneField::gain } });
     addModule ("ENVELOPE",     { Fields { MultisamplerZoneField::attack, MultisamplerZoneField::decay,
-                                          MultisamplerZoneField::sustain, MultisamplerZoneField::release } });
+                                          MultisamplerZoneField::sustain, MultisamplerZoneField::release,
+                                          MultisamplerZoneField::envelopeOn } });
     modules.back().leadCells = 2;   // ENVELOPE: live ADSR curve, two cells wide, ahead of the knobs
     addModule ("FILTER",       { Fields { MultisamplerZoneField::cutoff, MultisamplerZoneField::resonance } });
     addModule ("PLAYBACK",     { playback });
@@ -722,6 +740,8 @@ void MultisamplerZoneLcd::drawCell (juce::Graphics& g, juce::Rectangle<int> boun
         drawLoopToggleCell (g, bounds, idx);
     else if (field == MultisamplerZoneField::showInMixer)
         drawMixerToggleCell (g, bounds, idx);
+    else if (field == MultisamplerZoneField::envelopeOn)
+        drawEnvToggleCell (g, bounds, idx);
     else
         drawKnobField (g, bounds, field, idx);
 
@@ -987,6 +1007,11 @@ void MultisamplerZoneLcd::drawMixerToggleCell (juce::Graphics& g, juce::Rectangl
     drawTogglePill (g, bounds, MultisamplerZoneField::showInMixer, snapshot.showInMixer, cellIdx);
 }
 
+void MultisamplerZoneLcd::drawEnvToggleCell (juce::Graphics& g, juce::Rectangle<int> bounds, int cellIdx)
+{
+    drawTogglePill (g, bounds, MultisamplerZoneField::envelopeOn, snapshot.envelopeOn, cellIdx);
+}
+
 // ── Mouse / editing ──────────────────────────────────────────────────────
 
 void MultisamplerZoneLcd::mouseMove (const juce::MouseEvent& e)
@@ -1038,6 +1063,12 @@ void MultisamplerZoneLcd::mouseDown (const juce::MouseEvent& e)
         {
             // Click toggles immediately — no drag gesture for a boolean.
             applyDrag (cell.field, (float) ((snapshot.loopModeIdx + 1) % 4), /*commit=*/true);   // OFF > 1-SHOT > LOOP > SUSTAIN
+            return;
+        }
+
+        if (cell.field == MultisamplerZoneField::envelopeOn)
+        {
+            applyDrag (cell.field, snapshot.envelopeOn ? 0.0f : 1.0f, /*commit=*/true);
             return;
         }
 
@@ -1148,6 +1179,8 @@ void MultisamplerZoneLcd::applyDrag (MultisamplerZoneField field, float rawValue
         case MultisamplerZoneField::resonance:   snapshot.filterResonance = rawValue; break;
         case MultisamplerZoneField::outputBus:   snapshot.outputBus = juce::jlimit (0, 15, juce::roundToInt (rawValue)); break;
         case MultisamplerZoneField::showInMixer: snapshot.showInMixer = rawValue > 0.5f; break;
+        case MultisamplerZoneField::envelopeOn:  snapshot.envelopeOn = rawValue > 0.5f; break;
+        case MultisamplerZoneField::loopXfade:   snapshot.loopCrossfade = juce::jlimit (0.0f, 0.5f, rawValue); break;
         case MultisamplerZoneField::eq1Freq:     snapshot.eq1Freq = rawValue; break;
         case MultisamplerZoneField::eq1Gain:     snapshot.eq1Gain = rawValue; break;
         case MultisamplerZoneField::eq1Bw:       snapshot.eq1Bw   = rawValue; break;

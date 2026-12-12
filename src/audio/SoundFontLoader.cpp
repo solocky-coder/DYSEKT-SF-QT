@@ -122,6 +122,7 @@ struct SfzRegionLoop
     int loKey = -1, hiKey = -1;   // inclusive MIDI key range this region covers
     int loopStart = -1, loopEnd = -1;   // raw sample-frame offsets, this region's own sample
     bool oneShot = false;               // loop_mode=one_shot: play the whole sample, ignore note-off
+    float xfadeSec = 0.0f;              // loop_crossfade (seconds)
 };
 
 static std::vector<SfzRegionLoop> parseSfzPerRegionLoopPoints (const juce::File& sfzFile)
@@ -218,6 +219,15 @@ static std::vector<SfzRegionLoop> parseSfzPerRegionLoopPoints (const juce::File&
 
         rl.loopStart = scanIntOpcode (chunk, "loop_start");
         rl.loopEnd   = scanIntOpcode (chunk, "loop_end");
+        {
+            const int xp = chunk.indexOfIgnoreCase ("loop_crossfade=");
+            if (xp >= 0)
+            {
+                int xe = xp + 15;
+                while (xe < chunk.length() && ! juce::CharacterFunctions::isWhitespace (chunk[xe])) ++xe;
+                rl.xfadeSec = juce::jmax (0.0f, chunk.substring (xp + 15, xe).getFloatValue());
+            }
+        }
         if (rl.oneShot)
         {
             rl.loopStart = rl.loopEnd = -1;
@@ -1140,6 +1150,7 @@ private:
                         const int headLen    = juce::jmax (1, juce::jmin ((int) (sampleRate * 0.25), sustainLen / 2));
                         desc.loopStart = bufStart + headLen;
                         desc.loopEnd   = bufEnd;
+                        desc.loopXfadeSec = rl.xfadeSec;
                         ++diagLooped;
                     }
                     break;   // first matching region wins

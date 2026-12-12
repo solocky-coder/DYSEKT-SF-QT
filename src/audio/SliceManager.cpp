@@ -74,6 +74,7 @@ void SliceManager::assignDefaults (Slice& s, int idx)
     s.midiNote       = std::min (rootNote.load() + idx, 127);
     s.lockMask       = 0;
     s.endOverride    = -1;
+    s.loopXfadeFrames = 0;
     s.nextSliceIdx   = -1;
     s.bpm            = 120.0f;
     s.pitchSemitones = 0.0f;

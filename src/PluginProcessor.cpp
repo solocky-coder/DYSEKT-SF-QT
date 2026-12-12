@@ -3610,6 +3610,13 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                     // Loop only the sustained part; the baked release fade after loopEnd must not be part of the loop.
                     if (desc.loopEnd > desc.loopStart && desc.loopEnd < desc.endSample)
                         sliceManager2.getSlice (tailIdx).endOverride = desc.loopEnd;
+                    if (desc.loopXfadeSec > 0.0f)
+                    {
+                        const int tailLen = (desc.loopEnd > desc.loopStart ? desc.loopEnd : desc.endSample) - desc.loopStart;
+                        const int headLen = desc.loopStart - desc.startSample;
+                        sliceManager2.getSlice (tailIdx).loopXfadeFrames =
+                            juce::jmax (0, juce::jmin ((int) (desc.loopXfadeSec * (float) getSampleRate()), headLen, tailLen / 2));
+                    }
                     // VoicePool only hands a voice over to nextSliceIdx when the head ends as a
                     // ONE-SHOT ("sample played to end" path); a gate voice instead force-releases
                     // there, so the note died after the attack head and the loop tail never played.

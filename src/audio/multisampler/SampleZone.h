@@ -80,6 +80,7 @@ struct SampleZone
     int64_t loopStart   = -1;
     int64_t loopEnd     = -1;
     LoopMode loopMode   = LoopMode::noLoop;
+    float loopCrossfade = 0.0f;   ///< seconds, equal-power crossfade at the loop seam (sfz `loop_crossfade`)
 
     // ── Amp envelope ─────────────────────────────────────────────────────
     float attackSeconds  = 0.005f;
@@ -140,6 +141,10 @@ struct SampleZone
         cell) — mirrors SliceControlBar's own per-slice MIX toggle
         (Slice::showInMixer). */
     bool showInMixer = false;
+
+    /** Amp envelope on/off. When off the zone is exported with no ADSR shaping
+        (instant attack, full sustain, ~5 ms release click guard). */
+    bool envelopeOn = true;
 
     /** Reverse playback. Round-tripped through the real sfz `direction`
         opcode (value `reverse`; the forward default is simply omitted from

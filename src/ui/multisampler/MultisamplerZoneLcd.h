@@ -185,6 +185,8 @@ private:
         float attackSeconds = 0.005f, decaySeconds = 0.1f, sustainLevel = 1.0f, releaseSeconds = 0.1f;
         bool loopOn = false;
         bool showInMixer = false;
+        bool envelopeOn  = true;
+        float loopCrossfade = 0.0f;
         float filterCutoffHz = 20000.0f, filterResonance = 0.0f;
         float eq1Freq = 100.0f, eq1Gain = 0.0f, eq1Bw = 1.0f;
         float eq2Freq = 1000.0f, eq2Gain = 0.0f, eq2Bw = 1.0f;
@@ -268,6 +270,7 @@ private:
     // as LOOP above (and the same concept as SliceControlBar's own
     // drawMixerToggleCell for a Slicer/SFZ-PLAYER slice).
     void drawMixerToggleCell (juce::Graphics& g, juce::Rectangle<int> bounds, int cellIdx);
+    void drawEnvToggleCell   (juce::Graphics& g, juce::Rectangle<int> bounds, int cellIdx);
 
     // Native value → 0-1 for the knob arc. Ranges mirror either the field's
     // own documented range in SampleZone.h (tune ±1200ct, cutoff 20Hz..

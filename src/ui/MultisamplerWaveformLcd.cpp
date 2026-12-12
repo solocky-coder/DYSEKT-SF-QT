@@ -331,8 +331,28 @@ MultisamplerWaveformLcd::NodeRole MultisamplerWaveformLcd::hitTest (juce::Point<
 
 // ── Mouse ─────────────────────────────────────────────────────────────────────
 
+int MultisamplerWaveformLcd::loopMarkerAt (float x) const
+{
+    int zi = -1;
+    const SampleZone* z = resolveSelectedZone (zi);
+    if (z == nullptr || screenArea.isEmpty() || windowEndFrame <= windowStartFrame) return 0;
+    if (z->loopMode != LoopMode::loopContinuous && z->loopMode != LoopMode::loopSustain) return 0;
+    if (z->loopStart < 0 || z->loopEnd <= z->loopStart) return 0;
+    auto toX = [&] (int64_t s) { return screenArea.getX() + ((float) s - (float) windowStartFrame)
+                                          / (float) (windowEndFrame - windowStartFrame) * screenArea.getWidth(); };
+    const float ds = std::abs (x - toX (z->loopStart)), de = std::abs (x - toX (z->loopEnd));
+    if (ds <= 6.0f && ds <= de) return 1;
+    if (de <= 6.0f) return 2;
+    return 0;
+}
+
 void MultisamplerWaveformLcd::mouseMove (const juce::MouseEvent& e)
 {
+    if (loopMarkerAt (e.position.x) != 0)
+    {
+        setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+        return;
+    }
     const NodeRole newHov = hitTest (e.position);
     if (newHov != hovRole)
     {
@@ -355,11 +375,24 @@ void MultisamplerWaveformLcd::mouseDown (const juce::MouseEvent& e)
     // Editing requires a resolved, playable zone.
     if (! data.hasSelection || data.missingSample) return;
 
-    dragRole = hitTest (e.position);
+    dragMarker = loopMarkerAt (e.position.x);
+    dragRole = dragMarker != 0 ? NodeRole::None : hitTest (e.position);
 }
 
 void MultisamplerWaveformLcd::mouseDrag (const juce::MouseEvent& e)
 {
+    if (dragMarker != 0 && ! screenArea.isEmpty() && windowEndFrame > windowStartFrame && onZoneParamEdited)
+    {
+        int zi = -1;
+        if (resolveSelectedZone (zi) != nullptr)
+        {
+            const float t = juce::jlimit (0.0f, 1.0f, (e.position.x - screenArea.getX()) / screenArea.getWidth());
+            const float frame = (float) windowStartFrame + t * (float) (windowEndFrame - windowStartFrame);
+            onZoneParamEdited (zi, dragMarker == 1 ? (int) SliceControlBar::ZoneLoopStart : (int) SliceControlBar::ZoneLoopEnd, frame);
+            repaint();
+        }
+        return;
+    }
     if (dragRole == NodeRole::None || screenArea.isEmpty()) return;
     if (! data.hasSelection || data.missingSample) { dragRole = NodeRole::None; return; }
 
@@ -401,6 +434,7 @@ void MultisamplerWaveformLcd::mouseDrag (const juce::MouseEvent& e)
 
 void MultisamplerWaveformLcd::mouseUp (const juce::MouseEvent&)
 {
+    dragMarker = 0;
     dragRole        = NodeRole::None;
     postCommitGuard = 6;
     repaint();

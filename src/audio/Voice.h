@@ -27,6 +27,7 @@ struct Voice
     bool         pingPong     = false;
     int          muteGroup    = 1;  // default matches slice creation default; always overwritten in startVoice()
     bool         looping      = false;
+    int          loopXfade    = 0;      // frames of equal-power crossfade at the loop wrap
     float        volume       = 1.0f;
     bool         releaseTail  = false;
     bool         oneShot      = false;

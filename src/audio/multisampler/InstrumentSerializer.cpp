@@ -61,6 +61,8 @@ namespace
         o->setProperty ("enabled", z.enabled);
         o->setProperty ("outputBus", z.outputBus);
         o->setProperty ("showInMixer", z.showInMixer);
+        o->setProperty ("envelopeOn", z.envelopeOn);
+        o->setProperty ("loopCrossfade", z.loopCrossfade);
         o->setProperty ("reverse", z.reverse);
 
         // Custom colour override — stored as the same 8-digit ARGB hex
@@ -133,6 +135,8 @@ namespace
         outZone.enabled          = (bool) v.getProperty ("enabled", true);
         outZone.outputBus        = juce::jlimit (0, 15, (int) v.getProperty ("outputBus", 0));
         outZone.showInMixer      = (bool) v.getProperty ("showInMixer", false);
+        outZone.envelopeOn       = (bool) v.getProperty ("envelopeOn", true);
+        outZone.loopCrossfade    = (float) (double) v.getProperty ("loopCrossfade", 0.0);
         outZone.reverse          = (bool) v.getProperty ("reverse", false);
 
         if (auto* extras = v.getProperty ("extraOpcodes", {}).getArray())

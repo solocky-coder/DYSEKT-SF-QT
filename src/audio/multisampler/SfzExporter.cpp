@@ -72,12 +72,17 @@ namespace
         out << "loop_mode=" << loopModeToOpcodeValue (z.loopMode) << "\n";
         if (z.loopMode != LoopMode::noLoop && z.loopStart >= 0 && z.loopEnd >= 0)
             out << "loop_start=" << (juce::int64) z.loopStart
-                << " loop_end=" << (juce::int64) juce::jmax ((juce::int64) 0, z.loopEnd - 1) << "\n";
+                << " loop_end=" << (juce::int64) juce::jmax ((juce::int64) 0, z.loopEnd - 1)
+                << (z.loopCrossfade > 0.0f ? " loop_crossfade=" + juce::String (z.loopCrossfade, 4) : juce::String()) << "\n";
 
-        out << "ampeg_attack=" << juce::String (z.attackSeconds, 4)
-            << " ampeg_decay=" << juce::String (z.decaySeconds, 4)
-            << " ampeg_sustain=" << juce::String (z.sustainLevel * 100.0f, 2)
-            << " ampeg_release=" << juce::String (z.releaseSeconds, 4) << "\n";
+        if (z.envelopeOn)
+            out << "ampeg_attack=" << juce::String (z.attackSeconds, 4)
+                << " ampeg_decay=" << juce::String (z.decaySeconds, 4)
+                << " ampeg_sustain=" << juce::String (z.sustainLevel * 100.0f, 2)
+                << " ampeg_release=" << juce::String (z.releaseSeconds, 4) << "\n";
+        else
+            out << "ampeg_attack=0 ampeg_decay=0 ampeg_sustain=100 ampeg_release=0.005\n"
+                << "xiva_envelope_off=1\n";
 
         if (z.filterCutoffHz < 20000.0f)
             out << "cutoff=" << juce::String (z.filterCutoffHz, 1) << "\n";

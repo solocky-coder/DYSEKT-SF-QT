@@ -1096,6 +1096,21 @@ void MultisamplerEditor::applySliceControlBarFieldEdit (int zoneIndex, int field
         case SliceControlBar::ZoneReverse:
             z.reverse = value > 0.5f;
             break;
+        case SliceControlBar::ZoneLoopStart:
+        case SliceControlBar::ZoneLoopEnd:
+        {
+            // Frame positions in the file's own sample space (dragged on the waveform).
+            const int64_t lo = juce::jmax ((int64_t) 0, z.sampleStart);
+            const int64_t hi = z.sampleEnd > 0 ? z.sampleEnd : (z.loopEnd > 0 ? z.loopEnd : (int64_t) value + 64);
+            const int64_t v  = (int64_t) std::llround (value);
+            if (z.loopStart < 0) z.loopStart = lo;
+            if (z.loopEnd   < 0) z.loopEnd   = hi;
+            if (field == SliceControlBar::ZoneLoopStart)
+                z.loopStart = juce::jlimit (lo, z.loopEnd - 64, v);
+            else
+                z.loopEnd = juce::jlimit (z.loopStart + 64, hi, v);
+            break;
+        }
         default: return;
     }
 
@@ -1247,6 +1262,12 @@ void MultisamplerEditor::applyZoneFieldEdit (MultisamplerZoneField field, float 
             // export/reimport ORs it back in via PluginProcessor's
             // PendingZonePin handling).
             z.showInMixer = value > 0.5f;
+            break;
+        case MultisamplerZoneField::envelopeOn:
+            z.envelopeOn = value > 0.5f;
+            break;
+        case MultisamplerZoneField::loopXfade:
+            z.loopCrossfade = juce::jlimit (0.0f, 0.5f, value);
             break;
         case MultisamplerZoneField::loopEnabled:
             // 0 off, 1 one-shot, 2 loop, 3 sustain loop (matches the LoopMode enum order).
@@ -1592,7 +1613,8 @@ void MultisamplerEditor::applyMidiLearnCc (MultisamplerZoneField field, float cc
     if (inspectedZoneId == juce::Uuid::null())
         return;   // nothing selected/editable — mirrors applyZoneFieldEdit's own guard
 
-    if (field == MultisamplerZoneField::loopEnabled || field == MultisamplerZoneField::showInMixer)
+    if (field == MultisamplerZoneField::loopEnabled || field == MultisamplerZoneField::showInMixer
+        || field == MultisamplerZoneField::envelopeOn)
     {
         // Toggle fields: absolute CC >= 0.5 sets on, < 0.5 sets off; a
         // relative encoder click of either polarity just flips the current
@@ -1667,6 +1689,8 @@ float MultisamplerEditor::getLiveFieldValue (MultisamplerZoneField field) const
         case MultisamplerZoneField::group:       return (float) z.group;
         case MultisamplerZoneField::outputBus:   return (float) z.outputBus;
         case MultisamplerZoneField::showInMixer: return z.showInMixer ? 1.0f : 0.0f;
+        case MultisamplerZoneField::envelopeOn:  return z.envelopeOn ? 1.0f : 0.0f;
+        case MultisamplerZoneField::loopXfade:   return z.loopCrossfade;
         case MultisamplerZoneField::eq1Freq:     return z.eq1Freq;
         case MultisamplerZoneField::eq1Gain:     return z.eq1Gain;
         case MultisamplerZoneField::eq1Bw:       return z.eq1Bw;

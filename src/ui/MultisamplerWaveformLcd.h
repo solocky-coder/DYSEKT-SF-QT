@@ -177,6 +177,8 @@ private:
     int windowStartFrame { 0 };
     int windowEndFrame   { 0 };
     void buildWaveformPeaks();
+    int  loopMarkerAt (float x) const;   // 1 = start, 2 = end, 0 = none
+    int  dragMarker { 0 };
 
     // ── Rebuild/version guards ─────────────────────────────────────────────────
     juce::Uuid lastBuiltZoneId;          // zone id peaks/envelope were last built for
