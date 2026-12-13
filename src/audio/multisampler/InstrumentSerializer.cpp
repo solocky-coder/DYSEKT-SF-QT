@@ -62,6 +62,8 @@ namespace
         o->setProperty ("outputBus", z.outputBus);
         o->setProperty ("showInMixer", z.showInMixer);
         o->setProperty ("envelopeOn", z.envelopeOn);
+        o->setProperty ("loopOnly", z.loopOnly);
+        o->setProperty ("loopPingPong", z.loopPingPong);
         o->setProperty ("loopCrossfade", z.loopCrossfade);
         o->setProperty ("reverse", z.reverse);
 
@@ -136,6 +138,8 @@ namespace
         outZone.outputBus        = juce::jlimit (0, 15, (int) v.getProperty ("outputBus", 0));
         outZone.showInMixer      = (bool) v.getProperty ("showInMixer", false);
         outZone.envelopeOn       = (bool) v.getProperty ("envelopeOn", true);
+        outZone.loopOnly         = (bool) v.getProperty ("loopOnly", false);
+        outZone.loopPingPong     = (bool) v.getProperty ("loopPingPong", false);
         outZone.loopCrossfade    = (float) (double) v.getProperty ("loopCrossfade", 0.0);
         outZone.reverse          = (bool) v.getProperty ("reverse", false);
 

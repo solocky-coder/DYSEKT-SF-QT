@@ -3568,6 +3568,7 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                 bool     showInMixer; // manual pin override — see SfzSliceDescriptor::showInMixer
             };
             std::vector<PendingZonePin> pendingZonePins;
+            std::array<bool, 128> zonePingNotes {};      // zone loop is ping-pong, per rendered note
             std::array<bool, 128> zoneOneShotNotes {};   // zone loop_mode=one_shot, per rendered note
             pendingZonePins.reserve (zonesOwner2->slices.size());
 
@@ -3638,7 +3639,8 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                     // nextSliceIdx to read the tail's real loopMode when a
                     // slice is chained — see SliceLcdDisplay.cpp and
                     // SliceControlBar.cpp.
-                    sliceManager2.getSlice (tailIdx).loopMode = 1;   // forward loop, whole-slice
+                    sliceManager2.getSlice (tailIdx).loopMode = desc.pingPong ? 2 : 1;   // 1 = forward loop, 2 = ping-pong
+                    zonePingNotes[(size_t) juce::jlimit (0, 127, desc.midiNote)] = desc.pingPong;
                     // VoicePool resolves loopMode through resolveParam(kLockLoop): an unlocked slice
                     // falls back to the GLOBAL loop default (off), which silently turned every
                     // multisampler/SFZ loop into a one-shot. Lock the bit so the tail's own mode wins.
@@ -3817,7 +3819,7 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                 t.releaseSec     = h.releaseSec;
                 t.releaseTail    = h.releaseTail;
                 t.lockMask       = h.lockMask | kLockLoop;   // keep the tail's own loop mode authoritative
-                t.loopMode       = 1;
+                t.loopMode       = (h.midiNote >= 0 && h.midiNote < 128 && zonePingNotes[(size_t) h.midiNote]) ? 2 : 1;
                 t.oneShot        = false;
             }
 

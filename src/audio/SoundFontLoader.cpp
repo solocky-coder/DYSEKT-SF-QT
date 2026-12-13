@@ -127,6 +127,7 @@ struct SfzRegionLoop
     float tuneCents = 0.0f;             // tune (cents)
     int   transpose = 0;                // transpose (semitones)
     int   offset    = 0;                // offset (first source frame played)
+    bool  loopOnly = false, pingPong = false;   // xiva_loop_only / xiva_pingpong
     double srcRate  = 0.0;              // native sample rate of the region's source file (0 = unknown)
 };
 
@@ -225,6 +226,8 @@ static std::vector<SfzRegionLoop> parseSfzPerRegionLoopPoints (const juce::File&
         rl.loopStart = scanIntOpcode (chunk, "loop_start");
         rl.loopEnd   = scanIntOpcode (chunk, "loop_end");
         rl.keyCenter = pkc;
+        rl.loopOnly  = chunk.containsIgnoreCase ("xiva_loop_only=1");
+        rl.pingPong  = chunk.containsIgnoreCase ("xiva_pingpong=1");
         {
             const int xp2 = chunk.indexOfIgnoreCase ("transpose=");
             if (xp2 >= 0)
@@ -1208,11 +1211,15 @@ private:
                                     const int n = juce::jlimit (1, (int) (avail / period),
                                                                 (int) std::ceil (0.1 * sampleRate / period));
                                     desc.loopStart = (int) std::lround (ls);
-                                    desc.loopEnd   = (int) std::lround (ls + (double) n * period);
+                                    desc.loopEnd   = (int) std::lround (ls + (double) (rl.pingPong ? 1 : n) * period);
+                                    if (rl.loopOnly)   // start playing at the loop itself, not the pre-loop audio
+                                        desc.startSample = juce::jlimit (desc.startSample, desc.loopStart - 1,
+                                                                         (int) std::lround ((double) bufStart + enterAt));
                                 }
                             }
                         }
                         desc.loopXfadeSec = rl.xfadeSec;
+                        desc.pingPong     = rl.pingPong;
                         ++diagLooped;
                     }
                     break;   // first matching region wins

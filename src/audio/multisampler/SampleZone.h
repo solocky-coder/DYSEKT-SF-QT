@@ -146,6 +146,11 @@ struct SampleZone
         (instant attack, full sustain, ~5 ms release click guard). */
     bool envelopeOn = true;
 
+    /** LOOP/SUSTAIN: start playing at the loop start (skip the pre-loop audio). */
+    bool loopOnly = false;
+    /** LOOP/SUSTAIN: bounce forward/backward through the loop instead of wrapping. */
+    bool loopPingPong = false;
+
     /** Runtime-only (not serialised): file length in frames, cached by the editor so loop
         knobs can express loop points as a percentage of the zone window. 0 = unknown, -1 = unreadable. */
     int64_t totalFramesHint = 0;

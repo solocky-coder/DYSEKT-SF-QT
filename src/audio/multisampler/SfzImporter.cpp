@@ -19,7 +19,7 @@ namespace
             "direction",
             "eq1_freq", "eq1_gain", "eq1_bw", "eq2_freq", "eq2_gain", "eq2_bw",
             "eq3_freq", "eq3_gain", "eq3_bw",
-            "xiva_zone_color", "xiva_output_bus", "xiva_show_in_mixer", "xiva_envelope_off",
+            "xiva_zone_color", "xiva_output_bus", "xiva_show_in_mixer", "xiva_envelope_off", "xiva_loop_only", "xiva_pingpong",
             "xiva_drum_kit"
         };
         return s;
@@ -445,6 +445,8 @@ namespace
         z.reverse = resolved.count ("direction")
                         && resolved.at ("direction").trim().equalsIgnoreCase ("reverse");
 
+        z.loopOnly       = resolved.count ("xiva_loop_only") != 0;
+        z.loopPingPong   = resolved.count ("xiva_pingpong") != 0;
         z.loopCrossfade  = juce::jmax (0.0f, floatOpcode (resolved, "loop_crossfade", 0.0f));
         z.attackSeconds  = juce::jmax (0.0f, floatOpcode (resolved, "ampeg_attack", 0.005f));
         z.decaySeconds   = juce::jmax (0.0f, floatOpcode (resolved, "ampeg_decay", 0.1f));

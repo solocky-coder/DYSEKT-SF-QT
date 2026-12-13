@@ -73,7 +73,8 @@ namespace
         if (z.loopMode != LoopMode::noLoop && z.loopStart >= 0 && z.loopEnd >= 0)
             out << "loop_start=" << (juce::int64) z.loopStart
                 << " loop_end=" << (juce::int64) juce::jmax ((juce::int64) 0, z.loopEnd - 1)
-                << (z.loopCrossfade > 0.0f ? " loop_crossfade=" + juce::String (z.loopCrossfade, 4) : juce::String()) << "\n";
+                << (z.loopCrossfade > 0.0f ? " loop_crossfade=" + juce::String (z.loopCrossfade, 4) : juce::String())
+                << (z.loopOnly ? " xiva_loop_only=1" : "") << (z.loopPingPong ? " xiva_pingpong=1" : "") << "\n";
 
         if (z.envelopeOn)
             out << "ampeg_attack=" << juce::String (z.attackSeconds, 4)

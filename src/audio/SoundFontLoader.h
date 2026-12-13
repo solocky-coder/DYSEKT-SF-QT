@@ -108,6 +108,7 @@ struct SfzSliceDescriptor
     int loopStart   = -1;   // -1 = no loop; sample offset within the concatenated buffer
     int loopEnd     = -1;
     bool oneShot    = false;   // zone's loop_mode=one_shot (SfzPlayer2 / Multisampler)
+    bool pingPong = false;     // zone loops ping-pong
     float loopXfadeSec = 0.0f; // zone's loop_crossfade (seconds)
 
     // ARGB colour of the <region>/zone this note belongs to (SfzPlayer2
