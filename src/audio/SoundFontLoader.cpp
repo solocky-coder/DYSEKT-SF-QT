@@ -123,6 +123,11 @@ struct SfzRegionLoop
     int loopStart = -1, loopEnd = -1;   // raw sample-frame offsets, this region's own sample
     bool oneShot = false;               // loop_mode=one_shot: play the whole sample, ignore note-off
     float xfadeSec = 0.0f;              // loop_crossfade (seconds)
+    int   keyCenter = -1;               // pitch_keycenter
+    float tuneCents = 0.0f;             // tune (cents)
+    int   transpose = 0;                // transpose (semitones)
+    int   offset    = 0;                // offset (first source frame played)
+    double srcRate  = 0.0;              // native sample rate of the region's source file (0 = unknown)
 };
 
 static std::vector<SfzRegionLoop> parseSfzPerRegionLoopPoints (const juce::File& sfzFile)
@@ -219,6 +224,38 @@ static std::vector<SfzRegionLoop> parseSfzPerRegionLoopPoints (const juce::File&
 
         rl.loopStart = scanIntOpcode (chunk, "loop_start");
         rl.loopEnd   = scanIntOpcode (chunk, "loop_end");
+        rl.keyCenter = pkc;
+        {
+            const int xp2 = chunk.indexOfIgnoreCase ("transpose=");
+            if (xp2 >= 0)
+                rl.transpose = chunk.substring (xp2 + 10).initialSectionContainingOnly ("-0123456789").getIntValue();
+        }
+        rl.offset    = juce::jmax (0, scanIntOpcode (chunk, "offset"));
+        {
+            const int tp = chunk.indexOfIgnoreCase ("tune=");
+            if (tp >= 0 && (tp == 0 || ! juce::CharacterFunctions::isLetter (chunk[tp - 1])))
+            {
+                int te = tp + 5;
+                while (te < chunk.length() && ! juce::CharacterFunctions::isWhitespace (chunk[te])) ++te;
+                rl.tuneCents = chunk.substring (tp + 5, te).getFloatValue();
+            }
+            const int sp = chunk.indexOfIgnoreCase ("sample=");
+            if (sp >= 0 && (sp == 0 || ! juce::CharacterFunctions::isLetter (chunk[sp - 1])))
+            {
+                int se = chunk.indexOfAnyOf ("\r\n", sp + 7);
+                if (se < 0) se = chunk.length();
+                const auto rel = chunk.substring (sp + 7, se).trim();
+                juce::File sf = juce::File::isAbsolutePath (rel) ? juce::File (rel)
+                                                                  : sfzFile.getParentDirectory().getChildFile (rel);
+                if (sf.existsAsFile())
+                {
+                    juce::AudioFormatManager fm;
+                    fm.registerBasicFormats();
+                    std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (sf));
+                    if (rd != nullptr) rl.srcRate = rd->sampleRate;
+                }
+            }
+        }
         {
             const int xp = chunk.indexOfIgnoreCase ("loop_crossfade=");
             if (xp >= 0)
@@ -1150,6 +1187,31 @@ private:
                         const int headLen    = juce::jmax (1, juce::jmin ((int) (sampleRate * 0.25), sustainLen / 2));
                         desc.loopStart = bufStart + headLen;
                         desc.loopEnd   = bufEnd;
+
+                        // Honour the zone's real loop points: sfizz rendered the note as
+                        // [pre-loop audio][loop repeated...]. Find where the loop begins in
+                        // the render and its period, then loop a whole number of periods.
+                        if (rl.keyCenter >= 0 && rl.srcRate > 0.0)
+                        {
+                            const double semis = (double) (desc.midiNote + rl.transpose - rl.keyCenter) + rl.tuneCents / 100.0;
+                            const double ratio = (rl.srcRate / sampleRate) * std::pow (2.0, semis / 12.0);   // source frames per render frame
+                            if (ratio > 1.0e-6)
+                            {
+                                const double enterAt = juce::jmax (0.0, (double) (rl.loopStart - rl.offset)) / ratio;
+                                const double period  = (double) (rl.loopEnd - rl.loopStart + 1) / ratio;
+                                // One full period after entering the loop, so the loop is steady
+                                // (and there is pre-roll material for the seam crossfade).
+                                const double ls = (double) bufStart + enterAt + period;
+                                const double avail = (double) bufEnd - ls;
+                                if (period >= 2.0 && avail >= period)
+                                {
+                                    const int n = juce::jlimit (1, (int) (avail / period),
+                                                                (int) std::ceil (0.1 * sampleRate / period));
+                                    desc.loopStart = (int) std::lround (ls);
+                                    desc.loopEnd   = (int) std::lround (ls + (double) n * period);
+                                }
+                            }
+                        }
                         desc.loopXfadeSec = rl.xfadeSec;
                         ++diagLooped;
                     }
