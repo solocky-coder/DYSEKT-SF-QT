@@ -885,6 +885,21 @@ void MultisamplerZoneLcd::drawKnobArc (juce::Graphics& g, int cx, int cy, int r,
     g.fillEllipse (fcx - 2.0f, fcy - 2.0f, 4.0f, 4.0f);
 }
 
+// Draws `text` centred in `area`; shrinks the font (down to 70%) when the text would not fit,
+// so a wide label is never clipped/ellipsised off-centre relative to its knob.
+static void drawFittedCentred (juce::Graphics& g, const juce::String& text, juce::Rectangle<int> area)
+{
+    auto f = g.getCurrentFont();
+    const float avail = (float) area.getWidth() - 2.0f;
+    juce::GlyphArrangement ga;
+    ga.addLineOfText (f, text, 0.0f, 0.0f);
+    const float w = ga.getBoundingBox (0, -1, true).getWidth();
+    if (w > avail && w > 0.0f)
+        f.setHeight (juce::jmax (f.getHeight() * 0.7f, f.getHeight() * avail / w));
+    g.setFont (f);
+    g.drawText (text, area.toFloat(), juce::Justification::centred, false);
+}
+
 // =============================================================================
 // drawKnobField - vertical knob cell: LABEL on top, rotary knob in the middle,
 // VALUE underneath, all centred in the cell. (MIDI Learn pulse/lock-icon
@@ -925,11 +940,11 @@ void MultisamplerZoneLcd::drawKnobField (juce::Graphics& g, juce::Rectangle<int>
         g.setColour (editable ? theme.foreground.withAlpha (0.95f) : theme.foreground.withAlpha (0.35f));
         g.setFont (XivaLookAndFeel::makeFont (12.0f * uiScale, true));
     }
-    g.drawText (labelFor (field), labelRow, juce::Justification::centred);
+    drawFittedCentred (g, labelFor (field), labelRow);
 
     g.setColour (editable ? theme.foreground.withAlpha (envSeg >= 0 ? 0.95f : 0.88f) : theme.foreground.withAlpha (0.4f));
     g.setFont (XivaLookAndFeel::makeMonoFont ((envSeg >= 0 ? 12.0f : 11.5f) * uiScale, true));
-    g.drawText (formatFieldValue (field), valueRow, juce::Justification::centred);
+    drawFittedCentred (g, formatFieldValue (field), valueRow);
 }
 
 // =============================================================================
@@ -957,7 +972,7 @@ void MultisamplerZoneLcd::drawDropdownField (juce::Graphics& g, juce::Rectangle<
 
     g.setColour (editable ? theme.foreground.withAlpha (0.95f) : theme.foreground.withAlpha (0.35f));
     g.setFont (XivaLookAndFeel::makeFont (12.0f * uiScale, true));
-    g.drawText (labelFor (field), labelRow, juce::Justification::centred);
+    drawFittedCentred (g, labelFor (field), labelRow);
 
     const int boxH = juce::jmin (r.getHeight() - 4, juce::roundToInt (26.0f * uiScale));
     const int boxW = juce::jmin (r.getWidth() - 8, juce::roundToInt (64.0f * uiScale));
@@ -1036,7 +1051,7 @@ void MultisamplerZoneLcd::drawTogglePill (juce::Graphics& g, juce::Rectangle<int
 
     g.setColour (editable ? theme.foreground.withAlpha (0.95f) : theme.foreground.withAlpha (0.35f));
     g.setFont (XivaLookAndFeel::makeFont (12.0f * uiScale, true));
-    g.drawText (labelFor (field), labelRow, juce::Justification::centred, true);
+    drawFittedCentred (g, labelFor (field), labelRow);
 
     const int pillH = juce::jmin (r.getHeight() - 4, juce::roundToInt (24.0f * uiScale));
     const int pillW = juce::jmin (r.getWidth() - 4, juce::roundToInt (60.0f * uiScale));
