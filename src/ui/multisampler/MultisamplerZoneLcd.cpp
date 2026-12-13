@@ -899,7 +899,7 @@ void MultisamplerZoneLcd::drawKnobField (juce::Graphics& g, juce::Rectangle<int>
     const bool hoveredNow  = editable && (cellIdx == hoveredCellIdx);
     const bool draggingNow = haveActiveDrag && activeField == field;
 
-    const int labelH = juce::roundToInt (12.0f * uiScale);
+    const int labelH = juce::roundToInt (16.0f * uiScale);
     const int valueH = juce::roundToInt (14.0f * uiScale);
     auto labelRow = r.removeFromTop (labelH);
     auto valueRow = r.removeFromBottom (valueH);
@@ -917,13 +917,13 @@ void MultisamplerZoneLcd::drawKnobField (juce::Graphics& g, juce::Rectangle<int>
 
     if (envSeg >= 0)
     {
-        g.setColour (editable ? tint.withAlpha (0.95f) : tint.withAlpha (0.4f));
-        g.setFont (XivaLookAndFeel::makeFont (10.5f * uiScale, true));
+        g.setColour (editable ? tint.brighter (0.25f) : tint.withAlpha (0.4f));
+        g.setFont (XivaLookAndFeel::makeFont (12.5f * uiScale, true));
     }
     else
     {
-        g.setColour (editable ? theme.foreground.withAlpha (0.55f) : theme.foreground.withAlpha (0.28f));
-        g.setFont (XivaLookAndFeel::makeFont (9.5f * uiScale, false));
+        g.setColour (editable ? theme.foreground.withAlpha (0.95f) : theme.foreground.withAlpha (0.35f));
+        g.setFont (XivaLookAndFeel::makeFont (12.0f * uiScale, true));
     }
     g.drawText (labelFor (field), labelRow, juce::Justification::centred);
 
@@ -952,11 +952,11 @@ void MultisamplerZoneLcd::drawDropdownField (juce::Graphics& g, juce::Rectangle<
 
     const bool hoveredNow = editable && (cellIdx == hoveredCellIdx);
 
-    const int labelH = juce::roundToInt (12.0f * uiScale);
+    const int labelH = juce::roundToInt (16.0f * uiScale);
     auto labelRow = r.removeFromTop (labelH);
 
-    g.setColour (editable ? theme.foreground.withAlpha (0.55f) : theme.foreground.withAlpha (0.28f));
-    g.setFont (XivaLookAndFeel::makeFont (9.5f * uiScale, false));
+    g.setColour (editable ? theme.foreground.withAlpha (0.95f) : theme.foreground.withAlpha (0.35f));
+    g.setFont (XivaLookAndFeel::makeFont (12.0f * uiScale, true));
     g.drawText (labelFor (field), labelRow, juce::Justification::centred);
 
     const int boxH = juce::jmin (r.getHeight() - 4, juce::roundToInt (26.0f * uiScale));
@@ -1031,12 +1031,12 @@ void MultisamplerZoneLcd::drawTogglePill (juce::Graphics& g, juce::Rectangle<int
     const bool hoveredNow  = editable && (cellIdx == hoveredCellIdx);
     const bool draggingNow = haveActiveDrag && activeField == field;
 
-    const int labelH = juce::roundToInt (12.0f * uiScale);
+    const int labelH = juce::roundToInt (16.0f * uiScale);
     auto labelRow = r.removeFromTop (labelH);
 
-    g.setColour (editable ? theme.foreground.withAlpha (0.55f) : theme.foreground.withAlpha (0.28f));
-    g.setFont (XivaLookAndFeel::makeFont (9.5f * uiScale, false));
-    g.drawText (labelFor (field), labelRow, juce::Justification::centred);
+    g.setColour (editable ? theme.foreground.withAlpha (0.95f) : theme.foreground.withAlpha (0.35f));
+    g.setFont (XivaLookAndFeel::makeFont (12.0f * uiScale, true));
+    g.drawText (labelFor (field), labelRow, juce::Justification::centred, true);
 
     const int pillH = juce::jmin (r.getHeight() - 4, juce::roundToInt (24.0f * uiScale));
     const int pillW = juce::jmin (r.getWidth() - 4, juce::roundToInt (60.0f * uiScale));
