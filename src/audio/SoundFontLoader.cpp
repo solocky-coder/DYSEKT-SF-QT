@@ -127,7 +127,7 @@ struct SfzRegionLoop
     float tuneCents = 0.0f;             // tune (cents)
     int   transpose = 0;                // transpose (semitones)
     int   offset    = 0;                // offset (first source frame played)
-    bool  loopOnly = false, pingPong = false;   // xiva_loop_only / xiva_pingpong
+    bool  loopOnly = false, pingPong = false, reverse = false;   // xiva_loop_only / xiva_pingpong
     double srcRate  = 0.0;              // native sample rate of the region's source file (0 = unknown)
 };
 
@@ -226,6 +226,7 @@ static std::vector<SfzRegionLoop> parseSfzPerRegionLoopPoints (const juce::File&
         rl.loopStart = scanIntOpcode (chunk, "loop_start");
         rl.loopEnd   = scanIntOpcode (chunk, "loop_end");
         rl.keyCenter = pkc;
+        rl.reverse   = chunk.containsIgnoreCase ("direction=reverse");
         rl.loopOnly  = chunk.containsIgnoreCase ("xiva_loop_only=1");
         rl.pingPong  = chunk.containsIgnoreCase ("xiva_pingpong=1");
         {
@@ -1194,7 +1195,7 @@ private:
                         // Honour the zone's real loop points: sfizz rendered the note as
                         // [pre-loop audio][loop repeated...]. Find where the loop begins in
                         // the render and its period, then loop a whole number of periods.
-                        if (rl.keyCenter >= 0 && rl.srcRate > 0.0)
+                        if (rl.keyCenter >= 0 && rl.srcRate > 0.0 && ! rl.reverse)
                         {
                             const double semis = (double) (desc.midiNote + rl.transpose - rl.keyCenter) + rl.tuneCents / 100.0;
                             const double ratio = (rl.srcRate / sampleRate) * std::pow (2.0, semis / 12.0);   // source frames per render frame

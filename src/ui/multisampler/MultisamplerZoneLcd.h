@@ -186,7 +186,7 @@ private:
         bool loopOn = false;
         bool showInMixer = false;
         bool envelopeOn  = true;
-        bool loopOnly = false, loopPingPong = false;
+        bool loopOnly = false, loopPingPong = false, reverse = false;
         float loopCrossfade = 0.0f;
         float loopStartPct = 0.0f, loopEndPct = 100.0f;
         float filterCutoffHz = 20000.0f, filterResonance = 0.0f;

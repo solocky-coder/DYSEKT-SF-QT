@@ -32,6 +32,7 @@ enum class MultisamplerZoneField
     showInMixer,
     envelopeOn,
     loopOnly,
+    reverse,
     loopPingPong,
     loopXfade,
     loopStartPos,

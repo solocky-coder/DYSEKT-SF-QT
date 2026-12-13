@@ -1286,6 +1286,9 @@ void MultisamplerEditor::applyZoneFieldEdit (MultisamplerZoneField field, float 
         case MultisamplerZoneField::loopOnly:
             z.loopOnly = value > 0.5f;
             break;
+        case MultisamplerZoneField::reverse:
+            z.reverse = value > 0.5f;
+            break;
         case MultisamplerZoneField::loopPingPong:
             z.loopPingPong = value > 0.5f;
             break;
@@ -1652,6 +1655,7 @@ void MultisamplerEditor::applyMidiLearnCc (MultisamplerZoneField field, float cc
 
     if (field == MultisamplerZoneField::loopEnabled || field == MultisamplerZoneField::showInMixer
         || field == MultisamplerZoneField::envelopeOn || field == MultisamplerZoneField::loopOnly
+        || field == MultisamplerZoneField::reverse
         || field == MultisamplerZoneField::loopPingPong)
     {
         // Toggle fields: absolute CC >= 0.5 sets on, < 0.5 sets off; a
@@ -1729,6 +1733,7 @@ float MultisamplerEditor::getLiveFieldValue (MultisamplerZoneField field) const
         case MultisamplerZoneField::showInMixer: return z.showInMixer ? 1.0f : 0.0f;
         case MultisamplerZoneField::envelopeOn:  return z.envelopeOn ? 1.0f : 0.0f;
         case MultisamplerZoneField::loopOnly:    return z.loopOnly ? 1.0f : 0.0f;
+        case MultisamplerZoneField::reverse:     return z.reverse ? 1.0f : 0.0f;
         case MultisamplerZoneField::loopPingPong: return z.loopPingPong ? 1.0f : 0.0f;
         case MultisamplerZoneField::loopXfade:   return z.loopCrossfade;
         case MultisamplerZoneField::loopStartPos:
