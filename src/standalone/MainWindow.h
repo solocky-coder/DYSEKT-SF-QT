@@ -93,18 +93,7 @@ public:
         controlSurface->releaseInputFromHost = [this] (const juce::String& id) { releaseMidiInputFromHost (id); };
         controlSurface->returnInputToHost    = [this] (const juce::String& id) { returnMidiInputToHost (id); };
 
-        for (const auto& input : juce::MidiInput::getAvailableDevices())
-        {
-            if (controlSurface->claimsInput (input))
-                continue;   // reserved for the control surface: never reaches the instrument
-            if (MidiInputRoles::isOff (input.name))
-                continue;   // switched Off in the MIDI window
-            deviceManager.setMidiInputDeviceEnabled (input.identifier, true);
-            deviceManager.addMidiInputDeviceCallback (input.identifier, &player);
-            deviceManager.addMidiInputDeviceCallback (input.identifier, midiRouter.get());
-            deviceManager.addMidiInputDeviceCallback (input.identifier, &RtpMidiInputForwarder::instance());
-            registeredMidiInputIds.add (input.identifier);
-        }
+        rescanMidiInputs();
 
         // USB MIDI (live MIDI -> iPad over the direct USB link): restore filters and, if it
         // was left on, start the session. It waits quietly until the USB link exists.
@@ -556,8 +545,62 @@ private:
             "XIVA Sampler + Sequencer\nVersion 1.0\n\nPowered by JUCE.\n\nCharacter effect modes (Global EQ) are independent\nimplementations inspired by the open-source Airwindows\nplug-ins by Chris Johnson (MIT licence).");
     }
 
+    /** Registers every available, eligible MIDI input that is not registered yet, and forgets
+        registered inputs that have disappeared (unplugged, USB reset, sleep/wake) so that they are
+        opened again when they come back. Without this a keyboard that reconnected after start-up
+        stayed dead until the app was restarted ("MIDI stops responding at random times"). */
+    void rescanMidiInputs()
+    {
+        if (controlSurface == nullptr || midiRouter == nullptr)
+            return;
+
+        const auto available = juce::MidiInput::getAvailableDevices();
+
+        for (const auto& id : registeredMidiInputIds.strings)   // copy-safe: we only remove after the loop
+        {
+            bool still = false;
+            for (const auto& d : available)
+                if (d.identifier == id) { still = true; break; }
+            if (! still)
+                staleMidiInputIds.add (id);
+        }
+        for (const auto& id : staleMidiInputIds)
+        {
+            deviceManager.removeMidiInputDeviceCallback (id, &player);
+            deviceManager.removeMidiInputDeviceCallback (id, &RtpMidiInputForwarder::instance());
+            deviceManager.removeMidiInputDeviceCallback (id, midiRouter.get());
+            deviceManager.setMidiInputDeviceEnabled (id, false);
+            registeredMidiInputIds.removeString (id);
+        }
+        staleMidiInputIds.clear();
+
+        for (const auto& input : available)
+        {
+            if (registeredMidiInputIds.contains (input.identifier))
+                continue;
+            if (controlSurface->claimsInput (input))
+                continue;   // reserved for the control surface: never reaches the instrument
+            if (MidiInputRoles::isOff (input.name))
+                continue;   // switched Off in the MIDI window
+            deviceManager.setMidiInputDeviceEnabled (input.identifier, true);
+            deviceManager.addMidiInputDeviceCallback (input.identifier, &player);
+            deviceManager.addMidiInputDeviceCallback (input.identifier, midiRouter.get());
+            deviceManager.addMidiInputDeviceCallback (input.identifier, &RtpMidiInputForwarder::instance());
+            registeredMidiInputIds.add (input.identifier);
+        }
+    }
+
+    juce::StringArray staleMidiInputIds;
+    int midiRescanTick = 0;
+
     void timerCallback() override
     {
+        if (++midiRescanTick >= 5)   // timer runs at 5 Hz -> rescan once a second
+        {
+            midiRescanTick = 0;
+            rescanMidiInputs();
+        }
+
         if (processor == nullptr || networkMidiManager == nullptr)
             return;
 

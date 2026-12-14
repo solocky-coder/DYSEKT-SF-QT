@@ -83,7 +83,7 @@ struct SequencerEngine::Impl
     // 0 means use the current project end, preserving the legacy full-song loop.
     std::atomic<int64_t> loopEndTick   { 0 };
 
-    struct ActiveNote { int trackIdx; int clipIdx; int note; int channel; int networkDevice; juce::String port; };
+    struct ActiveNote { int trackIdx; int clipIdx; int note; int channel; int networkDevice; juce::String port; bool wrapped = false; };
     juce::Array<ActiveNote> activeNotes;
 
     std::atomic<bool>    playing      { false };
@@ -302,7 +302,35 @@ struct SequencerEngine::Impl
             localStart = (double) loopStart + std::fmod (localStart - (double) loopStart, loopLength);
             if (localStart < (double) loopStart) localStart += loopLength;
             localEnd = localStart + (playheadEnd - playheadStart);
+
+            // The block straddles the loop end: render the tail of the loop AND the wrapped head
+            // [loopStart, ...). Previously only the first part was rendered, so the notes at the very
+            // start of the loop (the first note of bar 1) were skipped on every pass after the first.
+            if (localEnd > (double) loopEnd)
+            {
+                renderClipWindow (outMidi, track, trackIdx, clipIdx, slot, localStart, (double) loopEnd,
+                                  0.0, numSamples, ticksPerSample, false);
+                renderClipWindow (outMidi, track, trackIdx, clipIdx, slot, (double) loopStart,
+                                  (double) loopStart + (localEnd - (double) loopEnd),
+                                  (double) loopEnd - localStart, numSamples, ticksPerSample, true);
+                return;
+            }
         }
+
+        renderClipWindow (outMidi, track, trackIdx, clipIdx, slot, localStart, localEnd,
+                          0.0, numSamples, ticksPerSample, false);
+    }
+
+    // Emits the note-on/off events of `slot` whose ticks fall in [localStart, localEnd).
+    // `offsetTicks` shifts the in-block sample position (used for the wrapped part of a looped block).
+    void renderClipWindow (juce::MidiBuffer& outMidi, SequencerTrack& track,
+                           int trackIdx, int clipIdx, const ClipSlot& slot,
+                           double localStart, double localEnd, double offsetTicks,
+                           int numSamples, double ticksPerSample, bool wrappedPart)
+    {
+        const int ch = midiChannelForTrack (track);
+        const double clipStart = (double) slot.getStartTick();
+        const double clipEnd   = (double) slot.endTick();
 
         if (localEnd <= clipStart || localStart >= clipEnd)
             return;
@@ -331,17 +359,17 @@ struct SequencerEngine::Impl
             if (nStart >= clipLocalStart && nStart < clipLocalEnd)
             {
                 const int sp = juce::jlimit (0, numSamples - 1,
-                    (int)((nStart - clipLocalStart + (winStart - localStart)) / ticksPerSample));
+                    (int)((nStart - clipLocalStart + (winStart - localStart) + offsetTicks) / ticksPerSample));
                 outMidi.addEvent (
                     juce::MidiMessage::noteOn (ch, n.note, (juce::uint8) n.velocity), sp);
                 activeNotes.add ({ trackIdx, clipIdx, n.note, ch, track.type==TrackType::NetworkMidi ? track.networkMidiDeviceId : 0,
-                                 track.type==TrackType::NetworkMidi ? track.getMidiOutPort() : juce::String() });
+                                 track.type==TrackType::NetworkMidi ? track.getMidiOutPort() : juce::String(), wrappedPart });
             }
 
             if (nEnd > clipLocalStart && nEnd <= clipLocalEnd)
             {
                 const int sp = juce::jlimit (0, numSamples - 1,
-                    (int)((nEnd - clipLocalStart + (winStart - localStart)) / ticksPerSample));
+                    (int)((nEnd - clipLocalStart + (winStart - localStart) + offsetTicks) / ticksPerSample));
                 outMidi.addEvent (juce::MidiMessage::noteOff (ch, n.note), sp);
                 for (int i = activeNotes.size() - 1; i >= 0; --i)
                     if (activeNotes[i].trackIdx == trackIdx
@@ -352,10 +380,17 @@ struct SequencerEngine::Impl
         }
     }
 
-    void flushAllActiveNotes (juce::MidiBuffer& outMidi, int samplePos)
+    void flushAllActiveNotes (juce::MidiBuffer& outMidi, int samplePos, bool keepWrapped = false)
     {
-        for (const auto& an : activeNotes)
+        juce::Array<ActiveNote> kept;
+        for (auto an : activeNotes)
         {
+            if (keepWrapped && an.wrapped)       // started after the loop wrap in this same block: keep sounding
+            {
+                an.wrapped = false;
+                kept.add (an);
+                continue;
+            }
             if (an.port.isNotEmpty())
                 sendPort (an.port, juce::MidiMessage::noteOff (an.channel, an.note));
             else if (an.networkDevice != 0)
@@ -363,7 +398,7 @@ struct SequencerEngine::Impl
             else
                 outMidi.addEvent (juce::MidiMessage::noteOff (an.channel, an.note), samplePos);
         }
-        activeNotes.clear();
+        activeNotes = kept;
     }
 };
 
@@ -1977,7 +2012,7 @@ void SequencerEngine::processBlock (juce::MidiBuffer& outMidi, const juce::MidiB
     {
         const int loopSample = juce::jlimit (0, numSamples - 1,
             (int)(((double) loopEnd - impl->currentTick) / ticksPerSample));
-        impl->flushAllActiveNotes (outMidi, loopSample);
+        impl->flushAllActiveNotes (outMidi, loopSample, /*keepWrapped=*/ true);
         impl->currentTick = (double) loopStart
                           + std::fmod (blockEndTick - (double) loopStart, (double) loopLength);
     }
