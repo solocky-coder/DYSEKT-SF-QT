@@ -3014,16 +3014,12 @@ void XivaProcessor::processMidi2 (const juce::MidiBuffer& midi)
     const uint32_t sfz2Mask = sfzPlayer2ChannelMask.load (std::memory_order_relaxed);
     if (sfz2Mask == 0) return;   // SFZ-PLAYER not enabled — no channels owned
 
-    // A zone add/delete/edit is being rebuilt in the background right now
-    // (see sfzPlayer2RebuildInFlight's declaration in PluginProcessor.h).
-    // sliceManager2/sampleData2 still hold the PREVIOUS layout until that
-    // rebuild lands, so resolve every note-on as unmapped for the duration
-    // rather than let it trigger against a zone that may have just been
-    // deleted (or hit stale bounds/colours for one that was just edited).
-    // Checked once per block, not per-message, so a rebuild landing
-    // mid-block can't cause some notes in the same buffer to see a
-    // different value than others.
-    const bool rebuildInFlight = sfzPlayer2RebuildInFlight.load (std::memory_order_acquire);
+    // A zone add/delete/edit may be re-rendering in the background (sfzPlayer2RebuildInFlight).
+    // sliceManager2 and sampleData2 are only ever swapped TOGETHER on this thread, so until the
+    // rebuild lands they still hold the previous, self-consistent layout. Notes therefore keep
+    // sounding against it instead of being dropped for the several seconds a re-render takes
+    // (that silent gating was the "MIDI stops responding at random times" while editing zones).
+    // A zone deleted a moment ago may sound once more; it is replaced as soon as the rebuild lands.
 
     for (const auto metadata : midi)
     {
@@ -3056,34 +3052,11 @@ void XivaProcessor::processMidi2 (const juce::MidiBuffer& midi)
                 sfz2LastNoteOnVelocity[note].store ((uint8_t) msg.getVelocity(), std::memory_order_relaxed);
             }
 
-            const int sliceIdx = rebuildInFlight ? -1 : sliceManager2.midiNoteToSlice (note);
-            // XIVA-addzone-nomidi diagnostic: there was previously zero
-            // runtime visibility into this path at all (the only MIDI debug
-            // logging lived in SfzPlayer.cpp's process(), which is dead code
-            // for playback -- sliceManager2/voicePool2 do the real work).
-            // Log every live note-on's slice-resolution result so a failing
-            // repro shows definitively whether the note reached here and
-            // whether midiNoteToSlice() found a mapping for it.
-            crashLogger.log ("processMidi2: NOTE-ON note=" + juce::String (note)
-                + " ch=" + juce::String (ch)
-                + "  sliceIdx=" + juce::String (sliceIdx)
-                + (rebuildInFlight ? "  -> REBUILD IN FLIGHT, gated as unmapped"
-                                   : (sliceIdx < 0 ? "  -> NO SLICE MAPPED, note will not sound" : "")));
+            const int sliceIdx = sliceManager2.midiNoteToSlice (note);
+            // (Per-note file logging used to live here. FileLogger does synchronous disk I/O under a
+            // mutex, which stalled the audio thread and made input feel dead; it has been removed.)
             if (sliceIdx >= 0)
             {
-                {
-                    const auto& hs = sliceManager2.getSlice (sliceIdx);
-                    juce::String d = "   slice " + juce::String (sliceIdx) + " [" + juce::String (hs.startSample) + ","
-                        + juce::String (sliceManager2.getEndForSlice (sliceIdx, sampleData2.getNumFrames())) + ") oneShot=" + juce::String ((int) hs.oneShot)
-                        + " next=" + juce::String (hs.nextSliceIdx);
-                    if (hs.nextSliceIdx >= 0 && hs.nextSliceIdx < sliceManager2.getNumSlices())
-                    {
-                        const auto& ts = sliceManager2.getSlice (hs.nextSliceIdx);
-                        d << " | tail [" << ts.startSample << "," << sliceManager2.getEndForSlice (hs.nextSliceIdx, sampleData2.getNumFrames()) << ") loopMode=" << ts.loopMode
-                          << " lockLoop=" << (int) ((ts.lockMask & kLockLoop) != 0) << " oneShot=" << (int) ts.oneShot;
-                    }
-                    crashLogger.log (d);
-                }
                 // Unconditional — matches WaveformView's mouse-click selection for
                 // sliceManager2, which isn't gated by midiSelectsSlice either. That
                 // flag is an engine-1-only preference (auto-enabled by slicing
