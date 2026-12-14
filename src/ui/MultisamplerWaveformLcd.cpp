@@ -1022,18 +1022,6 @@ void MultisamplerWaveformLcd::drawPlayhead (juce::Graphics& g, const juce::Recta
             xn = juce::jlimit (0.0f, 1.0f, (float) ((frame - (double) windowStartFrame)
                                                      / (double) (windowEndFrame - windowStartFrame)));
         }
-        else if (windowEndFrame > windowStartFrame)
-        {
-            // Plain one-shot: the baked buffer is the source resampled by the
-            // note's pitch ratio, so convert elapsed render frames back to source
-            // frames (real speed from the first frame, no whole-render stretching).
-            const double semis = (double) (v.midiNote - z->rootKey) + (double) z->tuneCents / 100.0;
-            const double ratio = std::pow (2.0, semis / 12.0);
-            const double elapsed = (double) rawPos - (double) segStart;
-            const double span = (double) (windowEndFrame - windowStartFrame);
-            const double travelled = juce::jlimit (0.0, span, elapsed * ratio);
-            xn = (float) (z->reverse ? 1.0 - travelled / span : travelled / span);
-        }
         else
             xn = z->reverse ? 1.0f - frac : frac;
         const float x = area.getX() + xn * area.getWidth();

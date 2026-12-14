@@ -4771,7 +4771,7 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         for (const auto meta : sfzMidiBuf)
         {
             const auto& msg = meta.getMessage();
-            if (msg.isNoteOn (true))
+            if (msg.isNoteOn())
                 sfzMidiActivity.fetch_add (1, std::memory_order_relaxed);
             else if (msg.isNoteOff (true))
             {

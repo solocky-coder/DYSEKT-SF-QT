@@ -1842,7 +1842,7 @@ void SequencerEngine::processBlock (juce::MidiBuffer& outMidi, const juce::MidiB
             for (const auto meta : inMidi)
             {
                 const auto m = meta.getMessage();
-                if (! m.isNoteOn (true) || m.getChannel() == 16) continue;
+                if (! m.isNoteOn() || m.getChannel() == 16) continue;
                 const int64_t evElapsed = blockStartElapsed + (int64_t) std::llround (meta.samplePosition * ticksPerSample);
                 if (evElapsed < pickupFrom || evElapsed >= blockStartElapsed + remaining) continue;
                 Impl::RecordedNoteEvent ev;
@@ -1985,7 +1985,7 @@ void SequencerEngine::processBlock (juce::MidiBuffer& outMidi, const juce::MidiB
             if (doLoop && loopEnd > loopStart && evTickGlobal >= (double) loopEnd)
                 evTickGlobal = (double) loopStart + std::fmod (evTickGlobal - (double) loopStart, (double) loopLength);
 
-            if (msg.isNoteOn (true))        // true = treat velocity-0 as note-off
+            if (msg.isNoteOn())             // real note-on only (isNoteOn(true) would also match velocity-0 note-offs)
             {
                 Impl::RecordedNoteEvent ev;
                 ev.trackIndex = recTi;
