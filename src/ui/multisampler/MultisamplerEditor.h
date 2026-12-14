@@ -448,6 +448,14 @@ private:
         is currently missing (nothing to decode/trim). */
     void beginTrimExistingZone (const juce::Uuid& zoneId);
 
+public:
+    /** Rename dialog for a zone; the new name flows to the zone map, LCD and the Arranger layer track. */
+    void promptRenameZone (const juce::Uuid& zoneId);
+    /** Same, addressed by note range (what an Arranger layer track knows about its zone). */
+    void promptRenameZoneForKeyRange (int loKey, int hiKey);
+    void renameZone (const juce::Uuid& zoneId, const juce::String& newName);
+private:
+
     /** Wires zoneTrimOverlay's chromatic-audition callbacks
         (onSampleDecoded/onTrimChanged) to PluginProcessor's trim-audition
         voice pool, flips trimAuditionActive on, and starts

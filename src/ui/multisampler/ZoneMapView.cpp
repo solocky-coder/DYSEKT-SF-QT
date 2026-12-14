@@ -183,8 +183,7 @@ void ZoneMapView::rebuildLayout()
         ZoneRect r;
         r.id = z.id;
         r.missingSample = z.hasMissingSample();
-        r.label = z.sampleFile != juce::File() ? z.sampleFile.getFileNameWithoutExtension()
-                                                 : juce::String ("(no sample)");
+        r.label = z.displayName();
         r.lowKey = z.lowKey;  r.highKey = z.highKey;
         r.lowVel = z.lowVelocity; r.highVel = z.highVelocity;
         r.outputBus = z.outputBus;
@@ -746,6 +745,7 @@ void ZoneMapView::showZoneContextMenu (const juce::Uuid& zoneId,
     // Trim/Repeat/Copy/Paste sit together above Delete, same grouping as
     // ZONES' equivalent row menu (see PluginEditor.cpp's onRowRightClicked)
     // — the destructive action stays isolated below its own separator.
+    menu.addItem (6, "Rename Zone...");
     menu.addItem (2, "Trim Sample");
     menu.addItem (3, multi ? "Repeat " + juce::String ((int) selectedIds.size()) + " Zones" : "Repeat Zone");
     menu.addItem (4, multi ? "Copy " + juce::String ((int) selectedIds.size()) + " Zones" : "Copy Zone");
@@ -770,6 +770,10 @@ void ZoneMapView::showZoneContextMenu (const juce::Uuid& zoneId,
             else if (result == 1)
             {
                 deleteZones (zoneId);
+            }
+            else if (result == 6)
+            {
+                if (onRenameZoneRequested) onRenameZoneRequested (zoneId);
             }
             else if (result == 2)
             {

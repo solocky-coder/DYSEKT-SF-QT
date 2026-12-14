@@ -119,6 +119,8 @@ namespace
         // that the user never actually chose.
         if (z.hasCustomColour)
             out << "xiva_zone_color=" << juce::Colour (z.customColourArgb).toString() << "\n";
+        if (z.name.isNotEmpty())
+            out << "xiva_name=" << juce::URL::addEscapeChars (z.name, false) << "\n";
 
         // Output-bus override — see SfzImporter for the read side. Omitted
         // for bus 0 (Main) so unrouted zones don't clutter the file, same

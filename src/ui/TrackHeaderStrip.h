@@ -515,6 +515,8 @@ private:
         menu.addSectionHeader ("Layer tracks");
         menu.addItem (1, "Show all");
         menu.addItem (2, "Hide all (empty layers)");
+        if (info.isSfzLayer)
+            menu.addItem (3, juce::String::fromUTF8 ("Rename zone…"));
         menu.addSeparator();
         for (const auto& l : layers)
             menu.addItem (100 + l.track, l.label, ! l.locked, l.shown);
@@ -523,9 +525,10 @@ private:
             juce::PopupMenu::Options()
                 .withTargetComponent (this)
                 .withTargetScreenArea ({ pos.x, pos.y, 1, 1 }),
-            [this, parent, layers] (int result)
+            [this, parent, layers, idx] (int result)
             {
                 if (result <= 0) return;
+                if (result == 3) { if (onTrackRenameRequested) onTrackRenameRequested (idx); return; }
 
                 for (const auto& l : layers)
                 {

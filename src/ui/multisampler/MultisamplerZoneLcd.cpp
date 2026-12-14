@@ -70,8 +70,8 @@ void MultisamplerZoneLcd::setZoneForDisplay (const SampleZone* zone, int display
     // Every field read here happens synchronously within this call; nothing
     // below retains `zone` itself.
     snapshot.valid          = true;
-    snapshot.name           = zone->sampleFile.getFileName().isNotEmpty()
-                                   ? zone->sampleFile.getFileNameWithoutExtension()
+    snapshot.name           = (zone->name.isNotEmpty() || zone->sampleFile.getFileName().isNotEmpty())
+                                   ? zone->displayName()
                                    : juce::String ("(no sample)");
     snapshot.displayIndex   = displayIndex;
     snapshot.lowKey         = zone->lowKey;

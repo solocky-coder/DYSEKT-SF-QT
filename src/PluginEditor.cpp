@@ -374,6 +374,14 @@ XivaEditor::XivaEditor (XivaProcessor& p)
     arrangeView.onTrackRenameRequested = [this] (int trackIndex)
     {
         const auto info = processor.sequencer.getTrackInfo (trackIndex);
+       #if XIVA_STANDALONE
+        // A MULTISAMPLER zone's layer track renames the zone itself (its name is the zone's name).
+        if (info.isSfzLayer)
+        {
+            multisamplerEditor.promptRenameZoneForKeyRange (info.layerLoKey, info.layerHiKey);
+            return;
+        }
+       #endif
         if (info.type != TrackType::ChromaticSlice || info.sliceIdx < 0)
             return;
 

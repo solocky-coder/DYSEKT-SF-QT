@@ -19,7 +19,7 @@ namespace
             "direction",
             "eq1_freq", "eq1_gain", "eq1_bw", "eq2_freq", "eq2_gain", "eq2_bw",
             "eq3_freq", "eq3_gain", "eq3_bw",
-            "xiva_zone_color", "xiva_output_bus", "xiva_show_in_mixer", "xiva_envelope_off", "xiva_loop_only", "xiva_pingpong",
+            "xiva_zone_color", "xiva_output_bus", "xiva_show_in_mixer", "xiva_envelope_off", "xiva_name", "xiva_loop_only", "xiva_pingpong",
             "xiva_drum_kit"
         };
         return s;
@@ -474,6 +474,8 @@ namespace
         // Opcode keys are already lowercased by the tokenizer (see the
         // `resolved` build-up above), so "xiva_zone_color" always matches
         // regardless of the source file's original casing.
+        if (resolved.count ("xiva_name"))
+            z.name = juce::URL::removeEscapeChars (juce::String (resolved.at ("xiva_name"))).trim();
         if (resolved.count ("xiva_zone_color"))
         {
             const auto c = juce::Colour::fromString (resolved.at ("xiva_zone_color"));

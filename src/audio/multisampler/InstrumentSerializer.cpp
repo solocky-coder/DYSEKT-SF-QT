@@ -60,6 +60,7 @@ namespace
         o->setProperty ("sequenceLength", z.sequenceLength);
         o->setProperty ("enabled", z.enabled);
         o->setProperty ("outputBus", z.outputBus);
+        o->setProperty ("zoneName", z.name);
         o->setProperty ("showInMixer", z.showInMixer);
         o->setProperty ("envelopeOn", z.envelopeOn);
         o->setProperty ("loopOnly", z.loopOnly);
@@ -136,6 +137,7 @@ namespace
         outZone.sequenceLength   = (int) v.getProperty ("sequenceLength", 0);
         outZone.enabled          = (bool) v.getProperty ("enabled", true);
         outZone.outputBus        = juce::jlimit (0, 15, (int) v.getProperty ("outputBus", 0));
+        outZone.name             = v.getProperty ("zoneName", "").toString();
         outZone.showInMixer      = (bool) v.getProperty ("showInMixer", false);
         outZone.envelopeOn       = (bool) v.getProperty ("envelopeOn", true);
         outZone.loopOnly         = (bool) v.getProperty ("loopOnly", false);

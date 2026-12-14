@@ -104,6 +104,7 @@ MultisamplerEditor::MultisamplerEditor (XivaProcessor& processorToUse)
         scheduleEngineSync();
         if (onInstrumentChanged) onInstrumentChanged();
     };
+    zoneMapView.onRenameZoneRequested = [this] (juce::Uuid zid) { promptRenameZone (zid); };
     zoneMapView.onTrimZoneRequested = [this] (juce::Uuid zoneIdToTrim)
     {
         beginTrimExistingZone (zoneIdToTrim);
@@ -321,8 +322,8 @@ std::vector<KeysPanel::Keyzone> MultisamplerEditor::toKeyzones (const Multisampl
                                        : SfzZoneColours::zoneColour (colIdx);
         ++colIdx;
 
-        kz.name = z.sampleFile != juce::File()
-                      ? z.sampleFile.getFileNameWithoutExtension()
+        kz.name = (z.name.isNotEmpty() || z.sampleFile != juce::File())
+                      ? z.displayName()
                       : ("Zone " + juce::String (colIdx));
 
         kz.volDb      = z.gainDb;
@@ -536,6 +537,58 @@ void MultisamplerEditor::commitAddedZone (const juce::File& sampleFile,
     scheduleEngineSync();
     if (onInstrumentChanged) onInstrumentChanged();
     repaint();
+}
+
+void MultisamplerEditor::promptRenameZone (const juce::Uuid& zoneId)
+{
+    auto* z = instrument.findZone (zoneId);
+    if (z == nullptr) return;
+
+    auto* aw = new juce::AlertWindow ("Rename zone", "Name shown in the zone map, zone display and Arranger track.",
+                                      juce::MessageBoxIconType::NoIcon);
+    aw->addTextEditor ("name", z->displayName());
+    aw->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    aw->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+
+    juce::Component::SafePointer<MultisamplerEditor> safe (this);
+    aw->enterModalState (true, juce::ModalCallbackFunction::create ([safe, aw, zoneId] (int result)
+    {
+        if (result != 1 || safe == nullptr) return;
+        const auto text = aw->getTextEditorContents ("name").trim().retainCharacters (
+            juce::String ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-.()#+&'")).trim();
+        safe->renameZone (zoneId, text);
+    }), true);
+}
+
+void MultisamplerEditor::promptRenameZoneForKeyRange (int loKey, int hiKey)
+{
+    for (const auto& z : instrument.zones)
+        if (z.lowKey == loKey && z.highKey == hiKey)
+        {
+            promptRenameZone (z.id);
+            return;
+        }
+}
+
+void MultisamplerEditor::renameZone (const juce::Uuid& zoneId, const juce::String& newName)
+{
+    auto* z = instrument.findZone (zoneId);
+    if (z == nullptr) return;
+
+    // Back to the file name when the field is cleared or equals the file name.
+    const auto fileName = z->sampleFile != juce::File() ? z->sampleFile.getFileNameWithoutExtension() : juce::String();
+    const auto finalName = (newName.isEmpty() || newName == fileName) ? juce::String() : newName;
+    if (z->name == finalName) return;
+    z->name = finalName;
+
+    // A label only: no engine re-render needed. Redraw the views, mark dirty and notify the chrome,
+    // which rebuilds the Arranger layer tracks from the zone names (so the sequencer follows).
+    dirty = true;
+    zoneMapView.refresh();
+    refreshInspectorFromSelection();
+    refreshZoneLcdDisplay();
+    repaint();
+    if (onInstrumentChanged) onInstrumentChanged();
 }
 
 void MultisamplerEditor::beginTrimExistingZone (const juce::Uuid& zoneId)
@@ -937,8 +990,7 @@ void MultisamplerEditor::refreshEditLayerCombo()
         const auto& z = instrument.zones[idx];
         // Numbered by list position so it matches the "ZONE n" in the zone panel header.
         const juce::String label = "Zone " + juce::String ((int) idx + 1) + "  "
-            + (z.sampleFile != juce::File() ? z.sampleFile.getFileNameWithoutExtension()
-                                             : juce::String ("(no sample)"))
+            + z.displayName()
             + "  [" + UIHelpers::midiNoteToName (z.lowKey) + "-" + UIHelpers::midiNoteToName (z.highKey)
             + ", v" + juce::String (z.lowVelocity) + "-" + juce::String (z.highVelocity) + "]";
         editLayerCombo.addItem (label, itemId);
@@ -1465,7 +1517,7 @@ void MultisamplerEditor::showDrumPadContextMenu (int note, juce::Point<int> scre
     static const char* nn[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B" };
     const juce::String noteLabel = juce::String (nn[note % 12]) + juce::String (note / 12 - 2);
     const juce::String zoneName = primary != nullptr
-        ? (primary->sampleFile != juce::File() ? primary->sampleFile.getFileNameWithoutExtension() : juce::String ("(no sample)"))
+        ? primary->displayName()
         : juce::String();
     menu.addSectionHeader ("PAD " + noteLabel + " (" + juce::String (note) + ")" + (zoneName.isNotEmpty() ? "  -  " + zoneName : juce::String()));
 
@@ -1489,6 +1541,7 @@ void MultisamplerEditor::showDrumPadContextMenu (int note, juce::Point<int> scre
 
         menu.addItem (2, primary->enabled ? "Mute zone" : "Unmute zone");
         menu.addSeparator();
+        menu.addItem (6, "Rename zone...");
         menu.addItem (3, "Delete zone \"" + zoneName + "\"");
         if (covering.size() > 1)
             menu.addItem (4, "Delete all " + juce::String ((int) covering.size()) + " layers on this pad");
@@ -1515,6 +1568,7 @@ void MultisamplerEditor::showDrumPadContextMenu (int note, juce::Point<int> scre
                 return;
             }
             if (result == 5) { setKitMode (false, true); return; }
+            if (result == 6) { promptRenameZone (primaryId); return; }
 
             auto* z = instrument.findZone (primaryId);
             if (z == nullptr) return;

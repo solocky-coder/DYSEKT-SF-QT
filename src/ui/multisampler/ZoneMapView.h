@@ -97,6 +97,9 @@ public:
         onZoneDeleted is kept separate for removals. */
     std::function<void()> onZoneAdded;
 
+    /** "Rename Zone..." picked in the right-click menu; the editor owns the prompt. */
+    std::function<void (juce::Uuid)> onRenameZoneRequested;
+
     /** Fired when "Trim Sample" (right-click menu below) is chosen for a
         zone. This view never opens the trim overlay itself — that's
         MultisamplerEditor's AddZoneTrimOverlay, which this class doesn't

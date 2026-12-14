@@ -189,6 +189,16 @@ struct SampleZone
         did in another editor. Never interpreted by METRO-UI itself. */
     std::vector<std::pair<juce::String, juce::String>> extraOpcodes;
 
+    /** User-chosen zone label. Empty = fall back to the sample's file name. Shown in the zone map,
+        zone display and pad menu, and used as the Arranger layer track's name. */
+    juce::String name;
+
+    juce::String displayName() const
+    {
+        if (name.isNotEmpty()) return name;
+        return sampleFile != juce::File() ? sampleFile.getFileNameWithoutExtension() : juce::String ("(no sample)");
+    }
+
     bool hasMissingSample() const
     {
         return sampleFile == juce::File() || ! sampleFile.existsAsFile();
