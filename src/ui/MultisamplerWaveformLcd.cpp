@@ -971,10 +971,15 @@ void MultisamplerWaveformLcd::drawPlayhead (juce::Graphics& g, const juce::Recta
     // key/velocity range — every Voice already carries the real midiNote/
     // velocity that triggered it, and SampleZone already carries lowKey/
     // highKey/lowVelocity/highVelocity.
+    // Two passes: first only voices still held, then released ones. Otherwise the
+    // tail of the PREVIOUS note (still active while it fades out) is found first and
+    // drawn frozen, which looked like the new note's playhead pausing before moving.
+    for (int pass = 0; pass < 2; ++pass)
     for (int i = 0; i < VoicePool::kMaxVoices; ++i)
     {
         const auto& v = processor.voicePool2.getVoice (i);
         if (! v.active) continue;
+        if (pass == 0 && v.envelope.getState() == AdsrEnvelope::Release) continue;
 
         // Voice::velocity is normalised 0..1 (see VoicePool::startVoice);
         // SampleZone's range is stored in the original 1..127 MIDI scale.
@@ -1036,7 +1041,7 @@ void MultisamplerWaveformLcd::drawPlayhead (juce::Graphics& g, const juce::Recta
                           x, area.getY() + capH);
         g.fillPath (cap);
 
-        break; // only draw the most-recently-hit voice
+        return; // only draw one voice (held voices preferred)
     }
 }
 
