@@ -602,7 +602,29 @@ private:
         sfizz_set_sample_rate  (sfz, (float) sampleRate);
         sfizz_set_samples_per_block (sfz, kBlockSize);
 
-        const bool ok = sfizz_load_file (sfz, file.getFullPathName().toRawUTF8());
+        // REVERSE is applied here, not by sfizz: the bundled sfizz does not reliably
+        // honour `direction=reverse` in an offline render. Load a scratch copy with
+        // the opcode stripped (beside the original so relative sample paths resolve),
+        // then reverse the rendered buffers of reverse regions ourselves below.
+        std::vector<SfzRegionLoop> reverseRegions;
+        juce::File renderFile = file;
+        juce::File scratchSfz;
+        if (file.getFileExtension().toLowerCase() == ".sfz")
+        {
+            juce::String txt = file.loadFileAsString();
+            if (txt.containsIgnoreCase ("direction=reverse"))
+            {
+                for (const auto& r : parseSfzPerRegionLoopPoints (file))
+                    if (r.reverse) reverseRegions.push_back (r);
+                txt = txt.replace ("direction=reverse", "xiva_reversed=1", true);
+                scratchSfz = file.getParentDirectory().getChildFile (file.getFileNameWithoutExtension() + ".xivarender.sfz");
+                if (scratchSfz.replaceWithText (txt))
+                    renderFile = scratchSfz;
+            }
+        }
+        struct ScratchGuard { juce::File f; ~ScratchGuard() { if (f != juce::File()) f.deleteFile(); } } scratchGuard { scratchSfz };
+
+        const bool ok = sfizz_load_file (sfz, renderFile.getFullPathName().toRawUTF8());
 
         if (target == SoundFontLoadTarget::SfPlayer)
             processor.crashLogger.log ("SF2 preview: sfizz_load_file(\"" + file.getFullPathName()
@@ -745,6 +767,14 @@ private:
 
             // Silence-trim and check peak
             silenceTrim (nr.L, nr.R);
+
+            for (const auto& rr : reverseRegions)
+                if (note >= rr.loKey && note <= rr.hiKey)
+                {
+                    std::reverse (nr.L.begin(), nr.L.end());
+                    std::reverse (nr.R.begin(), nr.R.end());
+                    break;
+                }
 
             float peak = 0.f;
             for (size_t i = 0; i < nr.L.size(); ++i)
