@@ -1020,10 +1020,21 @@ void MultisamplerWaveformLcd::drawPlayhead (juce::Graphics& g, const juce::Recta
         if (loopZone && windowEndFrame > windowStartFrame)
         {
             double frame;
-            if (vs.nextSliceIdx >= 0)          // attack head
-                frame = (double) data.startSample + frac * (double) (z->loopStart - data.startSample);
-            else                               // looping tail
-                frame = (double) z->loopStart + frac * (double) (z->loopEnd - z->loopStart);
+            const double loopLen = (double) (z->loopEnd - z->loopStart);
+            if (vs.nextSliceIdx >= 0)          // head: the baked lead-in runs from the zone start up to ONE full pass of the loop
+            {
+                const double from = z->loopOnly ? (double) z->loopStart : (double) data.startSample;
+                frame = from + frac * ((double) z->loopEnd - from);
+            }
+            else                               // looping tail: n whole passes of the loop, repeated
+            {
+                const double semis = (double) (v.midiNote - z->rootKey) + (double) z->tuneCents / 100.0;
+                const double period = (loopLen + 1.0) / std::pow (2.0, semis / 12.0);   // render frames per loop pass
+                const double passes = z->loopPingPong ? 1.0
+                                      : juce::jmax (1.0, std::round ((double) segRange / juce::jmax (1.0, period)));
+                const double ph = std::fmod ((double) frac * passes, 1.0);
+                frame = (double) z->loopStart + ph * loopLen;
+            }
             xn = juce::jlimit (0.0f, 1.0f, (float) ((frame - (double) windowStartFrame)
                                                      / (double) (windowEndFrame - windowStartFrame)));
         }
