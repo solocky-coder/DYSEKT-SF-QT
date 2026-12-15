@@ -63,6 +63,7 @@ struct Slice
     bool     reverse        = false;
     int      outputBus      = 0;
     bool     oneShot        = false;
+    bool     bakedEnvelope  = false;    // runtime: zone ADSR is already baked into the render, so a one-shot must not get the engine's decay-to-silence envelope
     float    centsDetune    = 0.0f;     // fine pitch: -100..+100 cents
     float    pan            = 0.0f;     // stereo pan: -1 (L) .. 0 (C) .. +1 (R)
     float    filterCutoff   = 20000.0f; // low-pass cutoff Hz: 20..20000

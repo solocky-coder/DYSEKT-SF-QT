@@ -282,7 +282,9 @@ void VoicePool::startVoice (int voiceIdx, const VoiceStartParams& p,
     // envelope decays to silence over the slice, so the head faded out and the voice was finished
     // (envelope Done) before it could chain into the loop tail - the loop was never audible.
     const bool chainHead = s.nextSliceIdx >= 0;
-    const bool envOneShot = isOneShot && ! chainHead;
+    // Zone slices (Multisampler / SFZ) have their ADSR baked into the render; the one-shot decay-to-silence
+    // envelope on top of that was a hard fade-out that cut every one-shot sample off.
+    const bool envOneShot = isOneShot && ! chainHead && ! s.bakedEnvelope;
 
     if (envOneShot && decay < 0.0001f)
         decay = (float)(sliceEnd - s.startSample) / (float) sampleRate;

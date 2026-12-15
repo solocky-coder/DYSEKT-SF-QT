@@ -3760,6 +3760,7 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             {
                 auto& s = sliceManager2.getSlice (i);
                 if (! s.active) continue;
+                s.bakedEnvelope = true;   // Multi/SFZ zone audio is pre-rendered with its ADSR
                 if (s.nextSliceIdx >= 0)
                     s.oneShot = true;                                   // chained attack head (loop zones)
                 else if (s.midiNote >= 0 && s.midiNote < 128)
