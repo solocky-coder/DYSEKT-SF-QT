@@ -616,6 +616,30 @@ private:
             {
                 for (const auto& r : parseSfzPerRegionLoopPoints (file))
                     if (r.reverse) reverseRegions.push_back (r);
+                // A reversed zone plays its sample once, backwards: render it as a plain forward
+                // one-shot (loop opcodes would otherwise bake looped audio that cannot be reversed
+                // meaningfully), then reverse the render below.
+                {
+                    juce::String out;
+                    int pos = 0;
+                    for (;;)
+                    {
+                        const int rs = txt.indexOfIgnoreCase (pos, "<region>");
+                        const int re = rs < 0 ? -1 : txt.indexOfIgnoreCase (rs + 1, "<region>");
+                        if (rs < 0) { out += txt.substring (pos); break; }
+                        out += txt.substring (pos, rs);
+                        juce::String chunk = txt.substring (rs, re < 0 ? txt.length() : re);
+                        if (chunk.containsIgnoreCase ("direction=reverse"))
+                        {
+                            for (const char* v : { "loop_mode=loop_continuous", "loop_mode=loop_sustain" })
+                                chunk = chunk.replace (v, "loop_mode=no_loop", true);
+                        }
+                        out += chunk;
+                        pos = re < 0 ? txt.length() : re;
+                        if (re < 0) break;
+                    }
+                    txt = out;
+                }
                 txt = txt.replace ("direction=reverse", "xiva_reversed=1", true);
                 scratchSfz = file.getParentDirectory().getChildFile (file.getFileNameWithoutExtension() + ".xivarender.sfz");
                 if (scratchSfz.replaceWithText (txt))
@@ -770,7 +794,7 @@ private:
                 for (const auto& rl : noteRegions)
                     if (note >= rl.loKey && note <= rl.hiKey)
                     {
-                        playsToEnd = rl.oneShot || rl.loopEnd <= rl.loopStart;
+                        playsToEnd = rl.oneShot || rl.reverse || rl.loopEnd <= rl.loopStart;
                         break;
                     }
                 if (playsToEnd)
@@ -1228,6 +1252,8 @@ private:
                         desc.oneShot = true;   // loop_mode=one_shot: play through, ignore note-off
                         break;
                     }
+                    if (rl.reverse)
+                        break;   // reversed zones play once, backwards (rendered as a plain one-shot)
                     if (rl.loopEnd <= rl.loopStart)
                         break;   // region matched but defines no real loop
 

@@ -1023,7 +1023,7 @@ void MultisamplerWaveformLcd::drawPlayhead (juce::Graphics& g, const juce::Recta
         // Map the baked-render position back to the ORIGINAL sample so the playhead follows the real
         // loop: the head covers [start, loopStart), the looping tail cycles over [loopStart, loopEnd].
         const bool loopZone = (z->loopMode == LoopMode::loopContinuous || z->loopMode == LoopMode::loopSustain)
-                              && z->loopStart >= 0 && z->loopEnd > z->loopStart;
+                              && z->loopStart >= 0 && z->loopEnd > z->loopStart && ! z->reverse;   // reversed zones play once, backwards
         float xn;
         if (loopZone && windowEndFrame > windowStartFrame)
         {
