@@ -214,7 +214,7 @@ void MultisamplerWaveformLcd::buildEnvelopeNodes()
         releaseSec = z->releaseSeconds;
     }
 
-    static constexpr float kMin = 0.01f, kMax = 0.99f, kGap = 0.01f;
+    static constexpr float kMin = 0.0f, kMax = 1.0f, kGap = 0.0f;
     const float span = kMax - kMin;
 
     // Same tapered (cube) seconds scale and the same A/D/R limits as the control-bar cells and the
@@ -263,7 +263,7 @@ void MultisamplerWaveformLcd::buildEnvelopeNodes()
 
 void MultisamplerWaveformLcd::commitNodes()
 {
-    static constexpr float kMin = 0.01f, kMax = 0.99f, kGap = 0.01f;
+    static constexpr float kMin = 0.0f, kMax = 1.0f, kGap = 0.0f;
     const float span = juce::jmax (0.001f, kMax - kMin);
 
     // Inverse of buildEnvelopeNodes(): tapered seconds on the shared ranges.
@@ -328,6 +328,12 @@ MultisamplerWaveformLcd::NodeRole MultisamplerWaveformLcd::hitTest (juce::Point<
         const float d2 = dx * dx + dy * dy;
         if (d2 < bestD2) { bestD2 = d2; best = n.role; }
     }
+
+    // At zero attack the A and D nodes coincide: pick by which side of them the pointer is on,
+    // so both stay reachable (left = attack, right = decay).
+    if ((best == NodeRole::Attack || best == NodeRole::Decay) && envNodes.size() >= 2
+        && std::abs (envNodes[0].xn - envNodes[1].xn) * W < 1.0f)
+        best = pos.x >= ox + envNodes[0].xn * W ? NodeRole::Decay : NodeRole::Attack;
     return best;
 }
 
@@ -413,7 +419,7 @@ void MultisamplerWaveformLcd::mouseDrag (const juce::MouseEvent& e)
     const float xn = juce::jlimit (0.01f, 0.99f, (e.position.x - ox) / W);
     const float yn = juce::jlimit (0.02f, 0.98f, (e.position.y - oy) / H);
 
-    static constexpr float kMin = 0.01f, kMax = 0.99f, kGap = 0.01f;
+    static constexpr float kMin = 0.0f, kMax = 1.0f, kGap = 0.0f;
 
     if      (dragRole == NodeRole::Attack)
         env.ax = juce::jlimit (kMin, env.dx - kGap, xn);

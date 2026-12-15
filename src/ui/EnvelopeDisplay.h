@@ -99,10 +99,10 @@ namespace EnvDisplay
         // attack is still visibly a (short) attack and the curve moves in step
         // with the knob under the user's hand.
         auto k = [] (float sec, float mx) { return ZoneEnv::timeToKnob (sec, mx); };
-        const float wA = 8.0f + 50.0f * k (p.attackSec,  p.maxAttackSec);
-        const float wD = 8.0f + 55.0f * k (p.decaySec,   p.maxDecaySec);
+        const float wA = 1.0f + 57.0f * k (p.attackSec,  p.maxAttackSec);
+        const float wD = 1.0f + 62.0f * k (p.decaySec,   p.maxDecaySec);
         const float wS = 34.0f;
-        const float wR = 8.0f + 55.0f * k (p.releaseSec, p.maxReleaseSec);
+        const float wR = 1.0f + 62.0f * k (p.releaseSec, p.maxReleaseSec);
         const float sc = plot.getWidth() / (wA + wD + wS + wR);
 
         const float x0 = plot.getX();
