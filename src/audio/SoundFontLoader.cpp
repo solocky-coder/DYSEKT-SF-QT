@@ -129,7 +129,24 @@ struct SfzRegionLoop
     int   offset    = 0;                // offset (first source frame played)
     bool  loopOnly = false, pingPong = false, reverse = false;   // xiva_loop_only / xiva_pingpong
     double srcRate  = 0.0;              // native sample rate of the region's source file (0 = unknown)
+    int    srcFrames = 0;               // length of the region's source file in frames (0 = unknown)
+    int    endOp    = -1;               // `end` opcode (last source frame played), -1 = none
 };
+
+// A reversed LOOPING region is rendered from a reversed copy of its sample, so every frame position
+// is mirrored (f -> N-1-f). Maps the region's loop/offset values into that reversed file's coordinates.
+static void mirrorReversedRegion (SfzRegionLoop& rl)
+{
+    if (! rl.reverse || rl.srcFrames <= 0 || rl.loopEnd <= rl.loopStart || rl.loopStart < 0)
+        return;
+    const int N    = rl.srcFrames;
+    const int end0 = rl.endOp >= 0 ? juce::jmin (rl.endOp, N - 1) : N - 1;
+    const int ls   = N - 1 - rl.loopEnd;
+    const int le   = N - 1 - rl.loopStart;
+    rl.loopStart = juce::jmax (0, ls);
+    rl.loopEnd   = juce::jmax (rl.loopStart + 1, le);
+    rl.offset    = juce::jmax (0, N - 1 - end0);
+}
 
 static std::vector<SfzRegionLoop> parseSfzPerRegionLoopPoints (const juce::File& sfzFile)
 {
@@ -236,6 +253,18 @@ static std::vector<SfzRegionLoop> parseSfzPerRegionLoopPoints (const juce::File&
         }
         rl.offset    = juce::jmax (0, scanIntOpcode (chunk, "offset"));
         {
+            // `end=` (not `loop_end=`: preceded by '_' there)
+            int ep = 0;
+            for (;;)
+            {
+                ep = chunk.indexOfIgnoreCase (ep, "end=");
+                if (ep < 0) break;
+                if (ep > 0 && (juce::CharacterFunctions::isLetter (chunk[ep - 1]) || chunk[ep - 1] == '_')) { ++ep; continue; }
+                rl.endOp = chunk.substring (ep + 4).initialSectionContainingOnly ("-0123456789").getIntValue();
+                break;
+            }
+        }
+        {
             const int tp = chunk.indexOfIgnoreCase ("tune=");
             if (tp >= 0 && (tp == 0 || ! juce::CharacterFunctions::isLetter (chunk[tp - 1])))
             {
@@ -256,7 +285,7 @@ static std::vector<SfzRegionLoop> parseSfzPerRegionLoopPoints (const juce::File&
                     juce::AudioFormatManager fm;
                     fm.registerBasicFormats();
                     std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (sf));
-                    if (rd != nullptr) rl.srcRate = rd->sampleRate;
+                    if (rd != nullptr) { rl.srcRate = rd->sampleRate; rl.srcFrames = (int) juce::jmin ((juce::int64) 0x7fffffff, rd->lengthInSamples); }
                 }
             }
         }
@@ -276,7 +305,10 @@ static std::vector<SfzRegionLoop> parseSfzPerRegionLoopPoints (const juce::File&
             continue;
         }
         if (rl.loopStart < 0 || rl.loopEnd <= rl.loopStart)
+        {
+            if (rl.reverse) { rl.loopStart = rl.loopEnd = -1; result.push_back (rl); }   // reversed, no loop: still needs reversing
             continue;   // this region has no (valid) loop — skip, leave as one-shot
+        }
 
         // Root cause 1 fix (per-region): same loop_mode authority as
         // parseSfzLoopPoints above — an explicit no_loop/one_shot on this
@@ -302,7 +334,10 @@ static std::vector<SfzRegionLoop> parseSfzPerRegionLoopPoints (const juce::File&
                 break;
             }
             if (loopModeStr == "no_loop" || loopModeStr == "one_shot")
+            {
+                if (rl.reverse) { rl.loopStart = rl.loopEnd = -1; result.push_back (rl); }
                 continue;
+            }
         }
 
         result.push_back (rl);
@@ -609,33 +644,115 @@ private:
         std::vector<SfzRegionLoop> reverseRegions;
         juce::File renderFile = file;
         juce::File scratchSfz;
+        juce::Array<juce::File> scratchFiles;
         if (file.getFileExtension().toLowerCase() == ".sfz")
         {
             juce::String txt = file.loadFileAsString();
             if (txt.containsIgnoreCase ("direction=reverse"))
             {
+                // Reversed, NON-looping regions: reverse the rendered buffer below.
                 for (const auto& r : parseSfzPerRegionLoopPoints (file))
-                    if (r.reverse) reverseRegions.push_back (r);
-                // A reversed zone plays its sample once, backwards: render it as a plain forward
-                // one-shot (loop opcodes would otherwise bake looped audio that cannot be reversed
-                // meaningfully), then reverse the render below.
+                    if (r.reverse && r.loopEnd <= r.loopStart) reverseRegions.push_back (r);
+
+                // Reversed LOOPING regions: render a reversed copy of the sample with mirrored
+                // loop/offset/end opcodes, so sfizz loops the reversed audio natively.
                 {
                     juce::String out;
-                    int pos = 0;
+                    int pos = 0, regionNo = 0;
+                    auto intOp = [] (const juce::String& c, const char* name) -> int
+                    {
+                        const juce::String key = juce::String (name) + "=";
+                        int p2 = 0;
+                        for (;;)
+                        {
+                            p2 = c.indexOfIgnoreCase (p2, key);
+                            if (p2 < 0) return -1;
+                            if (p2 > 0 && (juce::CharacterFunctions::isLetter (c[p2 - 1]) || c[p2 - 1] == '_')) { ++p2; continue; }
+                            return c.substring (p2 + key.length()).initialSectionContainingOnly ("-0123456789").getIntValue();
+                        }
+                    };
                     for (;;)
                     {
                         const int rs = txt.indexOfIgnoreCase (pos, "<region>");
-                        const int re = rs < 0 ? -1 : txt.indexOfIgnoreCase (rs + 1, "<region>");
                         if (rs < 0) { out += txt.substring (pos); break; }
+                        const int re = txt.indexOfIgnoreCase (rs + 1, "<region>");
                         out += txt.substring (pos, rs);
                         juce::String chunk = txt.substring (rs, re < 0 ? txt.length() : re);
-                        if (chunk.containsIgnoreCase ("direction=reverse"))
+                        pos = re < 0 ? txt.length() : re;
+
+                        const bool loops = chunk.containsIgnoreCase ("loop_mode=loop_continuous")
+                                           || chunk.containsIgnoreCase ("loop_mode=loop_sustain");
+                        const int  ls = intOp (chunk, "loop_start"), le = intOp (chunk, "loop_end");
+                        const int  sp = chunk.indexOfIgnoreCase ("sample=");
+                        if (chunk.containsIgnoreCase ("direction=reverse") && loops && ls >= 0 && le > ls && sp >= 0)
                         {
-                            for (const char* v : { "loop_mode=loop_continuous", "loop_mode=loop_sustain" })
-                                chunk = chunk.replace (v, "loop_mode=no_loop", true);
+                            int se = chunk.indexOfAnyOf ("\r\n", sp + 7);
+                            if (se < 0) se = chunk.length();
+                            const juce::String rel = chunk.substring (sp + 7, se).trim();
+                            const juce::File src = juce::File::isAbsolutePath (rel) ? juce::File (rel)
+                                                                                     : file.getParentDirectory().getChildFile (rel);
+                            juce::AudioFormatManager fm;
+                            fm.registerBasicFormats();
+                            std::unique_ptr<juce::AudioFormatReader> rd (src.existsAsFile() ? fm.createReaderFor (src) : nullptr);
+                            if (rd != nullptr && rd->lengthInSamples > 4 && rd->lengthInSamples < 0x7fffffff)
+                            {
+                                const int N = (int) rd->lengthInSamples;
+                                juce::AudioBuffer<float> buf ((int) rd->numChannels, N);
+                                rd->read (&buf, 0, N, 0, true, true);
+                                for (int ch = 0; ch < buf.getNumChannels(); ++ch)
+                                    std::reverse (buf.getWritePointer (ch), buf.getWritePointer (ch) + N);
+
+                                const juce::File revFile = file.getParentDirectory().getChildFile ("xivarev_" + juce::String (regionNo) + ".wav");
+                                bool written = false;
+                                {
+                                    juce::WavAudioFormat wav;
+                                    std::unique_ptr<juce::FileOutputStream> os (revFile.createOutputStream());
+                                    if (os != nullptr)
+                                    {
+                                        std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), rd->sampleRate, (unsigned) buf.getNumChannels(), 32, {}, 0));
+                                        if (w != nullptr)
+                                        {
+                                            os.release();   // writer owns the stream now
+                                            written = w->writeFromAudioSampleBuffer (buf, 0, N);
+                                        }
+                                    }
+                                }
+                                if (written)
+                                {
+                                    scratchFiles.add (revFile);
+                                    const int off0 = juce::jmax (0, intOp (chunk, "offset"));
+                                    const int endOp = intOp (chunk, "end");
+                                    const int end0 = endOp >= 0 ? juce::jmin (endOp, N - 1) : N - 1;
+                                    chunk = chunk.substring (0, sp + 7) + revFile.getFullPathName() + chunk.substring (se);
+                                    // strip the opcodes that get mirrored, then append the mirrored values
+                                    juce::String cleaned;
+                                    juce::StringArray lines;
+                                    lines.addTokens (chunk, "\n", "");
+                                    for (auto& ln : lines)
+                                    {
+                                        juce::StringArray toks;
+                                        toks.addTokens (ln, " ", "");
+                                        juce::String keep;
+                                        for (auto& t : toks)
+                                        {
+                                            const auto tl = t.trim().toLowerCase();
+                                            if (tl.startsWith ("loop_start=") || tl.startsWith ("loop_end=")
+                                                || tl.startsWith ("offset=") || tl.startsWith ("end="))
+                                                continue;
+                                            keep += (keep.isEmpty() ? "" : " ") + t;
+                                        }
+                                        cleaned += keep + "\n";
+                                    }
+                                    cleaned += "loop_start=" + juce::String (juce::jmax (0, N - 1 - le))
+                                             + " loop_end=" + juce::String (juce::jmax (1, N - 1 - ls))
+                                             + " offset=" + juce::String (juce::jmax (0, N - 1 - end0))
+                                             + " end=" + juce::String (juce::jmax (0, N - 1 - off0)) + "\n";
+                                    chunk = cleaned;
+                                    ++regionNo;
+                                }
+                            }
                         }
                         out += chunk;
-                        pos = re < 0 ? txt.length() : re;
                         if (re < 0) break;
                     }
                     txt = out;
@@ -646,7 +763,7 @@ private:
                     renderFile = scratchSfz;
             }
         }
-        struct ScratchGuard { juce::File f; ~ScratchGuard() { if (f != juce::File()) f.deleteFile(); } } scratchGuard { scratchSfz };
+        struct ScratchGuard { juce::File f; juce::Array<juce::File>& extra; ~ScratchGuard() { if (f != juce::File()) f.deleteFile(); for (auto& e : extra) e.deleteFile(); } } scratchGuard { scratchSfz, scratchFiles };
 
         const bool ok = sfizz_load_file (sfz, renderFile.getFullPathName().toRawUTF8());
 
@@ -794,7 +911,7 @@ private:
                 for (const auto& rl : noteRegions)
                     if (note >= rl.loKey && note <= rl.hiKey)
                     {
-                        playsToEnd = rl.oneShot || rl.reverse || rl.loopEnd <= rl.loopStart;
+                        playsToEnd = rl.oneShot || rl.loopEnd <= rl.loopStart;
                         break;
                     }
                 if (playsToEnd)
@@ -1237,7 +1354,8 @@ private:
         if ((target == SoundFontLoadTarget::SfzPlayer2 || target == SoundFontLoadTarget::SfPlayer)
             && file.getFileExtension().toLowerCase() == ".sfz")
         {
-            const auto regionLoops = parseSfzPerRegionLoopPoints (file);
+            auto regionLoops = parseSfzPerRegionLoopPoints (file);
+            for (auto& r : regionLoops) mirrorReversedRegion (r);   // reversed loops live in the reversed copy's coordinates
             const int  releaseSamples = (int) (sampleRate * SfzConst::kReleaseSec);
             int diagLooped = 0;
 
@@ -1252,8 +1370,6 @@ private:
                         desc.oneShot = true;   // loop_mode=one_shot: play through, ignore note-off
                         break;
                     }
-                    if (rl.reverse)
-                        break;   // reversed zones play once, backwards (rendered as a plain one-shot)
                     if (rl.loopEnd <= rl.loopStart)
                         break;   // region matched but defines no real loop
 
@@ -1282,7 +1398,7 @@ private:
                         // Honour the zone's real loop points: sfizz rendered the note as
                         // [pre-loop audio][loop repeated...]. Find where the loop begins in
                         // the render and its period, then loop a whole number of periods.
-                        if (rl.keyCenter >= 0 && rl.srcRate > 0.0 && ! rl.reverse)
+                        if (rl.keyCenter >= 0 && rl.srcRate > 0.0)
                         {
                             const double semis = (double) (desc.midiNote + rl.transpose - rl.keyCenter) + rl.tuneCents / 100.0;
                             const double ratio = (rl.srcRate / sampleRate) * std::pow (2.0, semis / 12.0);   // source frames per render frame

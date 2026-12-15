@@ -1023,16 +1023,23 @@ void MultisamplerWaveformLcd::drawPlayhead (juce::Graphics& g, const juce::Recta
         // Map the baked-render position back to the ORIGINAL sample so the playhead follows the real
         // loop: the head covers [start, loopStart), the looping tail cycles over [loopStart, loopEnd].
         const bool loopZone = (z->loopMode == LoopMode::loopContinuous || z->loopMode == LoopMode::loopSustain)
-                              && z->loopStart >= 0 && z->loopEnd > z->loopStart && ! z->reverse;   // reversed zones play once, backwards
+                              && z->loopStart >= 0 && z->loopEnd > z->loopStart;
         float xn;
         if (loopZone && windowEndFrame > windowStartFrame)
         {
             double frame;
-            const double loopLen = (double) (z->loopEnd - z->loopStart);
+            // A reversed loop zone is rendered from a mirrored copy of the sample (f -> N-1-f), so work in
+            // mirrored coordinates and mirror the result back onto the displayed (original) waveform.
+            const bool   rev = z->reverse;
+            const double N   = (double) (z->totalFramesHint > 0 ? z->totalFramesHint : data.totalFrames);
+            const double L0  = rev ? N - 1.0 - (double) z->loopEnd   : (double) z->loopStart;
+            const double L1  = rev ? N - 1.0 - (double) z->loopStart : (double) z->loopEnd;
+            const double S0  = rev ? N - (double) windowEndFrame     : (double) data.startSample;
+            const double loopLen = L1 - L0;
             if (vs.nextSliceIdx >= 0)          // head: the baked lead-in runs from the zone start up to ONE full pass of the loop
             {
-                const double from = z->loopOnly ? (double) z->loopStart : (double) data.startSample;
-                frame = from + frac * ((double) z->loopEnd - from);
+                const double from = z->loopOnly ? L0 : S0;
+                frame = from + frac * (L1 - from);
             }
             else                               // looping tail: n whole passes of the loop, repeated
             {
@@ -1041,8 +1048,9 @@ void MultisamplerWaveformLcd::drawPlayhead (juce::Graphics& g, const juce::Recta
                 const double passes = z->loopPingPong ? 1.0
                                       : juce::jmax (1.0, std::round ((double) segRange / juce::jmax (1.0, period)));
                 const double ph = std::fmod ((double) frac * passes, 1.0);
-                frame = (double) z->loopStart + ph * loopLen;
+                frame = L0 + ph * loopLen;
             }
+            if (rev) frame = N - 1.0 - frame;
             xn = juce::jlimit (0.0f, 1.0f, (float) ((frame - (double) windowStartFrame)
                                                      / (double) (windowEndFrame - windowStartFrame)));
         }
