@@ -448,10 +448,10 @@ namespace
         z.loopOnly       = resolved.count ("xiva_loop_only") != 0;
         z.loopPingPong   = resolved.count ("xiva_pingpong") != 0;
         z.loopCrossfade  = juce::jmax (0.0f, floatOpcode (resolved, "loop_crossfade", 0.0f));
-        z.attackSeconds  = juce::jmax (0.0f, floatOpcode (resolved, "ampeg_attack", 0.005f));
-        z.decaySeconds   = juce::jmax (0.0f, floatOpcode (resolved, "ampeg_decay", 0.1f));
+        z.attackSeconds  = juce::jmax (0.0f, floatOpcode (resolved, "ampeg_attack", 0.0f));
+        z.decaySeconds   = juce::jmax (0.0f, floatOpcode (resolved, "ampeg_decay", 0.0f));
         z.sustainLevel   = juce::jlimit (0.0f, 100.0f, floatOpcode (resolved, "ampeg_sustain", 100.0f)) / 100.0f;
-        z.releaseSeconds = juce::jmax (0.0f, floatOpcode (resolved, "ampeg_release", 0.1f));
+        z.releaseSeconds = juce::jmax (0.0f, floatOpcode (resolved, "ampeg_release", 0.005f));
 
         z.filterCutoffHz  = floatOpcode (resolved, "cutoff", 20000.0f);
         // sfz `resonance` is a dB peak (typically 0..40dB); the native model
@@ -499,10 +499,10 @@ namespace
         if (resolved.count ("xiva_envelope_off") != 0)
         {
             z.envelopeOn       = false;
-            z.attackSeconds    = 0.005f;
-            z.decaySeconds     = 0.1f;
+            z.attackSeconds    = 0.0f;
+            z.decaySeconds     = 0.0f;
             z.sustainLevel     = 1.0f;
-            z.releaseSeconds   = 0.1f;
+            z.releaseSeconds   = 0.005f;
         }
 
         z.group           = intOpcode (resolved, "group", 0);

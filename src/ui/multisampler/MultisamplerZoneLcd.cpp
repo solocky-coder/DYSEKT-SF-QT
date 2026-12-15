@@ -379,10 +379,10 @@ float MultisamplerZoneLcd::defaultValueFor (MultisamplerZoneField field) const
         case MultisamplerZoneField::pan:         return 0.0f;
         case MultisamplerZoneField::gain:        return 0.0f;
         case MultisamplerZoneField::loopEnabled: return 0.0f;
-        case MultisamplerZoneField::attack:      return 0.005f;
-        case MultisamplerZoneField::decay:       return 0.1f;
+        case MultisamplerZoneField::attack:      return 0.0f;
+        case MultisamplerZoneField::decay:       return 0.0f;
         case MultisamplerZoneField::sustain:     return 1.0f;
-        case MultisamplerZoneField::release:     return 0.1f;
+        case MultisamplerZoneField::release:     return 0.005f;
         case MultisamplerZoneField::cutoff:      return 20000.0f;
         case MultisamplerZoneField::resonance:   return 0.0f;
         case MultisamplerZoneField::outputBus:   return 0.0f;   // Main

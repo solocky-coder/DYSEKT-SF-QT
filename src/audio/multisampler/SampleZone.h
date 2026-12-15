@@ -83,10 +83,10 @@ struct SampleZone
     float loopCrossfade = 0.0f;   ///< seconds, equal-power crossfade at the loop seam (sfz `loop_crossfade`)
 
     // ── Amp envelope ─────────────────────────────────────────────────────
-    float attackSeconds  = 0.005f;
-    float decaySeconds   = 0.1f;
+    float attackSeconds  = 0.0f;
+    float decaySeconds   = 0.0f;
     float sustainLevel   = 1.0f;   ///< 0..1
-    float releaseSeconds = 0.1f;
+    float releaseSeconds = 0.005f;
 
     // ── Filter ───────────────────────────────────────────────────────────
     float filterCutoffHz  = 20000.0f;
