@@ -217,12 +217,14 @@ void MultisamplerWaveformLcd::buildEnvelopeNodes()
     static constexpr float kMin = 0.01f, kMax = 0.99f, kGap = 0.01f;
     const float span = kMax - kMin;
 
-    // Same linear seconds scale and the same A/D/R limits as the control-bar cells and the
+    // Same tapered (cube) seconds scale and the same A/D/R limits as the control-bar cells and the
     // zone LCD (ZoneEnvelopeRanges.h): a node sits where the matching knob/readout says it
     // is. A is measured from the left, R from the right, D from the end of A.
-    const float attackNorm  = juce::jmin (attackSec  / ZoneEnv::kMaxAttackSec,  1.0f);
-    const float decayNorm   = juce::jmin (decaySec   / ZoneEnv::kMaxDecaySec,   1.0f);
-    const float releaseNorm = juce::jmin (releaseSec / ZoneEnv::kMaxReleaseSec, 1.0f);
+    // Same cube taper as the knobs (ZoneEnv::timeToKnob), so a node sits where its knob's
+    // travel says it is and dragging a node moves the knob in step.
+    const float attackNorm  = ZoneEnv::timeToKnob (attackSec,  ZoneEnv::kMaxAttackSec);
+    const float decayNorm   = ZoneEnv::timeToKnob (decaySec,   ZoneEnv::kMaxDecaySec);
+    const float releaseNorm = ZoneEnv::timeToKnob (releaseSec, ZoneEnv::kMaxReleaseSec);
 
     const float ax_raw = kMin + attackNorm * span;
     const float rx_raw = (releaseSec < 0.0005f)
@@ -264,11 +266,11 @@ void MultisamplerWaveformLcd::commitNodes()
     static constexpr float kMin = 0.01f, kMax = 0.99f, kGap = 0.01f;
     const float span = juce::jmax (0.001f, kMax - kMin);
 
-    // Inverse of buildEnvelopeNodes(): linear seconds on the shared ranges.
-    const float attackSec  = juce::jlimit (0.0f, ZoneEnv::kMaxAttackSec,  ((env.ax - kMin) / span) * ZoneEnv::kMaxAttackSec);
-    const float decaySec   = juce::jlimit (0.0f, ZoneEnv::kMaxDecaySec,   ((env.dx - (env.ax + kGap)) / span) * ZoneEnv::kMaxDecaySec);
+    // Inverse of buildEnvelopeNodes(): tapered seconds on the shared ranges.
+    const float attackSec  = ZoneEnv::knobToTime ((env.ax - kMin) / span, ZoneEnv::kMaxAttackSec);
+    const float decaySec   = ZoneEnv::knobToTime ((env.dx - (env.ax + kGap)) / span, ZoneEnv::kMaxDecaySec);
     const float sustainPc  = juce::jlimit (0.0f, 100.0f, (1.0f - env.sy) * 100.0f);
-    const float releaseSec = juce::jlimit (0.0f, ZoneEnv::kMaxReleaseSec, ((kMax - env.rx) / span) * ZoneEnv::kMaxReleaseSec);
+    const float releaseSec = ZoneEnv::knobToTime ((kMax - env.rx) / span, ZoneEnv::kMaxReleaseSec);
 
     int idx = -1;
     resolveSelectedZone (idx);
