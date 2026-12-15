@@ -743,6 +743,9 @@ private:
         renders.reserve (activeNotes.size());
 
         std::vector<float> blockL (kBlockSize), blockR (kBlockSize);
+        std::vector<SfzRegionLoop> noteRegions;
+        if (file.getFileExtension().toLowerCase() == ".sfz")
+            noteRegions = parseSfzPerRegionLoopPoints (file);
 
         for (int note : activeNotes)
         {
@@ -757,6 +760,34 @@ private:
 
             // Sustain phase
             renderPhase (sfz, sustainSamples, blockL, blockR, nr.L, nr.R);
+
+            // A one-shot / non-looping sample has a natural end. Rendering only the fixed
+            // sustain window and then forcing note-off cut longer samples off hard (the
+            // release then faded them out). Keep rendering until the sample really ends
+            // (quarter-second of silence) or the cap is hit, THEN release.
+            {
+                bool playsToEnd = false;
+                for (const auto& rl : noteRegions)
+                    if (note >= rl.loKey && note <= rl.hiKey)
+                    {
+                        playsToEnd = rl.oneShot || rl.loopEnd <= rl.loopStart;
+                        break;
+                    }
+                if (playsToEnd)
+                {
+                    const int chunk   = (int) (sampleRate * 0.25);
+                    const int maxTot  = (int) (sampleRate * 12.0);
+                    while ((int) nr.L.size() < maxTot && ! shouldExit())
+                    {
+                        const size_t before = nr.L.size();
+                        renderPhase (sfz, chunk, blockL, blockR, nr.L, nr.R);
+                        float pk = 0.f;
+                        for (size_t i = before; i < nr.L.size(); ++i)
+                            pk = std::max (pk, std::max (std::abs (nr.L[i]), std::abs (nr.R[i])));
+                        if (pk < kSilenceThreshold) break;
+                    }
+                }
+            }
 
             // Note-off, then release tail
             sfizz_send_note_off (sfz, 0, note, kVelocity);
