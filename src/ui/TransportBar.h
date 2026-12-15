@@ -305,6 +305,9 @@ public:
 
     void paint (juce::Graphics& g) override
     {
+        // setOpaque(true): every pixel must be painted, including the 2px margin
+        // and rounded corners around the card below.
+        g.fillAll (getTheme().darkBar);
         {
             // Bench card: rounded surface inset 2px from the bar's bounds
             const auto cardR = getLocalBounds().toFloat().reduced (2.0f);

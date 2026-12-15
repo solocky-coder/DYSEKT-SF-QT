@@ -761,7 +761,14 @@ public:
 
     ~GranularWindow() override { instance() = nullptr; }
 
-    void closeButtonPressed() override { delete this; }
+    // Deferred: deleting inside closeButtonPressed() destroys the window while the
+    // mouse/paint events that triggered it are still unwinding on the stack.
+    void closeButtonPressed() override
+    {
+        setVisible (false);
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<juce::Component> (this)]
+                                         { delete safe.getComponent(); });
+    }
 
 private:
     static GranularWindow*& instance() { static GranularWindow* w = nullptr; return w; }
