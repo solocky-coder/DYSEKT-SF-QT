@@ -152,6 +152,7 @@ public:
         setUsingNativeTitleBar (false);  // use our themed title bar
         setLookAndFeel (&lnf);
         setResizable (true, true);
+        setResizeLimits (640, 360, 8192, 8192);
         setContentNonOwned (&panel, true);
         setSize (1180, 680);
         centreWithSize (getWidth(), getHeight());
@@ -176,6 +177,14 @@ public:
         panel.setActiveTrackPublic (trackIndex, clipIndex);
         panel.syncSnap();
         WindowMenuBar::style (*this);
+        if (! isVisible() && (getWidth() < 900 || getHeight() < 500))
+        {
+            // Something shrank the window while hidden — restore a usable size.
+            const auto area = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() != nullptr
+                                ? juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea
+                                : juce::Rectangle<int> (0, 0, 1920, 1080);
+            centreWithSize (juce::jmin (1180, area.getWidth() - 40), juce::jmin (680, area.getHeight() - 40));
+        }
         setVisible (true);
         toFront (true);
     }

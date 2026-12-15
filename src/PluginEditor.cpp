@@ -1928,7 +1928,6 @@ void XivaEditor::resized()
  browserPanel.setBounds ({});
  eqPanel.setBounds ({});
 #if XIVA_STANDALONE
- pianoRollPanel.setBounds ({});
  arrangeView.setBounds ({});
 #endif
 #endif
@@ -1941,7 +1940,6 @@ void XivaEditor::resized()
  mixerPanel.setBounds ({});
  eqPanel.setBounds ({});
 #if XIVA_STANDALONE
- pianoRollPanel.setBounds ({});
  arrangeView.setBounds ({});
 #endif
  }
@@ -1953,7 +1951,6 @@ void XivaEditor::resized()
      mixerPanel.setBounds ({});
      browserPanel.setBounds ({});
 #if XIVA_STANDALONE
-     pianoRollPanel.setBounds ({});
      arrangeView.setBounds ({});
 #endif
 #endif
@@ -1978,7 +1975,6 @@ void XivaEditor::resized()
      }
      else
      {
-         pianoRollPanel.setBounds ({});
      }
 #endif
 
@@ -1991,7 +1987,6 @@ void XivaEditor::resized()
  mixerPanel.setBounds ({});
  eqPanel.setBounds ({});
 #if XIVA_STANDALONE
- pianoRollPanel.setBounds ({});
  arrangeView.setBounds ({});
 #endif
 #endif
