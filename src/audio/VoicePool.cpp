@@ -442,6 +442,7 @@ void VoicePool::startVoice (int voiceIdx, const VoiceStartParams& p,
     v.liveCutoff = v.liveRes = -1.0f;
     v.zEqActive = false;
     v.zEqPrepared = false;
+    v.liveEq[0] = 1.0e9f;   // force the first Slicer refresh to re-apply
     refreshLiveVoice (voiceIdx, sampleRate, /*snap*/ true);   // zone values apply from the first sample
 }
 
@@ -452,6 +453,75 @@ void VoicePool::refreshLiveAll (double sampleRate)
         return;
     for (int i = 0; i < maxActive; ++i)
         refreshLiveVoice (i, sampleRate, false);
+}
+
+void VoicePool::refreshFromSlices (SliceManager& sm, const VoiceStartParams& g, double sampleRate)
+{
+    for (int i = 0; i < maxActive; ++i)
+    {
+        Voice& v = voices[(size_t) i];
+        if (! v.active || v.sliceIdx < 0 || v.sliceIdx >= sm.getNumSlices() || v.startedViaChromaticLegato)
+            continue;
+
+        const int  idx = v.sliceIdx;
+        const auto& s  = sm.getSlice (idx);
+
+        // Level + pan (smoothed per block)
+        const float tgtVol = dbToLinear (sm.resolveParam (idx, kLockVolume, s.volume, g.globalVolume));
+        const float pan    = juce::jlimit (-1.0f, 1.0f, sm.resolveParam (idx, kLockPan, s.pan, g.globalPan));
+        const float ang    = (pan + 1.0f) * 0.5f * juce::MathConstants<float>::halfPi;
+        auto step = [] (float cur, float tgt) { const float d = tgt - cur; return std::abs (d) < 1.0e-4f ? tgt : cur + d * 0.4f; };
+        v.volume = step (v.volume, tgtVol);
+        v.panL   = step (v.panL,   std::cos (ang));
+        v.panR   = step (v.panR,   std::sin (ang));
+
+        // Filter (coefficients only when cutoff / resonance changed; state is kept so there is no click)
+        const float cut = sm.resolveParam (idx, kLockFilter, s.filterCutoff, g.globalFilterCutoff);
+        const float res = sm.resolveParam (idx, kLockFilter, s.filterRes,    g.globalFilterRes);
+        if (cut != v.liveCutoff || res != v.liveRes)
+        {
+            v.liveCutoff = cut;
+            v.liveRes    = res;
+            setupVoiceFilter (v, cut, res, sampleRate, /*resetState*/ ! (v.filterCoeff < 0.9999f));
+        }
+
+        // Slice EQ
+        const float lowG = sm.resolveParam (idx, kLockEqLow,  s.eqLowGain,  g.globalEqLowGain);
+        const float midG = sm.resolveParam (idx, kLockEqMid,  s.eqMidGain,  g.globalEqMidGain);
+        const float midF = sm.resolveParam (idx, kLockEqMid,  s.eqMidFreq,  g.globalEqMidFreq);
+        const float midQ = sm.resolveParam (idx, kLockEqMid,  s.eqMidQ,     g.globalEqMidQ);
+        const float hiG  = sm.resolveParam (idx, kLockEqHigh, s.eqHighGain, g.globalEqHighGain);
+        if (lowG != v.liveEq[0] || midG != v.liveEq[1] || midF != v.liveEq[2] || midQ != v.liveEq[3] || hiG != v.liveEq[4])
+        {
+            v.liveEq[0] = lowG; v.liveEq[1] = midG; v.liveEq[2] = midF; v.liveEq[3] = midQ; v.liveEq[4] = hiG;
+            constexpr float kBypass = 0.01f;
+            const bool active = std::abs (lowG) > kBypass || std::abs (midG) > kBypass || std::abs (hiG) > kBypass;
+            if (active)
+            {
+                if (! v.eqActive)
+                {
+                    const juce::dsp::ProcessSpec spec { sampleRate, 1, 2 };
+                    v.eqLowShelf.prepare (spec);  v.eqLowShelf.reset();
+                    v.eqMid.prepare (spec);       v.eqMid.reset();
+                    v.eqHighShelf.prepare (spec); v.eqHighShelf.reset();
+                }
+                v.eqLowShelf.setCutoffFrequency (200.f);   v.eqLowShelf.setGainDecibels (lowG);  v.eqLowShelf.setQValue (0.707f);
+                v.eqMid.setCutoffFrequency (juce::jlimit (200.f, 8000.f, midF));
+                v.eqMid.setGainDecibels (midG);            v.eqMid.setQValue (juce::jlimit (0.5f, 4.f, midQ));
+                v.eqHighShelf.setCutoffFrequency (8000.f); v.eqHighShelf.setGainDecibels (hiG);  v.eqHighShelf.setQValue (0.707f);
+            }
+            v.eqActive = active;
+        }
+
+        // Pitch (repitch voices only — time-stretch voices have their own pitch path)
+        if (! v.stretchActive && ! legatoPitchGliding[(size_t) i].load (std::memory_order_relaxed))
+        {
+            const float pitch  = s.pitchSemitones + g.globalPitch + (s.centsDetune + g.globalCentsDetune) / 100.0f;
+            const double tgt   = (double) std::pow (2.0f, pitch / 12.0f);
+            const double d     = tgt - v.speed;
+            v.speed = std::abs (d) < 1.0e-5 ? tgt : v.speed + d * 0.4;
+        }
+    }
 }
 
 void VoicePool::refreshLiveVoice (int i, double sampleRate, bool snap)

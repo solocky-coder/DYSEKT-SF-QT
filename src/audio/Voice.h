@@ -67,6 +67,7 @@ struct Voice
     float        liveCutoff = -1.0f, liveRes = -1.0f;
     chowdsp::SVFBell<float> zEq[3];            // zone EQ: three bells (freq / gain / bandwidth), run after the slice EQ
     bool         zEqActive   = false;
+    float        liveEq[5]   = { 1.0e9f, 0, 0, 0, 0 };   // Slicer live refresh: last-applied slice EQ (low/mid gain, mid freq, mid Q, high gain)
     bool         zEqPrepared = false;
 
     // Signalsmith stretch fields

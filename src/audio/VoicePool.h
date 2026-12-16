@@ -65,6 +65,9 @@ public:
     /** Call once per audio block (audio thread): applies table changes to every active voice. */
     void refreshLiveAll (double sampleRate);
     void refreshLiveVoice (int i, double sampleRate, bool snap);
+    /** Slicer: re-resolves every active sliced voice's level / pan / pitch / filter / EQ from its slice
+        (plus the globals in `g`) each block, so knob edits are heard on notes that are already playing. */
+    void refreshFromSlices (SliceManager& sm, const VoiceStartParams& g, double sampleRate);
     void startVoice (int voiceIdx, const VoiceStartParams& params,
                      SliceManager& sliceMgr, const SampleData& sample);
 

@@ -4546,6 +4546,22 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 
     if (slicerSampleLoaded)
     {
+        // Slicer: slice/global knob edits reach notes that are already playing.
+        {
+            VoiceStartParams lg;
+            lg.globalPitch        = pitchParam->load();
+            lg.globalVolume       = masterVolParam->load();
+            lg.globalCentsDetune  = centsDetuneParam->load();
+            lg.globalPan          = panParam->load();
+            lg.globalFilterCutoff = filterCutoffParam->load();
+            lg.globalFilterRes    = filterResParam->load();
+            if (auto* q = apvts.getRawParameterValue (ParamIds::defaultEqLowGain))  lg.globalEqLowGain  = q->load();
+            if (auto* q = apvts.getRawParameterValue (ParamIds::defaultEqMidGain))  lg.globalEqMidGain  = q->load();
+            if (auto* q = apvts.getRawParameterValue (ParamIds::defaultEqMidFreq))  lg.globalEqMidFreq  = q->load();
+            if (auto* q = apvts.getRawParameterValue (ParamIds::defaultEqMidQ))     lg.globalEqMidQ     = q->load();
+            if (auto* q = apvts.getRawParameterValue (ParamIds::defaultEqHighGain)) lg.globalEqHighGain = q->load();
+            voicePool.refreshFromSlices (sliceManager, lg, currentSampleRate);
+        }
     if (numActiveBuses <= 1)
     {
         // Fast path: single stereo output. Loop per-voice (instead of the
