@@ -394,6 +394,10 @@ private:
     } trimAuditionPlayheadPoller { *this };
 
     void scheduleEngineSync();       // (re)start the debounce timer
+    /** Publishes every zone's level/pan/tune/filter/EQ into processor.liveZoneTable (per MIDI note), where the
+        playback engine applies them in real time — no re-render. Cheap; safe to call on every knob frame. */
+    void pushLiveZoneParams();
+    static bool isLiveZoneField (MultisamplerZoneField f) noexcept;
     // isFreshLoad: true when called right after setInstrument() wholesale-swapped
     // the model (import/New/discard) — sliceManager2 should wipe every slice
     // clean, same as any other fresh file load. false (the debounced-timer

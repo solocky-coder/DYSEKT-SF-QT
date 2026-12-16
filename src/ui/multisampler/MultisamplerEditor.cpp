@@ -780,6 +780,54 @@ void MultisamplerEditor::discardPendingEdits()
 
 // ── Engine sync (plan §5 "Playback synchronization") ────────────────────
 
+bool MultisamplerEditor::isLiveZoneField (MultisamplerZoneField f) noexcept
+{
+    switch (f)
+    {
+        case MultisamplerZoneField::tune:
+        case MultisamplerZoneField::pan:
+        case MultisamplerZoneField::gain:
+        case MultisamplerZoneField::cutoff:
+        case MultisamplerZoneField::resonance:
+        case MultisamplerZoneField::eq1Freq: case MultisamplerZoneField::eq1Gain: case MultisamplerZoneField::eq1Bw:
+        case MultisamplerZoneField::eq2Freq: case MultisamplerZoneField::eq2Gain: case MultisamplerZoneField::eq2Bw:
+        case MultisamplerZoneField::eq3Freq: case MultisamplerZoneField::eq3Gain: case MultisamplerZoneField::eq3Bw:
+            return true;
+        default:
+            return false;
+    }
+}
+
+void MultisamplerEditor::pushLiveZoneParams()
+{
+    auto& table = processor.liveZoneTable;
+
+    // Start from "nothing live", then write every enabled zone over its key range. Where zones overlap
+    // (velocity layers) the later zone wins — the per-note table is a one-value-per-key approximation.
+    for (auto& n : table.notes)
+        n.valid.store (false, std::memory_order_relaxed);
+
+    for (const auto& z : instrument.zones)
+    {
+        if (! z.enabled)
+            continue;
+        for (int note = juce::jlimit (0, 127, z.lowKey); note <= juce::jlimit (0, 127, z.highKey); ++note)
+        {
+            auto& n = table.notes[(size_t) note];
+            n.gainDb.store    (juce::jlimit (-60.0f, 12.0f, z.gainDb), std::memory_order_relaxed);
+            n.pan.store       (juce::jlimit (-1.0f, 1.0f, z.pan),      std::memory_order_relaxed);
+            n.tuneCents.store (z.tuneCents,                             std::memory_order_relaxed);
+            n.cutoffHz.store  (z.filterCutoffHz,                        std::memory_order_relaxed);
+            n.res.store       (z.filterResonance,                       std::memory_order_relaxed);
+            n.eqFreq[0].store (z.eq1Freq, std::memory_order_relaxed);  n.eqGain[0].store (z.eq1Gain, std::memory_order_relaxed);  n.eqBw[0].store (z.eq1Bw, std::memory_order_relaxed);
+            n.eqFreq[1].store (z.eq2Freq, std::memory_order_relaxed);  n.eqGain[1].store (z.eq2Gain, std::memory_order_relaxed);  n.eqBw[1].store (z.eq2Bw, std::memory_order_relaxed);
+            n.eqFreq[2].store (z.eq3Freq, std::memory_order_relaxed);  n.eqGain[2].store (z.eq3Gain, std::memory_order_relaxed);  n.eqBw[2].store (z.eq3Bw, std::memory_order_relaxed);
+            n.valid.store (true, std::memory_order_relaxed);
+            n.serial.store (n.serial.load (std::memory_order_relaxed) + 1u, std::memory_order_release);
+        }
+    }
+}
+
 void MultisamplerEditor::scheduleEngineSync()
 {
     // Restarting the timer on every call is the debounce: only the last
@@ -828,6 +876,8 @@ void MultisamplerEditor::performEngineSync (bool isFreshLoad)
     cacheFile.getParentDirectory().createDirectory();
 
     SfzExporter::Options opts;   // absolute sample paths — this file's location is an implementation detail
+    opts.omitLiveZoneParams = true;   // level/pan/tune/filter/EQ are applied live by the engine (pushLiveZoneParams)
+    pushLiveZoneParams();
 
     // SafePointer, not a raw `this` — the sfzPlayer2/loadSoundFontAsync
     // calls below only happen after a genuine thread hop (fileLoadPool ->
@@ -1404,7 +1454,13 @@ void MultisamplerEditor::applyZoneFieldEdit (MultisamplerZoneField field, float 
     dirty = true;
     zoneMapView.refresh();
     drumPads.rebuild();
-    if (isCommit)
+    if (isLiveZoneField (field))
+    {
+        // Real-time path: no re-render. Every frame (drag or commit) goes straight to the playing voices.
+        pushLiveZoneParams();
+        if (isCommit && onInstrumentChanged) onInstrumentChanged();
+    }
+    else if (isCommit)
     {
         scheduleEngineSync();
         if (onInstrumentChanged) onInstrumentChanged();

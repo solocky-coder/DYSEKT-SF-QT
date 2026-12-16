@@ -19,13 +19,16 @@ static inline float dbToLinear (float dB)
 
 // 2-pole resonant low-pass (TPT state-variable). Resonance 0..1 maps to a 0..18 dB peak at the
 // cutoff, so the pass band stays at unity gain instead of dropping as RES goes up.
-static void setupVoiceFilter (Voice& v, float cutoffHz, float res, double sampleRate)
+static void setupVoiceFilter (Voice& v, float cutoffHz, float res, double sampleRate, bool resetState = true)
 {
     cutoffHz = juce::jlimit (20.0f, 20000.0f, cutoffHz);
     res      = juce::jlimit (0.0f, 1.0f, res);
     v.filterRes = res;
-    v.filterIc1L = v.filterIc2L = v.filterIc1R = v.filterIc2R = 0.0f;
-    v.filterStateL = v.filterStateR = 0.0f;
+    if (resetState)
+    {
+        v.filterIc1L = v.filterIc2L = v.filterIc1R = v.filterIc2R = 0.0f;
+        v.filterStateL = v.filterStateR = 0.0f;
+    }
 
     if (cutoffHz >= 19999.0f && res <= 0.001f)
     {
@@ -329,11 +332,13 @@ void VoicePool::startVoice (int voiceIdx, const VoiceStartParams& p,
     // grainMode / hopAdj removed — Grain algo was a duplicate of Tonal
 
     v.volume = dbToLinear (sm.resolveParam (sliceIdx, kLockVolume, s.volume, p.globalVolume));
+    v.baseVolume = v.volume;
 
     // ── Pan (constant-power law) ──────────────────────────────────────────────
     float resolvedPan = sm.resolveParam (sliceIdx, kLockPan, s.pan, p.globalPan);
     resolvedPan = juce::jlimit (-1.0f, 1.0f, resolvedPan);
     float panAngle = (resolvedPan + 1.0f) * 0.5f * juce::MathConstants<float>::halfPi;
+    v.basePan = resolvedPan;
     v.panL = std::cos (panAngle);
     v.panR = std::sin (panAngle);
 
@@ -431,6 +436,109 @@ void VoicePool::startVoice (int voiceIdx, const VoiceStartParams& p,
             v.speed = pitchRatio;
         }
     }
+
+    v.baseSpeed  = v.speed;
+    v.liveSerial = 0xFFFFFFFFu;
+    v.liveCutoff = v.liveRes = -1.0f;
+    v.zEqActive = false;
+    v.zEqPrepared = false;
+    refreshLiveVoice (voiceIdx, sampleRate, /*snap*/ true);   // zone values apply from the first sample
+}
+
+// ── Live Multisampler zone parameters ────────────────────────────────────────
+void VoicePool::refreshLiveAll (double sampleRate)
+{
+    if (liveTable == nullptr)
+        return;
+    for (int i = 0; i < maxActive; ++i)
+        refreshLiveVoice (i, sampleRate, false);
+}
+
+void VoicePool::refreshLiveVoice (int i, double sampleRate, bool snap)
+{
+    if (liveTable == nullptr)
+        return;
+    Voice& v = voices[(size_t) i];
+    if (! v.active || v.midiNote < 0 || v.midiNote > 127)
+        return;
+
+    const LiveZoneNote& n = liveTable->notes[(size_t) v.midiNote];
+    if (! n.valid.load (std::memory_order_relaxed))
+        return;
+
+    const uint32_t serial = n.serial.load (std::memory_order_acquire);
+    if (serial != v.liveSerial)
+    {
+        v.liveSerial = serial;
+
+        v.liveTgtVol = v.baseVolume * dbToLinear (n.gainDb.load (std::memory_order_relaxed));
+
+        const float pan = juce::jlimit (-1.0f, 1.0f, v.basePan + n.pan.load (std::memory_order_relaxed));
+        const float ang = (pan + 1.0f) * 0.5f * juce::MathConstants<float>::halfPi;
+        v.liveTgtPanL = std::cos (ang);
+        v.liveTgtPanR = std::sin (ang);
+
+        v.liveTgtSpeed = v.baseSpeed * std::pow (2.0, (double) n.tuneCents.load (std::memory_order_relaxed) / 1200.0);
+
+        const float cut = n.cutoffHz.load (std::memory_order_relaxed);
+        const float res = n.res.load (std::memory_order_relaxed);
+        if (cut != v.liveCutoff || res != v.liveRes)
+        {
+            v.liveCutoff = cut;
+            v.liveRes    = res;
+            setupVoiceFilter (v, cut, res, sampleRate, /*resetState*/ ! (v.filterCoeff < 0.9999f));
+        }
+
+        // Zone EQ: three bells.
+        float g[3], f[3], bw[3];
+        bool any = false;
+        for (int b = 0; b < 3; ++b)
+        {
+            g[b]  = n.eqGain[b].load (std::memory_order_relaxed);
+            f[b]  = juce::jlimit (20.0f, 20000.0f, n.eqFreq[b].load (std::memory_order_relaxed));
+            bw[b] = juce::jlimit (0.05f, 4.0f, n.eqBw[b].load (std::memory_order_relaxed));
+            any = any || std::abs (g[b]) > 0.01f;
+        }
+        if (any)
+        {
+            if (! v.zEqPrepared)
+            {
+                const juce::dsp::ProcessSpec spec { sampleRate, 1, 2 };
+                for (auto& e : v.zEq) { e.prepare (spec); e.reset(); }
+                v.zEqPrepared = true;
+            }
+            for (int b = 0; b < 3; ++b)
+            {
+                const float r = std::pow (2.0f, bw[b]);
+                const float q = juce::jlimit (0.1f, 20.0f, std::sqrt (r) / (r - 1.0f));
+                v.zEq[b].setCutoffFrequency (juce::jmin (f[b], (float) (sampleRate * 0.45)));
+                v.zEq[b].setGainDecibels (g[b]);
+                v.zEq[b].setQValue (q);
+            }
+        }
+        v.zEqActive = any && v.zEqPrepared;
+        v.liveDirty = true;
+    }
+
+    if (! v.liveDirty)
+        return;
+
+    // Slew toward the targets (per audio block) so a knob move doesn't zipper or click.
+    const float k = snap ? 1.0f : 0.4f;
+    auto step = [k] (float cur, float tgt) { const float d = tgt - cur; return std::abs (d) < 1.0e-4f ? tgt : cur + d * k; };
+    v.volume = step (v.volume, v.liveTgtVol);
+    v.panL   = step (v.panL,   v.liveTgtPanL);
+    v.panR   = step (v.panR,   v.liveTgtPanR);
+
+    bool speedDone = true;
+    if (! v.stretchActive && ! legatoPitchGliding[(size_t) i].load (std::memory_order_relaxed))
+    {
+        const double d = v.liveTgtSpeed - v.speed;
+        if (std::abs (d) < 1.0e-5) v.speed = v.liveTgtSpeed;
+        else { v.speed += snap ? d : d * 0.4; speedDone = false; }
+    }
+
+    v.liveDirty = ! (v.volume == v.liveTgtVol && v.panL == v.liveTgtPanL && v.panR == v.liveTgtPanR && speedDone);
 }
 
 void VoicePool::releaseNote (int note)
@@ -937,6 +1045,16 @@ void VoicePool::processVoiceSample (int i, const SampleData& sample, double samp
         voiceR = v.eqMid.processSample (1, voiceR);
         voiceL = v.eqHighShelf.processSample (0, voiceL);
         voiceR = v.eqHighShelf.processSample (1, voiceR);
+    }
+
+    // ── Live zone EQ (Multisampler): three bells ─────────────────────────────
+    if (v.zEqActive)
+    {
+        for (auto& e : v.zEq)
+        {
+            voiceL = e.processSample (0, voiceL);
+            voiceR = e.processSample (1, voiceR);
+        }
     }
 
     // ── Pan ───────────────────────────────────────────────────────────[...]

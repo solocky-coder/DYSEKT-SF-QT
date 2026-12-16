@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "AdsrEnvelope.h"
 #include <chowdsp_filters/chowdsp_filters.h>
 #include <memory>
@@ -53,6 +54,20 @@ struct Voice
     chowdsp::SVFBell<float>      eqMid;
     chowdsp::SVFHighShelf<float> eqHighShelf;
     bool         eqActive  = false;  // true when at least one band is non-zero
+
+    // ── Live Multisampler zone parameters (see LiveZoneParams.h) ─────────────
+    // Values captured at note-on (the slice's own settings) that the live zone values are applied on top of.
+    float        baseVolume = 1.0f;
+    float        basePan    = 0.0f;
+    double       baseSpeed  = 1.0;
+    uint32_t     liveSerial = 0xFFFFFFFFu;     // last LiveZoneNote::serial applied to this voice
+    bool         liveDirty  = false;           // targets differ from current values — slew them in
+    float        liveTgtVol = 1.0f, liveTgtPanL = 1.0f, liveTgtPanR = 1.0f;
+    double       liveTgtSpeed = 1.0;
+    float        liveCutoff = -1.0f, liveRes = -1.0f;
+    chowdsp::SVFBell<float> zEq[3];            // zone EQ: three bells (freq / gain / bandwidth), run after the slice EQ
+    bool         zEqActive   = false;
+    bool         zEqPrepared = false;
 
     // Signalsmith stretch fields
     bool         stretchActive = false;

@@ -213,6 +213,7 @@ XivaProcessor::XivaProcessor()
                           .withOutput ("SFZ Player", juce::AudioChannelSet::stereo(), false)),
       apvts (*this, nullptr, "PARAMETERS", ParamLayout::createLayout())
 {
+    voicePool2.liveTable = &liveZoneTable;   // Multisampler zone knobs (level/pan/tune/filter/EQ) are applied live
     masterVolParam = apvts.getRawParameterValue (ParamIds::masterVolume);
     bpmParam       = apvts.getRawParameterValue (ParamIds::defaultBpm);
     pitchParam     = apvts.getRawParameterValue (ParamIds::defaultPitch);
@@ -561,6 +562,12 @@ void XivaProcessor::applyTrimToCurrentSample (int trimStart, int trimEnd)
 void XivaProcessor::loadSoundFontAsync (const juce::File& file, SoundFontLoadTarget target,
                                            int presetBank, int presetProgram)
 {
+    // The live zone table belongs to the Multisampler's own preview render only. Any other SFZ loaded
+    // into the SFZ player must not inherit stale per-note values from it.
+    if (target == SoundFontLoadTarget::SfzPlayer2 && file.getFileName() != "multisampler_preview.sfz")
+        for (auto& n : liveZoneTable.notes)
+            n.valid.store (false, std::memory_order_relaxed);
+
 #if XIVA_HAS_SFIZZ
     // Delegate to SoundFontLoader which uses sfizz to render all active notes
     // into a single stereo buffer and posts the result back via
@@ -5010,6 +5017,7 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         // the Slicer's mono-bus fast path above. Feeds both the overall
         // sfz2PeakL/R meter and the per-slice slicePeak2L/R (SCB) meters from
         // real audio instead of the volume × pan approximation.
+        voicePool2.refreshLiveAll (currentSampleRate);   // Multisampler zone knobs, applied live
         for (int i = 0; i < numSamples; ++i)
         {
             float sL = 0.0f, sR = 0.0f;

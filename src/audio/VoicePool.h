@@ -2,6 +2,7 @@
 #include "Voice.h"
 #include "SliceManager.h"
 #include "SampleData.h"
+#include "LiveZoneParams.h"
 #include "signalsmith-stretch.h"
 #include <array>
 #include <atomic>
@@ -58,6 +59,12 @@ public:
     VoicePool();
 
     int allocate();
+
+    /** Multisampler real-time zone parameters (level/pan/tune/filter/EQ). Null = disabled (Slicer pool). */
+    const LiveZoneTable* liveTable = nullptr;
+    /** Call once per audio block (audio thread): applies table changes to every active voice. */
+    void refreshLiveAll (double sampleRate);
+    void refreshLiveVoice (int i, double sampleRate, bool snap);
     void startVoice (int voiceIdx, const VoiceStartParams& params,
                      SliceManager& sliceMgr, const SampleData& sample);
 

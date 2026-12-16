@@ -36,6 +36,11 @@ public:
             playback sync path writes, since that file's location is
             implementation detail and gains nothing from relative paths. */
         bool useRelativeSamplePaths = false;
+
+        /** The Multisampler's playback preview: level, pan, tune, filter and EQ are NOT written, because the
+            engine applies them live (see LiveZoneParams.h / MultisamplerEditor::pushLiveZoneParams). Saved and
+            exported .sfz files always keep them (leave this false). Instrument-level transpose/gain stay baked. */
+        bool omitLiveZoneParams = false;
     };
 
     /** Renders `instrument` to SFZ text. `destinationFile` need not exist yet;

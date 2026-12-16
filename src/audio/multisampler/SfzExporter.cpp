@@ -44,16 +44,17 @@ namespace
         // Instrument-level transpose/gain are baked into each region here —
         // see SfzExporter.h for why the model doesn't try to express a
         // separate global scope in the generated file.
-        const float tune = z.tuneCents + extraTuneCents;
+        const bool live = opts.omitLiveZoneParams;
+        const float tune = (live ? 0.0f : z.tuneCents) + extraTuneCents;
         if (tune != 0.0f)
             out << "tune=" << juce::String (tune, 2) << "\n";
         if (transposeSemitones != 0)
             out << "transpose=" << transposeSemitones << "\n";
 
-        const float volume = juce::jlimit (-60.0f, 12.0f, z.gainDb + extraGainDb);
+        const float volume = juce::jlimit (-60.0f, 12.0f, (live ? 0.0f : z.gainDb) + extraGainDb);
         if (volume != 0.0f)
             out << "volume=" << juce::String (volume, 2) << "\n";
-        if (z.pan != 0.0f)
+        if (! live && z.pan != 0.0f)
             out << "pan=" << juce::String (z.pan * 100.0f, 1) << "\n";
 
         // Native [start, end) -> SFZ inclusive end; see SfzImporter.cpp's
@@ -85,24 +86,24 @@ namespace
             out << "ampeg_attack=0 ampeg_decay=0 ampeg_sustain=100 ampeg_release=0.005\n"
                 << "xiva_envelope_off=1\n";
 
-        if (z.filterCutoffHz < 20000.0f)
+        if (! live && z.filterCutoffHz < 20000.0f)
             out << "cutoff=" << juce::String (z.filterCutoffHz, 1) << "\n";
-        if (z.filterResonance > 0.0f)
+        if (! live && z.filterResonance > 0.0f)
             out << "resonance=" << juce::String (z.filterResonance * 40.0f, 2) << "\n";
 
         // Per-zone 3-band EQ — see SampleZone::eq1Freq's doc comment. Each
         // band is only written when it differs from its struct default, same
         // "don't clutter a plain zone's region" reasoning as cutoff/resonance
         // above.
-        if (z.eq1Freq != 100.0f || z.eq1Gain != 0.0f || z.eq1Bw != 1.0f)
+        if (! live && (z.eq1Freq != 100.0f || z.eq1Gain != 0.0f || z.eq1Bw != 1.0f))
             out << "eq1_freq=" << juce::String (z.eq1Freq, 1)
                 << " eq1_gain=" << juce::String (z.eq1Gain, 2)
                 << " eq1_bw=" << juce::String (z.eq1Bw, 2) << "\n";
-        if (z.eq2Freq != 1000.0f || z.eq2Gain != 0.0f || z.eq2Bw != 1.0f)
+        if (! live && (z.eq2Freq != 1000.0f || z.eq2Gain != 0.0f || z.eq2Bw != 1.0f))
             out << "eq2_freq=" << juce::String (z.eq2Freq, 1)
                 << " eq2_gain=" << juce::String (z.eq2Gain, 2)
                 << " eq2_bw=" << juce::String (z.eq2Bw, 2) << "\n";
-        if (z.eq3Freq != 8000.0f || z.eq3Gain != 0.0f || z.eq3Bw != 1.0f)
+        if (! live && (z.eq3Freq != 8000.0f || z.eq3Gain != 0.0f || z.eq3Bw != 1.0f))
             out << "eq3_freq=" << juce::String (z.eq3Freq, 1)
                 << " eq3_gain=" << juce::String (z.eq3Gain, 2)
                 << " eq3_bw=" << juce::String (z.eq3Bw, 2) << "\n";

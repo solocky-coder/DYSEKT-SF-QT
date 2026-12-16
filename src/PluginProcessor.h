@@ -589,6 +589,7 @@ public:
      *  of sliceManager/voicePool/sampleData -- loading a file into one
      *  engine never touches the other. */
     SliceManager     sliceManager2;
+    LiveZoneTable    liveZoneTable;   // Multisampler real-time zone params (message thread writes, audio reads)
     VoicePool        voicePool2;
 
     /** Zone Builder edits (loKey/hiKey/root/pitch/pan/volume/release/loop --
