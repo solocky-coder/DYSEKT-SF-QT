@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <limits>
 #include "../sequencer/SequencerEngine.h"
 #include "XivaLookAndFeel.h"
 #include "UIHelpers.h"
@@ -452,6 +453,15 @@ public:
             return true;
         }
 
+        // R — reverse the order of the notes (retrograde). R = whole clip, Shift+R = the
+        // selection only. Destructive and undoable (Ctrl+Z); the arranger's R is the
+        // non-destructive clip toggle.
+        if (k.getKeyCode() == 'R' && ! k.getModifiers().isCommandDown() && ! k.getModifiers().isAltDown())
+        {
+            if (clip) reverseNotes (clip, k.getModifiers().isShiftDown());
+            return true;
+        }
+
         // Ctrl+Q — quantise
         if (k.isKeyCode ('Q') && k.getModifiers().isCommandDown())
         {
@@ -530,6 +540,9 @@ public:
             m.addItem (6,  "Quantise selection",   ! selectedNotes.isEmpty());
             m.addItem (7,  "Set velocity...",      ! selectedNotes.isEmpty());
             m.addSeparator();
+            m.addItem (10, "Reverse all notes (R)",         ! clip->getNotes().isEmpty());
+            m.addItem (11, "Reverse selection (Shift+R)",   selectedNotes.size() > 1);
+            m.addSeparator();
             m.addItem (8,  "Delete selected",      ! selectedNotes.isEmpty());
             m.addSeparator();
             m.addItem (9,  "Zoom to fit");
@@ -550,6 +563,8 @@ public:
                     case 7:  showSetVelocityDialog(clip); break;
                     case 8:  deleteSelected(clip); break;
                     case 9:  zoomToFit(clip); break;
+                    case 10: reverseNotes (clip, false); break;
+                    case 11: reverseNotes (clip, true);  break;
                     case 20: setActiveTool (Tool::Select); break;
                     case 21: setActiveTool (Tool::Draw);   break;
                     case 22: setActiveTool (Tool::Erase);  break;
@@ -898,6 +913,49 @@ private:
         engine.seekToTick (snap (selEnd));
         pasteClipboard (clip);
         engine.seekToTick (savedPH);
+        repaint(); velocityLane.repaint();
+    }
+
+    /** Retrograde: mirrors note start positions so the first note becomes the last.
+        Durations, pitches and velocities are kept. selectionOnly = false mirrors
+        every note across the whole clip; true mirrors just the selected notes across
+        their own span (first start .. last end). One undo step either way. */
+    void reverseNotes (MidiClip* clip, bool selectionOnly)
+    {
+        if (! clip) return;
+
+        juce::Array<MidiNote> src;
+        int64_t anchorStart = 0, anchorEnd = 0;
+        {
+            const juce::ScopedReadLock sl (clip->getLock());
+            src = clip->getNotes();
+            anchorEnd = clip->getLengthTicks();
+        }
+        if (src.isEmpty()) return;
+
+        juce::Array<int> picked;
+        if (selectionOnly)
+        {
+            for (int i : selectedNotes)
+                if (juce::isPositiveAndBelow (i, src.size()))
+                    picked.addIfNotAlreadyThere (i);
+            if (picked.size() < 2) return;   // one note mirrors onto itself: nothing to do
+
+            anchorStart = std::numeric_limits<int64_t>::max();
+            anchorEnd   = 0;
+            for (int i : picked)
+            {
+                anchorStart = juce::jmin (anchorStart, src[i].startTick);
+                anchorEnd   = juce::jmax (anchorEnd,   src[i].endTick());
+            }
+        }
+        else if (src.size() < 2)
+            return;
+
+        pushUndo (clip);
+        clip->setNotes (MidiClip::mirrored (src, anchorStart, anchorEnd, selectionOnly ? &picked : nullptr));
+        selectedNotes.clear();   // indices refer to the old order
+        velocityLane.setSelectedNote (-1);
         repaint(); velocityLane.repaint();
     }
 

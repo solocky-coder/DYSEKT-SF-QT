@@ -1251,6 +1251,16 @@ public:
             return true;
         }
 
+        // R — toggle the selected clip's note-order reverse (non-destructive; the notes
+        // are untouched and play mirrored). Ctrl/Alt+R stay free for other shortcuts.
+        if (k.getKeyCode() == 'R' && ! k.getModifiers().isCommandDown()
+            && ! k.getModifiers().isAltDown() && ! k.getModifiers().isShiftDown()
+            && selectedTrack >= 0)
+        {
+            toggleClipReverse (selectedTrack, selectedClip);
+            return true;
+        }
+
         // Tool shortcuts — same letters/keys as PianoRollComponent's Tool.
         if (k.getKeyCode() == 'S') { setActiveTool (Tool::Select); return true; }
         if (k.getKeyCode() == 'D') { setActiveTool (Tool::Draw);   return true; }
@@ -2156,6 +2166,8 @@ private:
         const SequencerTrackInfo info = validTrack ? engine.getTrackInfo (trackIdx)
                                                     : SequencerTrackInfo{};
         const bool onClip = validTrack && (clipIdx >= 0);
+        const MidiClip* menuClip = onClip ? engine.getClip (trackIdx, clipIdx) : nullptr;
+        const bool clipReversed  = menuClip != nullptr && menuClip->isReversed();
         juce::PopupMenu m;
 
         // Tool submenu — same entry as PianoRollComponent's clip/note-grid
@@ -2195,6 +2207,9 @@ private:
                 m.addSeparator();
                 m.addItem (8, "Repeat clip");
                 m.addItem (4, "Duplicate to next track");
+                m.addSeparator();
+                m.addItem (9,  "Reverse clip (R)", true, clipReversed);
+                m.addItem (10, "Bake reverse into notes", clipReversed);
                 m.addSeparator();
                 m.addItem (2, info.enabled ? "Mute track" : "Unmute track");
                 m.addItem (3, "Clear clip");
@@ -2284,11 +2299,16 @@ private:
                                 const int64_t start = srcInfo.startTick + srcInfo.lengthTicks * rep;
                                 const int newIdx = engine.addClip (trackIdx, start, srcInfo.lengthTicks);
                                 if (MidiClip* dst = engine.getClip (trackIdx, newIdx))
+                                {
                                     dst->setNotes (notes);
+                                    dst->setReversed (src->isReversed());
+                                }
                             }
                         }
                         break;
                     }
+                    case 9:  toggleClipReverse (trackIdx, clipIdx); break;
+                    case 10: bakeClipReverse   (trackIdx, clipIdx); break;
                     case 30: setActiveTool (Tool::Select); break;
                     case 31: setActiveTool (Tool::Draw);   break;
                     case 32: setActiveTool (Tool::Erase);  break;
@@ -2371,7 +2391,34 @@ private:
         if (! dst) return;
         const juce::ScopedReadLock sl (src->getLock());
         dst->setNotes (src->getNotes());
+        dst->setReversed (src->isReversed());
         repaint();
+    }
+
+    /** Non-destructive clip reverse (R): the clip's notes are untouched and the
+        sequencer plays them mirrored across the clip. Toggle again to undo. */
+    void toggleClipReverse (int trackIdx, int clipIdx)
+    {
+        if (const MidiClip* c = engine.getClip (trackIdx, clipIdx))
+            engine.setClipReversed (trackIdx, clipIdx, ! c->isReversed());
+        repaint(); trackStrip.repaint();
+    }
+
+    /** Rewrites a reversed clip's notes into their mirrored positions and clears the
+        flag, so the clip sounds exactly the same but now holds the reversed notes
+        (and can be edited, split or exported as such). Both changes happen under
+        one write lock, so the audio thread never sees half of it. */
+    void bakeClipReverse (int trackIdx, int clipIdx)
+    {
+        MidiClip* c = engine.getClip (trackIdx, clipIdx);
+        if (c == nullptr || ! c->isReversed()) return;
+        {
+            const juce::ScopedWriteLock wl (c->getLock());
+            c->setNotes (MidiClip::mirrored (c->getNotes(), 0, c->getLengthTicks()));
+            c->setReversed (false);
+        }
+        engine.requestNoteFlush();
+        repaint(); trackStrip.repaint();
     }
 
     //==========================================================================
@@ -3457,6 +3504,17 @@ private:
         g.saveState();
         g.reduceClipRegion (clipR.withTrimmedTop (headerH).withTrimmedBottom (2));
 
+        const bool reversedClip = clip->isReversed();
+        if (reversedClip)   // small "R" badge so a reversed clip is recognisable at a glance
+        {
+            const auto badge = juce::Rectangle<float> ((float) clipR.getRight() - 17.f, (float) previewY + 2.f, 14.f, 12.f);
+            g.setColour (juce::Colours::black.withAlpha (0.55f));
+            g.fillRoundedRectangle (badge, 3.f);
+            g.setColour (juce::Colour (0xFFFFB347));
+            g.setFont (juce::Font (9.f, juce::Font::bold));
+            g.drawText ("R", badge.toNearestInt(), juce::Justification::centred, false);
+        }
+
         // Bar-boundary grid lines behind the notes
         {
             const int64_t ppq    = MidiClip::kPPQ;
@@ -3485,10 +3543,12 @@ private:
             for (const auto& n : notes)
             {
                 if (n.startTick >= clipLen) continue;
+                const int64_t drawStart = reversedClip ? MidiClip::mirrorStart (n.startTick, n.durationTick, 0, clipLen) : n.startTick;
+                const int64_t drawDur   = reversedClip ? MidiClip::mirrorDuration (n.startTick, n.durationTick, clipLen) : n.durationTick;
                 const float nx = clipR.getX()
-                    + (float)(n.startTick) / (float)clipLen * clipR.getWidth();
+                    + (float)(drawStart) / (float)clipLen * clipR.getWidth();
                 const float nw = juce::jmax (1.5f,
-                    (float)(n.durationTick) / (float)clipLen * clipR.getWidth() - 0.5f);
+                    (float)(drawDur) / (float)clipLen * clipR.getWidth() - 0.5f);
                 const float pitch = (float)(n.note - loNote) / (float)range;
                 const float ny = (float)previewY + (1.f - pitch) * (float)(previewH - 3);
                 const float nh = juce::jmax (1.5f, (float)previewH / (float)range);

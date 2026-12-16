@@ -106,6 +106,7 @@ struct SequencerEngine::Impl
     std::atomic<bool>    pendingPlay  { false };
     std::atomic<bool>    pendingStop  { false };
     std::atomic<bool>    pendingRewind{ false };
+    std::atomic<bool>    pendingFlush { false };   // release held notes (clip reverse toggled)
     std::atomic<bool>    pendingSeek  { false };
     std::atomic<int64_t> pendingSeekTick { 0 };
 
@@ -348,13 +349,30 @@ struct SequencerEngine::Impl
         const int  layerLo = track.layerLoKey.load (std::memory_order_relaxed);
         const int  layerHi = track.layerHiKey.load (std::memory_order_relaxed);
 
-        for (const auto& n : slot.clip.getNotes())
+        // Reversed clip: play the stored notes mirrored across the clip, and walk them
+        // back to front so a same-pitch note-off is queued before the note-on that
+        // lands on the same sample (adjacent chops of one slice).
+        const bool    rev     = slot.clip.isReversed();
+        const int64_t revLen  = slot.clip.getLengthTicks();
+        const auto&   allNotes = slot.clip.getNotes();
+        const int     numNotes = allNotes.size();
+
+        for (int ni = 0; ni < numNotes; ++ni)
         {
+            const auto& n = allNotes.getReference (rev ? numNotes - 1 - ni : ni);
             if (isLayer && (n.note < layerLo || n.note > layerHi))
                 continue;
 
-            const double nStart = (double) n.startTick;
-            const double nEnd   = (double) n.endTick();
+            double nStart = (double) n.startTick;
+            double nEnd   = (double) n.endTick();
+            if (rev)
+            {
+                if (n.startTick >= revLen)
+                    continue;   // never sounded forward (starts past the clip end), so it doesn't mirror either
+                const int64_t ms = MidiClip::mirrorStart (n.startTick, n.durationTick, 0, revLen);
+                nStart = (double) ms;
+                nEnd   = (double) (ms + MidiClip::mirrorDuration (n.startTick, n.durationTick, revLen));
+            }
 
             if (nStart >= clipLocalStart && nStart < clipLocalEnd)
             {
@@ -1254,6 +1272,22 @@ MidiClip& SequencerEngine::getClip()
     return (*snap)[0]->getClipSlot (0)->clip;
 }
 
+void SequencerEngine::setClipReversed (int trackIndex, int clipIndex, bool reversed)
+{
+    if (MidiClip* c = getClip (trackIndex, clipIndex))
+    {
+        // Held notes were scheduled against the old direction: release them so a
+        // note-off that no longer exists in the new order can't leave one hanging.
+        c->setReversed (reversed);
+        requestNoteFlush();
+    }
+}
+
+void SequencerEngine::requestNoteFlush() noexcept
+{
+    impl->pendingFlush.store (true, std::memory_order_relaxed);
+}
+
 int SequencerEngine::addClip (int trackIndex, int64_t startTick, int64_t lengthTicks)
 {
     auto snap = impl->getTracks();
@@ -1687,6 +1721,8 @@ void SequencerEngine::processBlock (juce::MidiBuffer& outMidi, const juce::MidiB
             impl->openRecNotes.clearQuick();
         }
     }
+    if (impl->pendingFlush.exchange (false, std::memory_order_relaxed))
+        impl->flushAllActiveNotes (outMidi, 0);
     if (impl->pendingRewind.exchange (false, std::memory_order_relaxed))
     {
         impl->flushAllActiveNotes (outMidi, 0);

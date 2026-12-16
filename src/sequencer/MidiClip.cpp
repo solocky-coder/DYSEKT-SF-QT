@@ -7,13 +7,17 @@
 
 #include "MidiClip.h"
 
+namespace { constexpr int kReversedCountFlag = 0x40000000; }
+
 //==============================================================================
 MidiClip::MidiClip (MidiClip&& other) noexcept
 {
     const juce::ScopedWriteLock sl (other.lock);
     lengthTicks.store (other.lengthTicks.load (std::memory_order_relaxed), std::memory_order_relaxed);
     notes             = std::move (other.notes);
+    reversed.store (other.reversed.load (std::memory_order_relaxed), std::memory_order_relaxed);
     other.lengthTicks.store (kPPQ * 4 * 4, std::memory_order_relaxed);
+    other.reversed.store (false, std::memory_order_relaxed);
     // midiList is not transferred — caller must re-attach if needed.
 }
 
@@ -25,7 +29,9 @@ MidiClip& MidiClip::operator= (MidiClip&& other) noexcept
         const juce::ScopedWriteLock rl (other.lock);
         lengthTicks.store (other.lengthTicks.load (std::memory_order_relaxed), std::memory_order_relaxed);
         notes             = std::move (other.notes);
+        reversed.store (other.reversed.load (std::memory_order_relaxed), std::memory_order_relaxed);
         other.lengthTicks.store (kPPQ * 4 * 4, std::memory_order_relaxed);
+        other.reversed.store (false, std::memory_order_relaxed);
         // midiList is not transferred — caller must re-attach if needed.
     }
     return *this;
@@ -154,7 +160,9 @@ void MidiClip::writeToStream (juce::MemoryOutputStream& s) const
 {
     const juce::ScopedReadLock sl (lock);
     s.writeInt64 (lengthTicks);
-    s.writeInt   (notes.size());
+    // The reverse flag rides in bit 30 of the note count so the stream layout
+    // is unchanged: older project files read back as "not reversed".
+    s.writeInt   (notes.size() | (reversed.load (std::memory_order_relaxed) ? kReversedCountFlag : 0));
     for (const auto& n : notes)
     {
         s.writeInt   (n.note);
@@ -168,7 +176,9 @@ bool MidiClip::readFromStream (juce::MemoryInputStream& s)
 {
     const int64_t len   = s.readInt64();
     if (len <= 0) return false;
-    const int     count = s.readInt();
+    const int     rawCount = s.readInt();
+    const bool    wasReversed = (rawCount & kReversedCountFlag) != 0;
+    const int     count = rawCount & ~kReversedCountFlag;
     if (count < 0 || count > 100000) return false;
 
     juce::Array<MidiNote> loaded;
@@ -188,6 +198,7 @@ bool MidiClip::readFromStream (juce::MemoryInputStream& s)
     const juce::ScopedWriteLock sl (lock);
     lengthTicks = len;
     notes       = std::move (loaded);
+    reversed.store (wasReversed, std::memory_order_relaxed);
     rebuildMidiList();
     return true;
 }
