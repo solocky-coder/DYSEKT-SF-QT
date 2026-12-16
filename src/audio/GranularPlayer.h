@@ -2,6 +2,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <array>
 #include <atomic>
+#include "GrainWindow.h"
 #include <cmath>
 #include <memory>
 
@@ -46,6 +47,13 @@ public:
         std::atomic<float> pan        { 0.0f };
         std::atomic<float> attackMs   { 10.0f };
         std::atomic<float> releaseMs  { 250.0f };
+
+        // Editable grain window (see GrainWindow.h). winCustom=false keeps the classic SHAPE (Tukey) window,
+        // so projects saved before the editor existed sound the same.
+        std::atomic<bool>     winCustom { false };
+        std::atomic<float>    winX[3] { { 0.4f }, { 0.5f }, { 0.6f } };
+        std::atomic<float>    winY[3] { { 1.0f }, { 1.0f }, { 1.0f } };
+        std::atomic<uint32_t> winSerial { 0 };    // bumped by the UI after every edit
     };
 
     Params params;
@@ -174,6 +182,12 @@ public:
         // keep overall level roughly steady as density / grain length change
         const float overlapGain = 1.0f / std::sqrt (juce::jmax (1.0f, density * grainMs * 0.001f));
         const float tukeyAlpha  = juce::jmap (shape, 1.0f, 0.08f);
+        const bool customWin = params.winCustom.load (std::memory_order_relaxed);
+        if (customWin)
+        {
+            const uint32_t ser = params.winSerial.load (std::memory_order_acquire);
+            if (ser != lutSerial) { rebuildWindowLut(); lutSerial = ser; }
+        }
 
         const float mainPanL = std::cos ((panMain + 1.0f) * 0.25f * juce::MathConstants<float>::pi);
         const float mainPanR = std::sin ((panMain + 1.0f) * 0.25f * juce::MathConstants<float>::pi);
@@ -227,7 +241,7 @@ public:
                     const float sR = srcR[i0] + frac * (srcR[i1] - srcR[i0]);
 
                     const float t = (float) g.age / (float) g.length;
-                    const float w = windowAt (t, tukeyAlpha);
+                    const float w = customWin ? lutAt (t) : windowAt (t, tukeyAlpha);
 
                     l += sL * w * g.gainL;
                     r += sR * w * g.gainR;
@@ -292,6 +306,29 @@ private:
     {
         rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
         return (float) (rng & 0xFFFFFF) / (float) 0x1000000;
+    }
+
+    static constexpr int kLut = 256;
+    std::array<float, kLut + 1> windowLut {};
+    uint32_t lutSerial = 0xFFFFFFFFu;
+
+    void rebuildWindowLut() noexcept
+    {
+        float xi[3], yi[3];
+        for (int i = 0; i < 3; ++i)
+        {
+            xi[i] = params.winX[i].load (std::memory_order_relaxed);
+            yi[i] = params.winY[i].load (std::memory_order_relaxed);
+        }
+        for (int i = 0; i <= kLut; ++i)
+            windowLut[(size_t) i] = grainwin::curveAt ((float) i / (float) kLut, xi, yi);
+    }
+    float lutAt (float t) const noexcept
+    {
+        const float f = juce::jlimit (0.0f, 1.0f, t) * (float) kLut;
+        const int   i = juce::jmin ((int) f, kLut - 1);
+        const float a = f - (float) i;
+        return windowLut[(size_t) i] + a * (windowLut[(size_t) i + 1] - windowLut[(size_t) i]);
     }
 
     static float windowAt (float t, float alpha) noexcept

@@ -5759,6 +5759,12 @@ void XivaProcessor::saveGranularState()
     node.setProperty ("pan",       p.pan.load(),       nullptr);
     node.setProperty ("attackMs",  p.attackMs.load(),  nullptr);
     node.setProperty ("releaseMs", p.releaseMs.load(), nullptr);
+    node.setProperty ("winCustom", p.winCustom.load(), nullptr);
+    for (int i = 0; i < 3; ++i)
+    {
+        node.setProperty ("winX" + juce::String (i), p.winX[i].load(), nullptr);
+        node.setProperty ("winY" + juce::String (i), p.winY[i].load(), nullptr);
+    }
     node.setProperty ("channel",   granularChannel.load(), nullptr);
     node.setProperty ("sourceMode", granularSourceMode, nullptr);
     node.setProperty ("sourcePath", granularSourcePath, nullptr);
@@ -5773,6 +5779,13 @@ void XivaProcessor::loadGranularState()
     f ("position", p.position); f ("jitter", p.jitter); f ("grainMs", p.grainMs); f ("density", p.density);
     f ("tune", p.tuneSemis); f ("spread", p.spread); f ("shape", p.shape); f ("stereo", p.stereo);
     f ("volumeDb", p.volumeDb); f ("pan", p.pan); f ("attackMs", p.attackMs); f ("releaseMs", p.releaseMs);
+    for (int i = 0; i < 3; ++i)
+    {
+        f (("winX" + juce::String (i)).toRawUTF8(), p.winX[i]);
+        f (("winY" + juce::String (i)).toRawUTF8(), p.winY[i]);
+    }
+    p.winCustom.store ((bool) node.getProperty ("winCustom", false));
+    p.winSerial.fetch_add (1u, std::memory_order_release);
     granularChannel.store (juce::jlimit (2, 15, (int) node.getProperty ("channel", 14)));
     granularSourceMode = (int) node.getProperty ("sourceMode", 0);
     granularSourcePath = node.getProperty ("sourcePath", "").toString();

@@ -3,6 +3,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "../PluginProcessor.h"
 #include "XivaLookAndFeel.h"
+#include "GranularPresets.h"
 
 //==============================================================================
 //  Granular player UI - original XIVA look: dark cards with hairline borders,
@@ -215,13 +216,20 @@ public:
                                 "plays from the live keyboard on channel 1.");
         channelPill.onClick = [this] { showChannelMenu(); };
         channelPill.setLabel ("CH " + juce::String (proc.granularChannel.load()));
-        for (auto* c : { &loadPill, &slicerPill, &channelPill }) addAndMakeVisible (*c);
+        presetPill.setLabel ("Presets");
+        presetPill.setTooltip ("Factory and saved grain presets (grain character + window shape)");
+        presetPill.onClick = [this] { showPresetMenu(); };
+        for (auto* c : { &loadPill, &slicerPill, &channelPill, &presetPill }) addAndMakeVisible (*c);
 
         auto add = [this] (int idx, const char* label, std::atomic<float>& t, double lo, double hi, double def,
                            const char* unit, int dp, double skewMid = -1.0, bool bipolar = false)
         {
             knobs[(size_t) idx] = std::make_unique<Knob> (label, t, lo, hi, def, unit, dp, skewMid, bipolar);
-            knobs[(size_t) idx]->onChange = [this] { repaint (waveCard); repaint (shapeCard); };
+            knobs[(size_t) idx]->onChange = [this, idx]
+            {
+                if (idx == kShape) applyShapeKnob();
+                repaint (waveCard); repaint (shapeCard);
+            };
             addAndMakeVisible (*knobs[(size_t) idx]);
         };
         add (kPosition, "POSITION", g.position,  0.0, 1.0,    0.25, "",     2);
@@ -333,6 +341,8 @@ public:
             channelPill.setBounds (hr.removeFromRight (pw - 20)); hr.removeFromRight (8);
             slicerPill.setBounds  (hr.removeFromRight (pw + 10)); hr.removeFromRight (8);
             loadPill.setBounds    (hr.removeFromRight (pw));
+            hr.removeFromRight (8);
+            presetPill.setBounds  (hr.removeFromRight (pw - 20));
         }
 
         // knob cards: SOURCE (2) | GRAIN (6) | ENVELOPE / OUTPUT (4)
@@ -359,24 +369,69 @@ public:
     //--------------------------------------------------------------------------------
     void mouseDown (const juce::MouseEvent& e) override
     {
+        if (shapePlot().expanded (10, 10).contains (e.getPosition()))
+        {
+            auto& pr = proc.granular.params;
+            if (! pr.winCustom.load())
+                applyShapeKnob();                     // start editing from the classic window
+            int best = -1; float bd = 18.0f;
+            for (int i = 0; i < 3; ++i)
+            {
+                const float d = shapePointPos (i).getDistanceFrom (e.position);
+                if (d < bd) { bd = d; best = i; }
+            }
+            shapeDragPoint = best;
+            dragMode = best >= 0 ? DragShape : DragNone;
+            repaint (shapeCard);
+            return;
+        }
         if (keysInner().contains (e.getPosition())) { dragMode = DragKeys; playKeyAt (e.getPosition()); return; }
         if (waveInner().contains (e.getPosition())) { dragMode = DragPosition; setPositionFromMouse (e); return; }
         dragMode = DragNone;
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        if (dragMode == DragShape && shapeDragPoint >= 0)
+        {
+            auto plot = shapePlot().toFloat();
+            auto& pr = proc.granular.params;
+            const int i = shapeDragPoint;
+            const float lo = i == 0 ? 0.02f : pr.winX[i - 1].load() + 0.02f;
+            const float hi = i == 2 ? 0.98f : pr.winX[i + 1].load() - 0.02f;
+            pr.winX[i].store (juce::jlimit (lo, juce::jmax (lo, hi), (e.position.x - plot.getX()) / plot.getWidth()));
+            pr.winY[i].store (juce::jlimit (0.0f, 1.0f, (plot.getBottom() - e.position.y) / plot.getHeight()));
+            pr.winCustom.store (true);
+            pr.winSerial.fetch_add (1u, std::memory_order_release);
+            repaint (shapeCard);
+            return;
+        }
         if (dragMode == DragPosition) setPositionFromMouse (e);
         else if (dragMode == DragKeys) playKeyAt (e.getPosition());
     }
+    void mouseDoubleClick (const juce::MouseEvent& e) override
+    {
+        if (shapePlot().expanded (10, 10).contains (e.getPosition()))
+        {
+            // back to the classic smooth window
+            auto& pr = proc.granular.params;
+            pr.shape.store (0.0f);
+            pr.winCustom.store (false);
+            pr.winSerial.fetch_add (1u, std::memory_order_release);
+            if (knobs[(size_t) kShape] != nullptr) knobs[(size_t) kShape]->syncFromTarget();
+            repaint (shapeCard);
+        }
+    }
     void mouseUp (const juce::MouseEvent&) override
     {
+        if (dragMode == DragShape) { shapeDragPoint = -1; repaint (shapeCard); }
         if (dragMode == DragKeys && heldKey >= 0) { proc.granular.uiNote (heldKey, false); heldKey = -1; repaint (keysCard); }
         dragMode = DragNone;
     }
 
 private:
     enum { kPosition, kJitter, kSize, kDensity, kPitch, kSpread, kShape, kStereo, kAttack, kRelease, kVolume, kPan, kNumKnobs };
-    enum Drag { DragNone, DragPosition, DragKeys };
+    enum Drag { DragNone, DragPosition, DragKeys, DragShape };
+    int shapeDragPoint = -1;
     static constexpr int kFirstKey = 36, kWhiteKeys = 28;   // C2 .. B5
 
     struct KnobCard { juce::String title; juce::Rectangle<int> area; int titleH; };
@@ -492,17 +547,49 @@ private:
     }
 
     //── grain shape card ──────────────────────────────────────────────────────────
+    juce::Rectangle<int> shapePlot() const
+    {
+        auto r = shapeCard.reduced (14, 10);
+        r.removeFromTop (16);
+        r.removeFromBottom (16);
+        return r.reduced (0, 4);
+    }
+
+    juce::Point<float> shapePointPos (int i) const
+    {
+        auto plot = shapePlot().toFloat();
+        auto& pr = proc.granular.params;
+        return { plot.getX() + pr.winX[i].load() * plot.getWidth(),
+                 plot.getBottom() - pr.winY[i].load() * plot.getHeight() };
+    }
+
+    /** SHAPE knob = quick preset for the window curve: writes the three points from the knob value. */
+    void applyShapeKnob()
+    {
+        auto& pr = proc.granular.params;
+        float xi[3], yi[3];
+        grainwin::fromShapeKnob (pr.shape.load(), xi, yi);
+        for (int i = 0; i < 3; ++i) { pr.winX[i].store (xi[i]); pr.winY[i].store (yi[i]); }
+        pr.winCustom.store (true);
+        pr.winSerial.fetch_add (1u, std::memory_order_release);
+    }
+
     void paintShape (juce::Graphics& g)
     {
         using namespace grain_ui;
         auto r = shapeCard.reduced (14, 10);
         g.setColour (dim());
         g.setFont (caps (12.0f));
-        g.drawText ("GRAIN SHAPE", r.removeFromTop (16), juce::Justification::centredLeft);
+        auto titleRow = r.removeFromTop (16);
+        g.drawText ("GRAIN SHAPE", titleRow, juce::Justification::centredLeft);
 
         auto& pr = proc.granular.params;
+        const bool custom = pr.winCustom.load();
+        g.setColour (faint());
+        g.drawText (custom ? "CUSTOM  -  DRAG THE POINTS" : "DRAG A POINT TO EDIT", titleRow, juce::Justification::centredRight);
+
         const float shape = pr.shape.load();
-        const float alpha = juce::jmap (shape, 1.0f, 0.08f);          // same mapping the player uses
+        const float alpha = juce::jmap (shape, 1.0f, 0.08f);          // same mapping the player uses (classic window)
         const float ms = pr.grainMs.load(), dens = pr.density.load();
         const float overlap = dens * ms * 0.001f;
 
@@ -510,14 +597,23 @@ private:
         auto plot = r.reduced (0, 4);
         if (plot.getHeight() > 12 && plot.getWidth() > 20)
         {
+            float xi[3], yi[3];
+            for (int i = 0; i < 3; ++i) { xi[i] = pr.winX[i].load(); yi[i] = pr.winY[i].load(); }
+
             juce::Path p;
             const int N = juce::jmax (16, plot.getWidth() / 3);
             for (int i = 0; i <= N; ++i)
             {
                 const float t = (float) i / (float) N, hh = alpha * 0.5f;
-                float v = 1.0f;
-                if (t < hh)           v = 0.5f * (1.0f - std::cos (juce::MathConstants<float>::pi * t / hh));
-                else if (t > 1.0f - hh) v = 0.5f * (1.0f - std::cos (juce::MathConstants<float>::pi * (1.0f - t) / hh));
+                float v;
+                if (custom)
+                    v = grainwin::curveAt (t, xi, yi);
+                else
+                {
+                    v = 1.0f;
+                    if (t < hh)             v = 0.5f * (1.0f - std::cos (juce::MathConstants<float>::pi * t / hh));
+                    else if (t > 1.0f - hh) v = 0.5f * (1.0f - std::cos (juce::MathConstants<float>::pi * (1.0f - t) / hh));
+                }
                 const float x = (float) plot.getX() + t * (float) plot.getWidth();
                 const float y = (float) plot.getBottom() - v * (float) plot.getHeight();
                 if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
@@ -532,6 +628,24 @@ private:
             g.strokePath (p, juce::PathStrokeType (2.0f));
             g.setColour (track());
             g.fillRect (plot.getX(), plot.getBottom(), plot.getWidth(), 1);
+
+            // draggable points (drawn on the curve in classic mode too, so it's obvious they can be grabbed)
+            for (int i = 0; i < 3; ++i)
+            {
+                juce::Point<float> c;
+                if (custom) c = shapePointPos (i);
+                else
+                {
+                    const float hh = alpha * 0.5f;
+                    float px[3] = { std::min (0.4f, hh), 0.5f, 1.0f - std::min (0.4f, hh) };
+                    c = { (float) plot.getX() + px[i] * (float) plot.getWidth(), (float) plot.getY() };
+                }
+                const bool act = shapeDragPoint == i;
+                g.setColour (act ? amber() : juce::Colour (0xff12110f));
+                g.fillEllipse (c.x - 5.0f, c.y - 5.0f, 10.0f, 10.0f);
+                g.setColour (amber());
+                g.drawEllipse (c.x - 5.0f, c.y - 5.0f, 10.0f, 10.0f, 1.5f);
+            }
         }
         g.setColour (dim());
         g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::plain)));
@@ -654,6 +768,78 @@ private:
     }
 
     //── misc ──────────────────────────────────────────────────────────────────────
+    //── presets ──────────────────────────────────────────────────────────────────
+    GranularPreset currentAsPreset (const juce::String& name) const
+    {
+        auto& p = proc.granular.params;
+        GranularPreset g;
+        g.name = name; g.jitter = p.jitter.load(); g.grainMs = p.grainMs.load(); g.density = p.density.load();
+        g.tune = p.tuneSemis.load(); g.spread = p.spread.load(); g.stereo = p.stereo.load();
+        g.attackMs = p.attackMs.load(); g.releaseMs = p.releaseMs.load();
+        for (int i = 0; i < 3; ++i) { g.wx[i] = p.winX[i].load(); g.wy[i] = p.winY[i].load(); }
+        return g;
+    }
+
+    void applyPreset (const GranularPreset& g)
+    {
+        auto& p = proc.granular.params;
+        p.jitter.store (g.jitter);   p.grainMs.store (g.grainMs); p.density.store (g.density);
+        p.tuneSemis.store (g.tune);  p.spread.store (g.spread);   p.stereo.store (g.stereo);
+        p.attackMs.store (g.attackMs); p.releaseMs.store (g.releaseMs);
+        for (int i = 0; i < 3; ++i) { p.winX[i].store (g.wx[i]); p.winY[i].store (g.wy[i]); }
+        p.winCustom.store (true);
+        p.winSerial.fetch_add (1u, std::memory_order_release);
+        for (auto& k : knobs) if (k != nullptr) k->syncFromTarget();
+        repaint();
+    }
+
+    void showPresetMenu()
+    {
+        factoryPresets = granular_presets::factory();
+        userPresets    = granular_presets::loadUser();
+
+        juce::PopupMenu m;
+        m.addSectionHeader ("Factory");
+        for (size_t i = 0; i < factoryPresets.size(); ++i)
+            m.addItem (1000 + (int) i, factoryPresets[i].name);
+        if (! userPresets.empty())
+        {
+            m.addSeparator();
+            m.addSectionHeader ("My presets");
+            for (size_t i = 0; i < userPresets.size(); ++i)
+                m.addItem (2000 + (int) i, userPresets[i].name);
+        }
+        m.addSeparator();
+        m.addItem (1, "Save current as...");
+
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetPill).withMinimumWidth (presetPill.getWidth()),
+                         [safe = juce::Component::SafePointer<GranularPanel> (this)] (int id)
+                         {
+                             if (safe == nullptr || id <= 0) return;
+                             if (id >= 2000)      { if ((size_t) (id - 2000) < safe->userPresets.size())    safe->applyPreset (safe->userPresets[(size_t) (id - 2000)]); }
+                             else if (id >= 1000) { if ((size_t) (id - 1000) < safe->factoryPresets.size()) safe->applyPreset (safe->factoryPresets[(size_t) (id - 1000)]); }
+                             else if (id == 1)    safe->promptSavePreset();
+                         });
+    }
+
+    void promptSavePreset()
+    {
+        auto* aw = new juce::AlertWindow ("Save grain preset", "Name for this preset (an existing name is replaced).",
+                                          juce::MessageBoxIconType::NoIcon);
+        aw->addTextEditor ("name", "My preset");
+        aw->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        aw->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        juce::Component::SafePointer<GranularPanel> safe (this);
+        aw->enterModalState (true, juce::ModalCallbackFunction::create ([safe, aw] (int result)
+        {
+            if (result != 1 || safe == nullptr) return;
+            const auto name = aw->getTextEditorContents ("name").trim().retainCharacters (
+                juce::String ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-.()#+&'")).trim();
+            if (name.isNotEmpty())
+                granular_presets::saveUser (safe->currentAsPreset (name));
+        }), true);
+    }
+
     void showChannelMenu()
     {
         juce::PopupMenu m;
@@ -727,13 +913,14 @@ private:
     }
 
     XivaProcessor& proc;
-    grain_ui::Pill loadPill, slicerPill, channelPill;
+    grain_ui::Pill loadPill, slicerPill, channelPill, presetPill;
     std::array<std::unique_ptr<grain_ui::Knob>, kNumKnobs> knobs;
     std::unique_ptr<juce::FileChooser> chooser;
     std::vector<std::pair<float, float>> peaks;
     std::shared_ptr<const SampleData::DecodedSample> shownSample;
     std::vector<KnobCard> knobCards;
     juce::Rectangle<int> headCard, waveCard, shapeCard, voiceCard, keysCard, footer;
+    std::vector<GranularPreset> factoryPresets, userPresets;
     double durationSec = 0.0;
     Drag dragMode = DragNone;
     int heldKey = -1;
