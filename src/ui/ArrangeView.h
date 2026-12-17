@@ -2906,9 +2906,12 @@ private:
         // height, so an L tag at bar 1 (loopStart == 0 is the common case)
         // landed squarely on the "1" bar number, and any R tag landing near
         // a bar line did the same.
-        const int rulerTopH = rulerBounds.getHeight() / 2;
-        const juce::Rectangle<int> barNumberBand (rulerBounds.getX(), rulerBounds.getY(),
-                                                    rulerBounds.getWidth(), rulerTopH);
+        // The loop bar occupies the top 2..7 px of the ruler, so the numbers start below it (they used to be
+        // drawn on top of that orange bar); the L / R tags take the row under the numbers.
+        const int loopBarBottom = 8;
+        const int rulerTopH     = loopBarBottom + juce::jmax (14, (rulerBounds.getHeight() - loopBarBottom) / 2);
+        const juce::Rectangle<int> barNumberBand (rulerBounds.getX(), rulerBounds.getY() + loopBarBottom,
+                                                    rulerBounds.getWidth(), rulerTopH - loopBarBottom);
         g.setFont (juce::Font (14.f, juce::Font::bold));
         const int64_t firstBar = (int64_t)(scrollX / (pixelsPerTick * barLen));
         const int64_t lastBar  = firstBar + (int64_t)(gw / (pixelsPerTick * barLen)) + 2;
