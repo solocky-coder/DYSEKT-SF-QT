@@ -2,6 +2,7 @@
 //  SfzFileBrowser.cpp  —  Implementation of the self-contained directory browser
 // =============================================================================
 #include "SfzFileBrowser.h"
+#include "SharpCorners.h"
 #include "XivaLookAndFeel.h"
 #include <algorithm>
 
@@ -25,8 +26,8 @@ static void drawFolderGlyph (juce::Graphics& g, juce::Rectangle<float> box, juce
     const float bodyY = box.getY() + tabH * 0.8f;
 
     g.setColour (colour);
-    g.fillRoundedRectangle (box.getX(), box.getY(), tabW, tabH + r, r);
-    g.fillRoundedRectangle (box.getX(), bodyY, box.getWidth(), box.getBottom() - bodyY, r);
+    xivaSharp::fill (g, box.getX(), box.getY(), tabW, tabH + r, r);
+    xivaSharp::fill (g, box.getX(), bodyY, box.getWidth(), box.getBottom() - bodyY, r);
 }
 
 // =============================================================================
@@ -73,7 +74,7 @@ void SfzFileBrowser::paint (juce::Graphics& g)
 
     // Background
     g.setColour (theme.darkBar.darker (0.45f));
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), getTheme().cornerRadius);
+    xivaSharp::fill (g, getLocalBounds().toFloat(), getTheme().cornerRadius);
 
     // Breadcrumb bar background
     g.setColour (theme.darkBar.darker (0.20f));
@@ -86,7 +87,7 @@ void SfzFileBrowser::paint (juce::Graphics& g)
         if (upHover)
         {
             g.setColour (theme.accent.withAlpha (0.18f));
-            g.fillRoundedRectangle (upBtnZone.toFloat(), getTheme().cornerRadius);
+            xivaSharp::fill (g, upBtnZone.toFloat(), getTheme().cornerRadius);
         }
         g.setFont (XivaLookAndFeel::makeFont (14.0f * sf));
         g.setColour (canGoUp ? theme.accent.withAlpha (0.90f)
@@ -600,7 +601,7 @@ void SfzFileBrowser::paintListBoxItem (int row, juce::Graphics& g,
             const auto badgeRect = juce::Rectangle<int> (w - badgeW - juce::roundToInt (4 * sf),
                                                           (h - badgeH) / 2, badgeW, badgeH);
             g.setColour (theme.accent.withAlpha (0.18f));
-            g.fillRoundedRectangle (badgeRect.toFloat(), getTheme().cornerRadius);
+            xivaSharp::fill (g, badgeRect.toFloat(), getTheme().cornerRadius);
             g.setFont (XivaLookAndFeel::makeFont (10.0f * sf));
             g.setColour (theme.accent.withAlpha (0.80f));
             g.drawText (ext, badgeRect, juce::Justification::centred, false);

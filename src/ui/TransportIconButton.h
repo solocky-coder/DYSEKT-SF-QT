@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include "TransportIcons.h"
 #include "../bench/BenchColours.h"
 
@@ -57,19 +58,19 @@ private:
         else if (isButtonDown)      bg = Base::Elevated;
         else if (isMouseOverButton) bg = Base::Elevated.withAlpha (0.65f);
         g.setColour (bg);
-        g.fillRoundedRectangle (b, corner);
+        xivaSharp::fill (g, b, corner);
 
         // ── Active/hover outline — a second, unambiguous cue beyond the
         // fill alone so toggled state reads at a glance. ──────────────────
         if (on)
         {
             g.setColour (tint);
-            g.drawRoundedRectangle (b.reduced (0.75f), corner, 1.5f);
+            xivaSharp::draw (g, b.reduced (0.75f), corner, 1.5f);
         }
         else if (isMouseOverButton)
         {
             g.setColour (tint.withAlpha (0.55f));
-            g.drawRoundedRectangle (b.reduced (0.75f), corner, 1.0f);
+            xivaSharp::draw (g, b.reduced (0.75f), corner, 1.0f);
         }
 
         // ── Glyph ───────────────────────────────────────────────────────

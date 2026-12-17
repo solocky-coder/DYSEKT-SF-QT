@@ -1,4 +1,5 @@
 #include "SliceControlBar.h"
+#include "SharpCorners.h"
 
 // Synthetic field ID for the GLIDE cell — not in XivaProcessor::SliceParamField enum
 // because it maps directly to VoicePool::legatoGlideMs (global, not per-slice).
@@ -47,7 +48,7 @@ static void fillBadge (juce::Graphics& g, juce::Rectangle<float> bounds,
                              juce::Colour fillColour, float /*radius*/)
 {
     g.setColour (fillColour);
-    g.fillRoundedRectangle (bounds, 0.0f);
+    xivaSharp::fill (g, bounds, 0.0f);
 }
 
 namespace
@@ -846,13 +847,13 @@ void SliceControlBar::drawMidiLearnCell (juce::Graphics& g, int x, int y,
  if (armed)
  {
  g.setColour (getTheme().accent.withAlpha (0.2f));
- g.fillRoundedRectangle ((float) x, (float) y, (float) cellW, (float) cellH, 0.0f);
+ xivaSharp::fill (g, (float) x, (float) y, (float) cellW, (float) cellH, 0.0f);
  }
 
  g.setColour (armed ? getTheme().accent
  : mapped ? getTheme().accent.withAlpha (0.48f)
  : getTheme().foreground.withAlpha (0.18f));
- g.drawRoundedRectangle ((float) x + 0.5f, (float) y + 0.5f,
+ xivaSharp::draw (g, (float) x + 0.5f, (float) y + 0.5f,
  (float) cellW - 1.f, (float) cellH - 1.f, 0.0f, 1.f);
 
  g.setFont (XivaLookAndFeel::makeFont (12.0f * paintSf));
@@ -935,9 +936,9 @@ void SliceControlBar::paint (juce::Graphics& g)
  {
  const auto bf = getLocalBounds().toFloat();
  g.setColour (getTheme().waveformBg);
- g.fillRoundedRectangle (bf, getTheme().cornerRadius);
+ xivaSharp::fill (g, bf, getTheme().cornerRadius);
  g.setColour (getTheme().separator);
- g.drawRoundedRectangle (bf.reduced (0.5f), getTheme().cornerRadius, 1.0f);
+ xivaSharp::draw (g, bf.reduced (0.5f), getTheme().cornerRadius, 1.0f);
  }
  else
  {
@@ -945,14 +946,14 @@ void SliceControlBar::paint (juce::Graphics& g)
  auto b = getLocalBounds();
 
  g.setColour (juce::Colour (0xFF0F0F0F));
- g.fillRoundedRectangle (b.toFloat(), 0.0f);
+ xivaSharp::fill (g, b.toFloat(), 0.0f);
 
  g.setColour (getTheme().separator);
- g.drawRoundedRectangle (b.toFloat().reduced (0.5f), 0.0f, 1.0f);
+ xivaSharp::draw (g, b.toFloat().reduced (0.5f), 0.0f, 1.0f);
 
  auto screen = b.reduced (4);
  g.setColour (getTheme().darkBar.darker (0.55f));
- g.fillRoundedRectangle (screen.toFloat(), 0.0f);
+ xivaSharp::fill (g, screen.toFloat(), 0.0f);
 
  g.setColour (juce::Colours::black.withAlpha (0.18f));
  for (int y = screen.getY(); y < screen.getBottom(); y += 2)
@@ -1083,7 +1084,7 @@ void SliceControlBar::paint (juce::Graphics& g)
  {
      const juce::String num = juce::String (idx + 1).paddedLeft ('0', 2);
      g.setColour (s.colour);
-     g.fillRoundedRectangle ((float) si (8), (float) si (7), (float) si (12), (float) si (12), getTheme().cornerRadius * 0.4f);
+     xivaSharp::fill (g, (float) si (8), (float) si (7), (float) si (12), (float) si (12), getTheme().cornerRadius * 0.4f);
      g.setColour (getTheme().foreground);
      g.setFont (XivaLookAndFeel::makeFont (14.0f * paintSf, true));
      g.drawText ("Slice " + num + (s.name.isNotEmpty() ? ("  " + s.name) : juce::String()),
@@ -2486,7 +2487,7 @@ void SliceControlBar::drawChroBadgeCell (juce::Graphics& g, int x, int y,
     g.setColour (active ? (locked ? theme.lockActive : theme.accent)
                         : (locked ? theme.lockActive.withAlpha (0.5f)
                                   : theme.foreground.withAlpha (0.22f)));
-    g.drawRoundedRectangle ((float)bx, (float)by, (float)bw, (float)bh, 0.0f, 0.8f);
+    xivaSharp::draw (g, (float)bx, (float)by, (float)bw, (float)bh, 0.0f, 0.8f);
 
     g.setFont (XivaLookAndFeel::makeMonoFont (11.0f * paintSf));
     g.setColour (active ? (locked ? theme.lockActive : theme.accent)
@@ -2529,7 +2530,7 @@ void SliceControlBar::drawMixerToggleCell (juce::Graphics& g, int x, int y,
     fillBadge (g, juce::Rectangle<float> ((float) bx, (float) by, (float) bw, (float) bh),
                     col.withAlpha (on ? 0.15f : 0.08f), 0.0f);
     g.setColour (col);
-    g.drawRoundedRectangle ((float)bx, (float)by, (float)bw, (float)bh, 0.0f, 0.8f);
+    xivaSharp::draw (g, (float)bx, (float)by, (float)bw, (float)bh, 0.0f, 0.8f);
 
     g.setFont (XivaLookAndFeel::makeMonoFont (11.0f * paintSf));
     g.setColour (col);
@@ -2574,7 +2575,7 @@ void SliceControlBar::drawLegatoToggleCell (juce::Graphics& g, int x, int y,
     fillBadge (g, juce::Rectangle<float> ((float) bx, (float) by, (float) bw, (float) bh),
                     col.withAlpha (on ? 0.15f : 0.08f), 0.0f);
     g.setColour (col);
-    g.drawRoundedRectangle ((float)bx, (float)by, (float)bw, (float)bh, 0.0f, 0.8f);
+    xivaSharp::draw (g, (float)bx, (float)by, (float)bw, (float)bh, 0.0f, 0.8f);
 
     g.setFont (XivaLookAndFeel::makeMonoFont (11.0f * paintSf));
     g.setColour (col);

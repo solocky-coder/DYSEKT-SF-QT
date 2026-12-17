@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include <array>
 #include <functional>
 #include <memory>
@@ -148,9 +149,9 @@ namespace players_ui
             using namespace grain_ui;
             auto r = getLocalBounds().toFloat().reduced (0.5f);
             g.setColour (on ? accent : juce::Colour (0xff191815));
-            g.fillRoundedRectangle (r, 6.0f);
+            xivaSharp::fill (g, r, 6.0f);
             g.setColour (on ? accent : line());
-            g.drawRoundedRectangle (r, 6.0f, 1.0f);
+            xivaSharp::draw (g, r, 6.0f, 1.0f);
             g.setColour (on ? juce::Colour (0xff0e0e0e) : text());
             g.setFont (capsBold (juce::jmax (11.0f, (float) getHeight() * 0.5f)));
             g.drawText ((dynLabel ? dynLabel() : label).toUpperCase(), getLocalBounds(), juce::Justification::centred);
@@ -248,16 +249,16 @@ public:
         {
             const bool hot = ((int) (&c - cards.data()) == highlighted);
             g.setColour (card());
-            g.fillRoundedRectangle (c.bounds.toFloat(), 10.0f);
+            xivaSharp::fill (g, c.bounds.toFloat(), 10.0f);
             if (hot)
             {
                 g.setColour (c.colour.withAlpha (0.09f));
-                g.fillRoundedRectangle (c.bounds.toFloat(), 10.0f);
+                xivaSharp::fill (g, c.bounds.toFloat(), 10.0f);
             }
             g.setColour (hot ? c.colour : line());
-            g.drawRoundedRectangle (c.bounds.toFloat().reduced (hot ? 1.0f : 0.5f), 10.0f, hot ? 2.0f : 1.0f);
+            xivaSharp::draw (g, c.bounds.toFloat().reduced (hot ? 1.0f : 0.5f), 10.0f, hot ? 2.0f : 1.0f);
             g.setColour (c.colour);
-            g.fillRoundedRectangle (c.bounds.toFloat().withHeight (3.0f), 1.5f);
+            xivaSharp::fill (g, c.bounds.toFloat().withHeight (3.0f), 1.5f);
 
             g.setColour (c.colour);
             g.setFont (capsBold (20.0f));
@@ -267,7 +268,7 @@ public:
             g.drawText (hot ? "track selected  " + c.tag : c.tag, c.header.withTrimmedLeft (c.header.getWidth() / 2).withTrimmedRight (62), juce::Justification::centredRight);
 
             g.setColour (well());
-            g.fillRoundedRectangle (c.info.toFloat(), 6.0f);
+            xivaSharp::fill (g, c.info.toFloat(), 6.0f);
             g.setColour (text());
             g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::plain)));
             g.drawFittedText (c.line1, c.info.reduced (8, 4).removeFromTop (c.info.getHeight() / 2 - 4), juce::Justification::centredLeft, 2);
@@ -275,7 +276,7 @@ public:
             g.drawFittedText (c.line2, c.info.reduced (8, 4).removeFromBottom (c.info.getHeight() / 2 - 4), juce::Justification::centredLeft, 2);
 
             g.setColour (well());
-            g.fillRoundedRectangle (c.display.toFloat(), 6.0f);
+            xivaSharp::fill (g, c.display.toFloat(), 6.0f);
             g.saveState();
             g.reduceClipRegion (c.display);
             drawDisplay (g, (int) (&c - cards.data()), c.display.toFloat().reduced (1.0f));

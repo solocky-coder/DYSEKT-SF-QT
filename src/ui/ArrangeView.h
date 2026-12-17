@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include "FloatingTransportBar.h"
 #include "TrackHeaderStrip.h"
 #include "TrackInspector.h"
@@ -549,9 +550,9 @@ public:
         {
             if (r.isEmpty()) return;
             g.setColour (fill);
-            g.fillRoundedRectangle (r.toFloat(), cr);
+            xivaSharp::fill (g, r.toFloat(), cr);
             g.setColour (theme.separator);
-            g.drawRoundedRectangle (r.toFloat().reduced (0.5f), cr, 1.0f);
+            xivaSharp::draw (g, r.toFloat().reduced (0.5f), cr, 1.0f);
         };
         card (inspectorCardR, theme.waveformBg);
         card (stripCardR,     theme.waveformBg);
@@ -564,7 +565,7 @@ public:
         {
             g.saveState();
             juce::Path gridPath;
-            gridPath.addRoundedRectangle (gridCardR.toFloat(), cr);
+            xivaSharp::addRect (gridPath, gridCardR.toFloat(), cr);
             g.reduceClipRegion (gridPath);
             paintMiniArranger (g);
             paintRuler (g);
@@ -576,7 +577,7 @@ public:
             g.restoreState();
         }
         g.setColour (theme.separator);
-        g.drawRoundedRectangle (gridCardR.toFloat().reduced (0.5f), cr, 1.0f);
+        xivaSharp::draw (g, gridCardR.toFloat().reduced (0.5f), cr, 1.0f);
 
         g.restoreState();
     }
@@ -2686,9 +2687,9 @@ private:
         g.setColour (theme.waveformBg);
         if (theme.isBench())
         {
-            g.fillRoundedRectangle (panel.toFloat(), theme.cornerRadius);
+            xivaSharp::fill (g, panel.toFloat(), theme.cornerRadius);
             g.setColour (theme.separator);
-            g.drawRoundedRectangle (panel.toFloat().reduced (0.5f), theme.cornerRadius, 1.0f);
+            xivaSharp::draw (g, panel.toFloat().reduced (0.5f), theme.cornerRadius, 1.0f);
         }
         else
         {
@@ -2704,7 +2705,7 @@ private:
         auto frame = [&g, framePad] (juce::Rectangle<int> r)
         {
             g.setColour (xiva::bench::Base::Border);
-            g.drawRoundedRectangle (r.expanded (framePad).toFloat().reduced (0.5f), 4.0f, 1.0f);
+            xivaSharp::draw (g, r.expanded (framePad).toFloat().reduced (0.5f), 4.0f, 1.0f);
         };
         auto quantizeGroup = quantizeButtons[0].getBounds().getUnion (quantizeButtons[kNumQuantizeOptions - 1].getBounds());
         auto editGroup     = arrangerButtons[0].getBounds().getUnion (miniArrangerToggleButton.getBounds());
@@ -2806,9 +2807,9 @@ private:
         g.restoreState();
         const auto vp = miniViewportBounds();
         g.setColour (theme.accent.withAlpha (0.16f));
-        g.fillRoundedRectangle (vp, 2.0f);
+        xivaSharp::fill (g, vp, 2.0f);
         g.setColour (theme.accent);
-        g.drawRoundedRectangle (vp, 2.0f, 1.5f);
+        xivaSharp::draw (g, vp, 2.0f, 1.5f);
         g.drawVerticalLine ((int) vp.getX() + 2, vp.getY() + 2, vp.getBottom() - 2);
         g.drawVerticalLine ((int) vp.getRight() - 2, vp.getY() + 2, vp.getBottom() - 2);
     }
@@ -2840,7 +2841,7 @@ private:
             const float lx = tickToX (loopStart);
             const float rx = tickToX (loopEnd);
             g.setColour (theme.accent.withAlpha (0.85f));
-            g.fillRoundedRectangle (lx, (float) rulerBounds.getY() + 2.0f, rx - lx, 5.0f, 2.5f);
+            xivaSharp::fill (g, lx, (float) rulerBounds.getY() + 2.0f, rx - lx, 5.0f, 2.5f);
             g.setColour (theme.accent.withAlpha (0.55f));
             g.fillRect (lx, (float) rulerBounds.getY(), 1.0f, (float) rulerBounds.getHeight());
             g.fillRect (rx - 1.0f, (float) rulerBounds.getY(), 1.0f, (float) rulerBounds.getHeight());
@@ -2953,7 +2954,7 @@ private:
             {
                 const juce::Rectangle<int> r (flagX, loopLabelY + 1, 16, juce::jmax (8, loopLabelH - 2));
                 g.setColour (flagColour);
-                g.fillRoundedRectangle (r.toFloat(), 2.0f);
+                xivaSharp::fill (g, r.toFloat(), 2.0f);
                 g.setColour (juce::Colours::black.withAlpha (0.85f));
                 g.drawText (txt, r, juce::Justification::centred, false);
             };
@@ -3216,9 +3217,9 @@ private:
 
         // Bench: soft tinted tile with a 1px outline in the track colour.
         g.setColour (tile.withAlpha (muted ? 0.35f : 0.20f));
-        g.fillRoundedRectangle (clipR.reduced (1, 1).toFloat(), 6.0f);
+        xivaSharp::fill (g, clipR.reduced (1, 1).toFloat(), 6.0f);
         g.setColour (tile.withAlpha (muted ? 0.45f : 0.65f));
-        g.drawRoundedRectangle (clipR.reduced (1, 1).toFloat().reduced (0.5f), 6.0f, 1.0f);
+        xivaSharp::draw (g, clipR.reduced (1, 1).toFloat().reduced (0.5f), 6.0f, 1.0f);
 
         // Selection reads as a single accent-colour edge line rather than a
         // brightened outline — an outline implies "this shape has a
@@ -3227,7 +3228,7 @@ private:
         {
             g.setColour (getTheme().accent);
             if (getTheme().isBench())
-                g.drawRoundedRectangle (clipR.reduced (1, 1).toFloat().reduced (1.0f), 5.0f, 2.0f);
+                xivaSharp::draw (g, clipR.reduced (1, 1).toFloat().reduced (1.0f), 5.0f, 2.0f);
             else
                 g.fillRect (clipR.getX() + 1, clipR.getY() + 1, clipR.getWidth() - 2, 3);
         }
@@ -3309,9 +3310,9 @@ private:
             : info.colour;
 
         g.setColour (tile.withAlpha (muted ? 0.35f : 0.20f));
-        g.fillRoundedRectangle (clipR.reduced (1, 1).toFloat(), 6.0f);
+        xivaSharp::fill (g, clipR.reduced (1, 1).toFloat(), 6.0f);
         g.setColour (tile.withAlpha (muted ? 0.45f : 0.65f));
-        g.drawRoundedRectangle (clipR.reduced (1, 1).toFloat().reduced (0.5f), 6.0f, 1.0f);
+        xivaSharp::draw (g, clipR.reduced (1, 1).toFloat().reduced (0.5f), 6.0f, 1.0f);
 
         // Waveform, decoded from the recording itself — see
         // getAudioClipWaveform()/paintAudioClipWaveform() below. Peaks are
@@ -3323,7 +3324,7 @@ private:
         {
             g.setColour (getTheme().accent);
             if (getTheme().isBench())
-                g.drawRoundedRectangle (clipR.reduced (1, 1).toFloat().reduced (1.0f), 5.0f, 2.0f);
+                xivaSharp::draw (g, clipR.reduced (1, 1).toFloat().reduced (1.0f), 5.0f, 2.0f);
             else
                 g.fillRect (clipR.getX() + 1, clipR.getY() + 1, clipR.getWidth() - 2, 3);
         }
@@ -3463,7 +3464,7 @@ private:
         if (clipR.isEmpty() || ! clipGridBounds.intersects (clipR)) return;
 
         g.setColour (info.colour.withMultipliedBrightness (0.75f));
-        g.fillRoundedRectangle (clipR.reduced (1, 1).toFloat(), getTheme().isBench() ? 5.0f : 0.0f);
+        xivaSharp::fill (g, clipR.reduced (1, 1).toFloat(), getTheme().isBench() ? 5.0f : 0.0f);
 
         paintPeaksInRect (g, clipR, rec.peaks, juce::Colours::black.withAlpha (0.55f));
 
@@ -3475,7 +3476,7 @@ private:
         const double phase = juce::Time::getMillisecondCounterHiRes() * 0.006;
         const float  pulse = 0.5f + 0.5f * (float) std::sin (phase);
         g.setColour (juce::Colours::red.withAlpha (0.55f + 0.35f * pulse));
-        if (getTheme().isBench()) g.drawRoundedRectangle (clipR.toFloat().reduced (1.0f), 5.0f, 2.0f);
+        if (getTheme().isBench()) xivaSharp::draw (g, clipR.toFloat().reduced (1.0f), 5.0f, 2.0f);
         else g.drawRect (clipR, 2);
 
         if (trackH >= 20)
@@ -3509,7 +3510,7 @@ private:
         {
             const auto badge = juce::Rectangle<float> ((float) clipR.getRight() - 17.f, (float) previewY + 2.f, 14.f, 12.f);
             g.setColour (juce::Colours::black.withAlpha (0.55f));
-            g.fillRoundedRectangle (badge, 3.f);
+            xivaSharp::fill (g, badge, 3.f);
             g.setColour (juce::Colour (0xFFFFB347));
             g.setFont (juce::Font (9.f, juce::Font::bold));
             g.drawText ("R", badge.toNearestInt(), juce::Justification::centred, false);
@@ -3554,7 +3555,7 @@ private:
                 const float nh = juce::jmax (1.5f, (float)previewH / (float)range);
                 const float va = muted ? 0.22f : (0.4f + 0.5f * n.velocity / 127.f);
                 g.setColour (base.brighter (0.2f).withAlpha (va));
-                g.fillRoundedRectangle(nx, ny, nw, nh, getTheme().cornerRadius);
+                xivaSharp::fill (g, nx, ny, nw, nh, getTheme().cornerRadius);
             }
         }
 

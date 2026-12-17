@@ -1,5 +1,6 @@
 #pragma once
 #include "UIHelpers.h"
+#include "SharpCorners.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "XivaLookAndFeel.h"
 
@@ -57,19 +58,19 @@ public:
         const auto track = juce::Rectangle<int> (box.getX() + padX, box.getBottom() - 30,
                                                    box.getWidth() - padX * 2, 6);
         g.setColour (T.darkBar.darker (0.4f));
-        g.fillRoundedRectangle (track.toFloat(), 3.0f);
+        xivaSharp::fill (g, track.toFloat(), 3.0f);
 
         g.setColour (T.accent);
         if (progress >= 0.0f)
         {
             const int fillW = juce::jmax (6, (int) (track.getWidth() * juce::jlimit (0.0f, 1.0f, progress)));
-            g.fillRoundedRectangle (track.withWidth (fillW).toFloat(), 3.0f);
+            xivaSharp::fill (g, track.withWidth (fillW).toFloat(), 3.0f);
         }
         else
         {
             // Unknown total / non-byte-based phase — light the whole track
             // rather than implying a fake percentage.
-            g.fillRoundedRectangle (track.toFloat(), 3.0f);
+            xivaSharp::fill (g, track.toFloat(), 3.0f);
         }
     }
 

@@ -2,6 +2,7 @@
 //  Sf2ProgramGrid.cpp
 // =============================================================================
 #include "Sf2ProgramGrid.h"
+#include "SharpCorners.h"
 #include "XivaLookAndFeel.h"
 #include "IconManager.h"
 #include "UIHelpers.h"
@@ -204,7 +205,7 @@ void Sf2ProgramGrid::paint (juce::Graphics& g)
     // Simple background — the CRT frame is drawn by SfzDropdownPanel::paintOverChildren
     // over this component's bounds, so it's not clipped.
     g.setColour (theme.darkBar.darker (0.55f));
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), r);
+    xivaSharp::fill (g, getLocalBounds().toFloat(), r);
 
     // Clip to grid area
     g.saveState();
@@ -267,9 +268,9 @@ void Sf2ProgramGrid::paint (juce::Graphics& g)
                     // Use the theme accent colour directly — same family as selected,
                     // but brighter fill so it reads as "active/auditing".
                     g.setColour (theme.accent.withAlpha (0.35f));
-                    g.fillRoundedRectangle (cell.toFloat(), r);
+                    xivaSharp::fill (g, cell.toFloat(), r);
                     g.setColour (theme.accent.withAlpha (0.90f));
-                    g.drawRoundedRectangle (cell.toFloat().reduced (0.5f), r, 1.5f);
+                    xivaSharp::draw (g, cell.toFloat().reduced (0.5f), r, 1.5f);
 
                     // Small "live" dot in top-right corner
                     const auto dot = juce::Rectangle<float> (
@@ -283,9 +284,9 @@ void Sf2ProgramGrid::paint (juce::Graphics& g)
                     // Still the same Arranger track object, so keep its track
                     // colour rather than switching back to the generic accent.
                     g.setColour (trackCol.withAlpha (0.25f));
-                    g.fillRoundedRectangle (cell.toFloat(), r);
+                    xivaSharp::fill (g, cell.toFloat(), r);
                     g.setColour (trackCol.withAlpha (1.0f));
-                    g.drawRoundedRectangle (cell.toFloat().reduced (0.5f), r, 1.5f);
+                    xivaSharp::draw (g, cell.toFloat().reduced (0.5f), r, 1.5f);
                 }
                 else if (isAssigned)
                 {
@@ -296,16 +297,16 @@ void Sf2ProgramGrid::paint (juce::Graphics& g)
                     // merely being previewed (handled above) intentionally
                     // stay on the theme accent — see isPreviewing branch.
                     g.setColour (trackCol.withAlpha (0.12f));
-                    g.fillRoundedRectangle (cell.toFloat(), r);
+                    xivaSharp::fill (g, cell.toFloat(), r);
                     g.setColour (trackCol.withAlpha (0.50f));
-                    g.drawRoundedRectangle (cell.toFloat().reduced (0.5f), r, 1.0f);
+                    xivaSharp::draw (g, cell.toFloat().reduced (0.5f), r, 1.0f);
                 }
                 else if (isSelected)
                 {
                     g.setColour (theme.accent.withAlpha (0.30f));
-                    g.fillRoundedRectangle (cell.toFloat(), r);
+                    xivaSharp::fill (g, cell.toFloat(), r);
                     g.setColour (theme.accent.withAlpha (0.70f));
-                    g.drawRoundedRectangle (cell.toFloat().reduced (0.5f), r, 1.0f);
+                    xivaSharp::draw (g, cell.toFloat().reduced (0.5f), r, 1.0f);
                 }
                 else if (isHovered)
                 {
@@ -321,19 +322,19 @@ void Sf2ProgramGrid::paint (juce::Graphics& g)
                     else
                     {
                         g.setColour (theme.button.brighter (0.10f));
-                        g.fillRoundedRectangle (cell.toFloat(), r);
+                        xivaSharp::fill (g, cell.toFloat(), r);
                     }
 
                     // Family tint wash + left accent stripe, kept subtle so
                     // hover state still reads as the dominant treatment.
                     const juce::Colour famColHover = gmFamilyColour (info.preset);
                     g.setColour (famColHover.withAlpha (0.08f));
-                    g.fillRoundedRectangle (cell.toFloat(), r);
+                    xivaSharp::fill (g, cell.toFloat(), r);
                     g.setColour (famColHover.withAlpha (0.7f));
                     g.fillRect (cell.getX(), cell.getY(), 3, cell.getHeight());
 
                     g.setColour (theme.separator.brighter (0.30f));
-                    g.drawRoundedRectangle (cell.toFloat().reduced (0.5f), r, 1.0f);
+                    xivaSharp::draw (g, cell.toFloat().reduced (0.5f), r, 1.0f);
                 }
                 else
                 {
@@ -348,7 +349,7 @@ void Sf2ProgramGrid::paint (juce::Graphics& g)
                     else
                     {
                         g.setColour (theme.button);
-                        g.fillRoundedRectangle (cell.toFloat(), r);
+                        xivaSharp::fill (g, cell.toFloat(), r);
                     }
 
                     // Family tint wash + left accent stripe — same visual
@@ -358,12 +359,12 @@ void Sf2ProgramGrid::paint (juce::Graphics& g)
                     // a wall of identical grey tiles.
                     const juce::Colour famCol = gmFamilyColour (info.preset);
                     g.setColour (famCol.withAlpha (0.10f));
-                    g.fillRoundedRectangle (cell.toFloat(), r);
+                    xivaSharp::fill (g, cell.toFloat(), r);
                     g.setColour (famCol.withAlpha (0.7f));
                     g.fillRect (cell.getX(), cell.getY(), 3, cell.getHeight());
 
                     g.setColour (theme.separator.withAlpha (0.60f));
-                    g.drawRoundedRectangle (cell.toFloat().reduced (0.5f), r, 1.0f);
+                    xivaSharp::draw (g, cell.toFloat().reduced (0.5f), r, 1.0f);
                 }
 
                 // Preset number badge (top-left)
@@ -388,7 +389,7 @@ void Sf2ProgramGrid::paint (juce::Graphics& g)
                     const auto badgeR = juce::Rectangle<int> (
                         cell.getRight() - bw - 2, cell.getBottom() - bh - 2, bw, bh);
                     g.setColour (isEditing ? trackCol : trackCol.withAlpha (0.85f));
-                    g.fillRoundedRectangle (badgeR.toFloat(), rBadge);
+                    xivaSharp::fill (g, badgeR.toFloat(), rBadge);
                     g.setFont (XivaLookAndFeel::makeFont (10.0f, true));
                     g.setColour (theme.darkBar);
                     g.drawText (chLabel, badgeR, juce::Justification::centred, false);

@@ -1,4 +1,5 @@
 #include "FloatingTransportBar.h"
+#include "SharpCorners.h"
 #include "../util/AppDataDir.h"
 #include "ClickMenus.h"
 #include <cmath>
@@ -839,9 +840,9 @@ void FloatingTransportBar::paint (juce::Graphics& g)
         g.fillAll (th.darkBar);
         const auto card = getLocalBounds().toFloat().reduced (2.0f);
         g.setColour (th.waveformBg);
-        g.fillRoundedRectangle (card, th.cornerRadius);
+        xivaSharp::fill (g, card, th.cornerRadius);
         g.setColour (th.separator);
-        g.drawRoundedRectangle (card.reduced (0.5f), th.cornerRadius, 1.0f);
+        xivaSharp::draw (g, card.reduced (0.5f), th.cornerRadius, 1.0f);
 
         g.setFont (XivaLookAndFeel::makeFont (10.0f));
         g.setColour (th.foreground.withAlpha (0.55f));
@@ -854,7 +855,7 @@ void FloatingTransportBar::paint (juce::Graphics& g)
         // Readout wells
         g.setColour (th.darkBar);
         for (auto r : { L.positionField, L.leftLocField, L.rightLocField, L.tempoField })
-            g.fillRoundedRectangle (r.toFloat(), 6.0f);
+            xivaSharp::fill (g, r.toFloat(), 6.0f);
         return;
     }
 
@@ -878,7 +879,7 @@ void FloatingTransportBar::paint (juce::Graphics& g)
         g.setColour (Text::Muted);
  const auto stripCentre = L.titleStrip.getCentre();
  for (int i = 0; i < 2; ++i)
-            g.fillRoundedRectangle ((float) stripCentre.x - 23.0f, (float) stripCentre.y - 4.0f + i * 6.0f,
+            xivaSharp::fill (g, (float) stripCentre.x - 23.0f, (float) stripCentre.y - 4.0f + i * 6.0f,
  46.0f, 3.0f, 1.5f);
     }
 
@@ -942,7 +943,7 @@ void FloatingTransportBar::paint (juce::Graphics& g)
         if (box.isEmpty())
             return;
         g.setColour (Base::Border);
-        g.drawRoundedRectangle (box.toFloat(), 4.0f, 1.0f);
+        xivaSharp::draw (g, box.toFloat(), 4.0f, 1.0f);
     };
     frameField (L.positionField);
     frameField (L.transportRow);
@@ -968,7 +969,7 @@ void FloatingTransportBar::paint (juce::Graphics& g)
     {
         auto tabGroup = L.mixerButtonField.getUnion (L.eqButtonField).expanded (3, 3);
         g.setColour (Base::Border);
-        g.drawRoundedRectangle (tabGroup.toFloat(), 4.0f, 1.0f);
+        xivaSharp::draw (g, tabGroup.toFloat(), 4.0f, 1.0f);
     }
 
     // ── Outer frame — a full border around the whole panel, so it reads as

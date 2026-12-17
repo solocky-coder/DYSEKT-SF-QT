@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include "../PluginProcessor.h"
 #include "XivaLookAndFeel.h"
 
@@ -40,9 +41,9 @@ public:
 
         const auto bf = getLocalBounds().toFloat();
         g.setColour (t.waveformBg);
-        g.fillRoundedRectangle (bf, t.cornerRadius);
+        xivaSharp::fill (g, bf, t.cornerRadius);
         g.setColour (t.separator);
-        g.drawRoundedRectangle (bf.reduced (0.5f), t.cornerRadius, 1.0f);
+        xivaSharp::draw (g, bf.reduced (0.5f), t.cornerRadius, 1.0f);
 
         const int pad = 16;
         auto area = getLocalBounds().reduced (pad);
@@ -97,7 +98,7 @@ public:
         // ── Live waveform ────────────────────────────────────────────────────
         auto wave = area;
         g.setColour (t.darkBar);
-        g.fillRoundedRectangle (wave.toFloat(), 6.0f);
+        xivaSharp::fill (g, wave.toFloat(), 6.0f);
         const auto inner = wave.reduced (8, 8);
 
         if (inner.getWidth() > 4 && inner.getHeight() > 4)
@@ -180,11 +181,11 @@ private:
     {
         const auto& t = getTheme();
         g.setColour (on ? t.accent.withAlpha (enabled ? 1.0f : 0.5f) : t.button);
-        g.fillRoundedRectangle (r.toFloat(), 7.0f);
+        xivaSharp::fill (g, r.toFloat(), 7.0f);
         if (! on)
         {
             g.setColour (t.separator);
-            g.drawRoundedRectangle (r.toFloat().reduced (0.5f), 7.0f, 1.0f);
+            xivaSharp::draw (g, r.toFloat().reduced (0.5f), 7.0f, 1.0f);
         }
         g.setColour (on ? t.waveformBg : t.foreground.withAlpha (enabled ? 0.8f : 0.4f));
         g.setFont (XivaLookAndFeel::makeFont (11.5f, true));
@@ -197,11 +198,11 @@ private:
         const auto& t = getTheme();
         const bool recording = processor.sliceRecorder.isRecording();
         g.setColour (primary ? (recording ? juce::Colour (0xFFE05050) : t.accent) : t.button);
-        g.fillRoundedRectangle (r.toFloat(), 7.0f);
+        xivaSharp::fill (g, r.toFloat(), 7.0f);
         if (! primary)
         {
             g.setColour (t.separator);
-            g.drawRoundedRectangle (r.toFloat().reduced (0.5f), 7.0f, 1.0f);
+            xivaSharp::draw (g, r.toFloat().reduced (0.5f), 7.0f, 1.0f);
         }
         g.setColour (primary ? t.waveformBg : t.foreground.withAlpha (0.85f));
         g.setFont (XivaLookAndFeel::makeFont (13.0f, true));

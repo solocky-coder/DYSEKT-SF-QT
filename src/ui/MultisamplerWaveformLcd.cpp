@@ -1,4 +1,5 @@
 #include "MultisamplerWaveformLcd.h"
+#include "SharpCorners.h"
 #include "XivaLookAndFeel.h"
 #include "SliceControlBar.h"
 #include "ZoneEnvelopeRanges.h"
@@ -713,15 +714,15 @@ void MultisamplerWaveformLcd::drawLoopOverlay (juce::Graphics& g, const juce::Re
     g.drawLine (x0, lineTop, x0, lineBot, 1.5f);
     g.drawLine (x1, lineTop, x1, lineBot, 1.5f);
     const float hw = 7.0f, hh = 10.0f;
-    g.fillRoundedRectangle (x0 - 1.0f, lineTop - hh, hw, hh, 2.0f);        // start handle points right
-    g.fillRoundedRectangle (x1 - hw + 1.0f, lineTop - hh, hw, hh, 2.0f);   // end handle points left
+    xivaSharp::fill (g, x0 - 1.0f, lineTop - hh, hw, hh, 2.0f);        // start handle points right
+    xivaSharp::fill (g, x1 - hw + 1.0f, lineTop - hh, hw, hh, 2.0f);   // end handle points left
 
     // Legible label: dark pill behind bold text, centred in the loop region.
     const float labW = 34.0f, labH = 12.0f;
     const float cx = juce::jlimit (area.getX() + labW * 0.5f, area.getRight() - labW * 0.5f, (x0 + x1) * 0.5f);
     const juce::Rectangle<float> lab (cx - labW * 0.5f, area.getY() + 3.0f, labW, labH);
     g.setColour (juce::Colours::black.withAlpha (0.75f));
-    g.fillRoundedRectangle (lab, 3.0f);
+    xivaSharp::fill (g, lab, 3.0f);
     g.setColour (loopColour);
     g.setFont (XivaLookAndFeel::makeFont (10.0f, true));
     g.drawText ("LOOP", lab, juce::Justification::centred, false);
@@ -777,13 +778,13 @@ void MultisamplerWaveformLcd::drawBackground (juce::Graphics& g)
     const auto b = getLocalBounds();
 
     g.setColour (getTheme().waveformBg);
-    g.fillRoundedRectangle (b.toFloat(), 0.0f);
+    xivaSharp::fill (g, b.toFloat(), 0.0f);
     g.setColour (getTheme().separator);
-    g.drawRoundedRectangle (b.toFloat().reduced (0.5f), 0.0f, 1.0f);
+    xivaSharp::draw (g, b.toFloat().reduced (0.5f), 0.0f, 1.0f);
 
     const auto screen = b.reduced (4);
     g.setColour (msLcdBg());
-    g.fillRoundedRectangle (screen.toFloat(), 0.0f);
+    xivaSharp::fill (g, screen.toFloat(), 0.0f);
 
     g.setColour (juce::Colour (0xFF000000).withAlpha ((uint8_t) kScanlineAlpha));
     for (int y = screen.getY(); y < screen.getBottom(); y += 2)
@@ -1078,7 +1079,7 @@ void MultisamplerWaveformLcd::paint (juce::Graphics& g)
 {
     {
         juce::Path clipPath;
-        clipPath.addRoundedRectangle (getLocalBounds().toFloat(), 4.0f);
+        xivaSharp::addRect (clipPath, getLocalBounds().toFloat(), 4.0f);
         g.reduceClipRegion (clipPath);
     }
 

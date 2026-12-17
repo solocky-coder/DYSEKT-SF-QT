@@ -7,6 +7,7 @@
 //  deliberate compatibility deviation; it has no separate control in the SVG.
 // =============================================================================
 #include "Sf2InstrumentWorkspace.h"
+#include "SharpCorners.h"
 #include "XivaLookAndFeel.h"
 #include "UIHelpers.h"
 #include "../PluginProcessor.h"
@@ -71,14 +72,14 @@ public:
         {
             const auto highlightColour = assigned ? presetColour : theme.accent;
             g.setColour (highlightColour.withAlpha (0.16f));
-            g.fillRoundedRectangle (row.toFloat(), theme.cornerRadius * 0.5f);
+            xivaSharp::fill (g, row.toFloat(), theme.cornerRadius * 0.5f);
             g.setColour (highlightColour);
             g.fillRect (row.removeFromLeft (4));
         }
         else if (assigned)
         {
             g.setColour (presetColour.withAlpha (0.08f));
-            g.fillRoundedRectangle (row.toFloat(), theme.cornerRadius * 0.5f);
+            xivaSharp::fill (g, row.toFloat(), theme.cornerRadius * 0.5f);
             g.setColour (presetColour.withAlpha (0.78f));
             g.fillRect (row.removeFromLeft (4));
         }
@@ -984,9 +985,9 @@ void Sf2InstrumentWorkspace::paint (juce::Graphics& g)
     {
         // Bench: a rounded card in the theme's own colours (the teal literals below stay for other themes).
         g.setColour (theme.waveformBg);
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), theme.cornerRadius);
+        xivaSharp::fill (g, getLocalBounds().toFloat(), theme.cornerRadius);
         g.setColour (theme.separator);
-        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), theme.cornerRadius, 1.0f);
+        xivaSharp::draw (g, getLocalBounds().toFloat().reduced (0.5f), theme.cornerRadius, 1.0f);
     }
     else
     {
@@ -1007,7 +1008,7 @@ void Sf2InstrumentWorkspace::paint (juce::Graphics& g)
     {
         const bool loaded = processor.sfzPlayer.getLoadedFile().existsAsFile();
         g.setColour ((getTheme().isBench() ? getTheme().darkBar : juce::Colour::fromString ("FF142c34")));
-        g.fillRoundedRectangle (loadedPillZone.toFloat(), 3.f);
+        xivaSharp::fill (g, loadedPillZone.toFloat(), 3.f);
         g.setColour (loaded ? juce::Colour::fromString ("FF83d96b") : theme.foreground.withAlpha (0.3f));
         g.fillEllipse (loadedPillZone.getX() + 10.f, loadedPillZone.getCentreY() - 4.f, 8.f, 8.f);
         g.setColour (juce::Colour::fromString ("FFc9efd0"));
@@ -1237,14 +1238,14 @@ void Sf2InstrumentWorkspace::drawSlider (juce::Graphics& g, juce::Rectangle<int>
 
     auto track = juce::Rectangle<int> (bounds.getX(), bounds.getY() + 4, bounds.getWidth(), 12);
     g.setColour (theme.button);   // was near-invisible against panel bg; theme.button reads clearly at 0%
-    g.fillRoundedRectangle (track.toFloat(), 2.f);
+    xivaSharp::fill (g, track.toFloat(), 2.f);
     g.setColour (theme.separator);
-    g.drawRoundedRectangle (track.toFloat(), 2.f, 1.f);
+    xivaSharp::draw (g, track.toFloat(), 2.f, 1.f);
 
     auto fill = track.toFloat().reduced (2.f);
     fill.setWidth (juce::jmax (0.f, fill.getWidth() * juce::jlimit (0.f, 1.f, normalised)));
     g.setColour (theme.accent);
-    g.fillRoundedRectangle (fill, 1.f);
+    xivaSharp::fill (g, fill, 1.f);
 }
 
 void Sf2InstrumentWorkspace::drawNoteMeter (juce::Graphics& g, juce::Rectangle<int> bounds) const

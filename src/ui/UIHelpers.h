@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_audio_basics/juce_audio_basics.h>
+#include "SharpCorners.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "ThemeData.h"
 #include "../audio/SfzPlayer.h"
@@ -155,7 +156,7 @@ inline void drawTexturedPanel (juce::Graphics& g, juce::Rectangle<float> bounds,
     const auto fillShape = [&] (juce::ColourGradient grad)
     {
         g.setGradientFill (grad);
-        if (cornerRadius > 0.0f) g.fillRoundedRectangle (bounds, cornerRadius);
+        if (cornerRadius > 0.0f) xivaSharp::fill (g, bounds, cornerRadius);
         else                     g.fillRect (bounds);
     };
 
@@ -172,7 +173,7 @@ inline void drawTexturedPanel (juce::Graphics& g, juce::Rectangle<float> bounds,
                                                      juce::roundToInt (bounds.getHeight()));
         juce::Graphics::ScopedSaveState ss (g);
         juce::Path clip;
-        if (cornerRadius > 0.0f) clip.addRoundedRectangle (bounds, cornerRadius);
+        if (cornerRadius > 0.0f) xivaSharp::addRect (clip, bounds, cornerRadius);
         else                     clip.addRectangle (bounds);
         g.reduceClipRegion (clip);
         g.drawImageAt (grain, juce::roundToInt (bounds.getX()), juce::roundToInt (bounds.getY()));
@@ -198,7 +199,7 @@ inline void drawTexturedPanel (juce::Graphics& g, juce::Rectangle<float> bounds,
         // Thin scanlines.
         juce::Graphics::ScopedSaveState ss (g);
         juce::Path clip;
-        if (cornerRadius > 0.0f) clip.addRoundedRectangle (bounds, cornerRadius);
+        if (cornerRadius > 0.0f) xivaSharp::addRect (clip, bounds, cornerRadius);
         else                     clip.addRectangle (bounds);
         g.reduceClipRegion (clip);
 
@@ -233,7 +234,7 @@ inline void drawPanelGlow (juce::Graphics& g, juce::Rectangle<float> bounds,
 {
     juce::DropShadow glow (accentColour.withAlpha (0.35f), 10, { 0, 0 });
     juce::Path p;
-    p.addRoundedRectangle (bounds, cornerRadius);
+    xivaSharp::addRect (p, bounds, cornerRadius);
     glow.drawForPath (g, p);
 }
 
@@ -291,9 +292,9 @@ inline void drawPopupBackdrop (juce::Graphics& g, juce::Rectangle<int> bounds)
 inline void drawPopupBox (juce::Graphics& g, juce::Rectangle<int> box, const ThemeData& T)
 {
     g.setColour (T.header);
-    g.fillRoundedRectangle (box.toFloat(), kPopupCornerRadius);
+    xivaSharp::fill (g, box.toFloat(), kPopupCornerRadius);
     g.setColour (T.separator);
-    g.drawRoundedRectangle (box.toFloat().reduced (0.5f), kPopupCornerRadius, 1.0f);
+    xivaSharp::draw (g, box.toFloat().reduced (0.5f), kPopupCornerRadius, 1.0f);
 }
 
 // Computes a new parameter value from a vertical drag gesture.

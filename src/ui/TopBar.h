@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../PluginProcessor.h"
 #include "../params/ParamIds.h"
@@ -130,7 +131,7 @@ public:
             auto pill = slots.transport.getUnion (slots.link).expanded (padX, juce::roundToInt (4.0f * s));
             pill = pill.constrainedWithin (getLocalBounds().reduced (0, 2));
             g.setColour (t.button);
-            g.fillRoundedRectangle (pill.toFloat(), pill.getHeight() * 0.5f);
+            xivaSharp::fill (g, pill.toFloat(), pill.getHeight() * 0.5f);
         }
 
         // Tempo readout

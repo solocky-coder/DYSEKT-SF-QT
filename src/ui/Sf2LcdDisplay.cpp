@@ -1,4 +1,5 @@
 #include "Sf2LcdDisplay.h"
+#include "SharpCorners.h"
 #include "XivaLookAndFeel.h"
 #include "LcdColours.h"
 #include "../PluginProcessor.h"
@@ -212,7 +213,7 @@ void Sf2LcdDisplay::paint (juce::Graphics& g)
     {
         juce::Path clipPath;
         const float clipRadius = getTheme().isFlat() ? getTheme().cornerRadius : 4.0f;
-        clipPath.addRoundedRectangle (getLocalBounds().toFloat(), clipRadius);
+        xivaSharp::addRect (clipPath, getLocalBounds().toFloat(), clipRadius);
         g.reduceClipRegion (clipPath);
     }
 

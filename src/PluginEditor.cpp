@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "ui/SharpCorners.h"
 #include "util/AppDataDir.h"
 #include "ui/XivaLookAndFeel.h"
 #include "ui/PluginEditorConstants.h"
@@ -1467,14 +1468,14 @@ void XivaEditor::paint (juce::Graphics& g)
  if (getTheme().isFlat())
  {
      g.setColour (getTheme().waveformBg);
-     g.fillRoundedRectangle (outerF, getTheme().cornerRadius);
+     xivaSharp::fill (g, outerF, getTheme().cornerRadius);
  }
  else
  {
  juce::ColourGradient outerGrad (juce::Colour (0xFF131313), 0.f, outerF.getY(),
  juce::Colour (0xFF0E0E0E), 0.f, outerF.getBottom(), false);
  g.setGradientFill (outerGrad);
- g.fillRoundedRectangle(outerF, 0.0f);
+ xivaSharp::fill (g, outerF, 0.0f);
 
  const float sf = (float) designArea.getHeight() / (float) kTotalH;
  const auto screenF = outerF.reduced (4.0f * sf);
@@ -1484,7 +1485,7 @@ void XivaEditor::paint (juce::Graphics& g)
  juce::ColourGradient glow (getTheme().accent.withAlpha (0.06f), 0.f, screenF.getY(),
  juce::Colours::transparentBlack, 0.f, screenF.getY() + 20.f, false);
  g.setGradientFill (glow);
- g.fillRoundedRectangle(screenF, 0.0f);
+ xivaSharp::fill (g, screenF, 0.0f);
  }
  }
 }
@@ -1514,7 +1515,7 @@ void XivaEditor::paintOverChildren (juce::Graphics& g)
  if (getTheme().isFlat())
  {
      g.setColour (getTheme().separator);
-     g.drawRoundedRectangle (outerF.reduced (0.5f * sf), getTheme().cornerRadius, 1.0f * sf);
+     xivaSharp::draw (g, outerF.reduced (0.5f * sf), getTheme().cornerRadius, 1.0f * sf);
  }
  else
  {
@@ -1525,15 +1526,15 @@ void XivaEditor::paintOverChildren (juce::Graphics& g)
      juce::Graphics::ScopedSaveState clip (g);
      g.reduceClipRegion (outerF.expanded (1.0f * sf).toNearestInt());
      g.setColour (ac.withAlpha (0.18f));
-     g.drawRoundedRectangle(outerF.expanded (1.0f * sf), 0.0f, 1.0f * sf);
+     xivaSharp::draw (g, outerF.expanded (1.0f * sf), 0.0f, 1.0f * sf);
  }
 
  g.setColour (ac.withAlpha (0.60f));
- g.drawRoundedRectangle(outerF.reduced (0.5f * sf), 0.0f, 1.5f * sf);
+ xivaSharp::draw (g, outerF.reduced (0.5f * sf), 0.0f, 1.5f * sf);
 
  const auto screenF = outerF.reduced (4.0f * sf);
  g.setColour (ac.withAlpha (0.30f));
- g.drawRoundedRectangle(screenF.expanded (0.5f * sf), 0.0f, 1.0f * sf);
+ xivaSharp::draw (g, screenF.expanded (0.5f * sf), 0.0f, 1.0f * sf);
  }
  }
 
@@ -1552,7 +1553,7 @@ void XivaEditor::paintOverChildren (juce::Graphics& g)
  if (getTheme().isFlat())
  {
      g.setColour (getTheme().separator);
-     g.drawRoundedRectangle (outerF.reduced (0.5f * sf), getTheme().cornerRadius, 1.0f * sf);
+     xivaSharp::draw (g, outerF.reduced (0.5f * sf), getTheme().cornerRadius, 1.0f * sf);
  }
  else
  {
@@ -1561,14 +1562,14 @@ void XivaEditor::paintOverChildren (juce::Graphics& g)
      juce::Graphics::ScopedSaveState clip (g);
      g.reduceClipRegion (outerF.expanded (1.0f * sf).toNearestInt());
      g.setColour (ac.withAlpha (0.18f));
-     g.drawRoundedRectangle(outerF.expanded (1.0f * sf), 0.0f, 1.0f * sf);
+     xivaSharp::draw (g, outerF.expanded (1.0f * sf), 0.0f, 1.0f * sf);
  }
 
  g.setColour (ac.withAlpha (0.60f));
- g.drawRoundedRectangle(outerF.reduced (0.5f * sf), 0.0f, 1.5f * sf);
+ xivaSharp::draw (g, outerF.reduced (0.5f * sf), 0.0f, 1.5f * sf);
 
  g.setColour (ac.withAlpha (0.30f));
- g.drawRoundedRectangle(outerF.reduced (4.0f * sf), 0.0f, 1.0f * sf);
+ xivaSharp::draw (g, outerF.reduced (4.0f * sf), 0.0f, 1.0f * sf);
  }
  }
 
@@ -1599,7 +1600,7 @@ void XivaEditor::paintOverChildren (juce::Graphics& g)
  if (getTheme().isFlat())
  {
      g.setColour (getTheme().separator);
-     g.drawRoundedRectangle (outerF.reduced (0.5f * sf), getTheme().cornerRadius, 1.0f * sf);
+     xivaSharp::draw (g, outerF.reduced (0.5f * sf), getTheme().cornerRadius, 1.0f * sf);
  }
  else
  {
@@ -1608,14 +1609,14 @@ void XivaEditor::paintOverChildren (juce::Graphics& g)
      juce::Graphics::ScopedSaveState clip (g);
      g.reduceClipRegion (outerF.expanded (1.0f * sf).toNearestInt());
      g.setColour (ac.withAlpha (0.18f));
-     g.drawRoundedRectangle(outerF.expanded (1.0f * sf), 0.0f, 1.0f * sf);
+     xivaSharp::draw (g, outerF.expanded (1.0f * sf), 0.0f, 1.0f * sf);
  }
 
  g.setColour (ac.withAlpha (0.60f));
- g.drawRoundedRectangle(outerF.reduced (0.5f * sf), 0.0f, 1.5f * sf);
+ xivaSharp::draw (g, outerF.reduced (0.5f * sf), 0.0f, 1.5f * sf);
 
  g.setColour (ac.withAlpha (0.30f));
- g.drawRoundedRectangle(outerF.reduced (4.0f * sf), 0.0f, 1.0f * sf);
+ xivaSharp::draw (g, outerF.reduced (4.0f * sf), 0.0f, 1.0f * sf);
  }
  }
  }
@@ -1629,16 +1630,16 @@ void XivaEditor::paintOverChildren (juce::Graphics& g)
  if (getTheme().isFlat())
  {
      g.setColour (getTheme().separator);
-     g.drawRoundedRectangle (logoF.reduced (0.5f * sf), 0.0f, 1.0f * sf);
+     xivaSharp::draw (g, logoF.reduced (0.5f * sf), 0.0f, 1.0f * sf);
  }
  else
  {
  g.setColour (ac.withAlpha (0.18f));
- g.drawRoundedRectangle(logoF.expanded (1.0f * sf), 0.0f, 1.0f * sf);
+ xivaSharp::draw (g, logoF.expanded (1.0f * sf), 0.0f, 1.0f * sf);
  g.setColour (ac.withAlpha (0.72f));
- g.drawRoundedRectangle(logoF.reduced (0.5f * sf), 0.0f, 1.5f * sf);
+ xivaSharp::draw (g, logoF.reduced (0.5f * sf), 0.0f, 1.5f * sf);
  g.setColour (ac.withAlpha (0.18f));
- g.drawRoundedRectangle(logoF.reduced (2.0f * sf), 0.0f, 1.0f * sf);
+ xivaSharp::draw (g, logoF.reduced (2.0f * sf), 0.0f, 1.0f * sf);
  }
  }
 
@@ -1649,14 +1650,14 @@ void XivaEditor::paintOverChildren (juce::Graphics& g)
  if (getTheme().isFlat())
  {
      g.setColour (getTheme().separator);
-     g.drawRoundedRectangle (win.reduced (2.0f * sf), 0.0f, 1.0f * sf);
+     xivaSharp::draw (g, win.reduced (2.0f * sf), 0.0f, 1.0f * sf);
  }
  else
  {
  g.setColour (ac.withAlpha (0.60f));
- g.drawRoundedRectangle(win.reduced (2.0f * sf), 0.0f, 1.5f * sf);
+ xivaSharp::draw (g, win.reduced (2.0f * sf), 0.0f, 1.5f * sf);
  g.setColour (ac.withAlpha (0.14f));
- g.drawRoundedRectangle(win.reduced (4.0f * sf), 0.0f, 1.0f * sf);
+ xivaSharp::draw (g, win.reduced (4.0f * sf), 0.0f, 1.0f * sf);
  }
  }
 }

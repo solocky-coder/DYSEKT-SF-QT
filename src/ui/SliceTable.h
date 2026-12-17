@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include "../PluginProcessor.h"
 #include "XivaLookAndFeel.h"
 
@@ -31,9 +32,9 @@ public:
 
         const auto bf = getLocalBounds().toFloat();
         g.setColour (t.waveformBg);
-        g.fillRoundedRectangle (bf, t.cornerRadius);
+        xivaSharp::fill (g, bf, t.cornerRadius);
         g.setColour (t.separator);
-        g.drawRoundedRectangle (bf.reduced (0.5f), t.cornerRadius, 1.0f);
+        xivaSharp::draw (g, bf.reduced (0.5f), t.cornerRadius, 1.0f);
 
         const int pad = juce::roundToInt (12.0f * sf);
 
@@ -82,13 +83,13 @@ public:
             if (sel)
             {
                 g.setColour (t.accent.withAlpha (0.16f));
-                g.fillRoundedRectangle (row.toFloat(), t.cornerRadius * 0.5f);
+                xivaSharp::fill (g, row.toFloat(), t.cornerRadius * 0.5f);
             }
 
             // colour chip
             const float chip = 10.0f * sf;
             g.setColour (s.colour);
-            g.fillRoundedRectangle ((float) pad, (float) y + ((float) rowH() - chip) * 0.5f, chip, chip, 2.5f * sf);
+            xivaSharp::fill (g, (float) pad, (float) y + ((float) rowH() - chip) * 0.5f, chip, chip, 2.5f * sf);
 
             const int endS   = ui.sliceEndSamples[(size_t) i];
             const double st  = (double) s.startSample / sr;

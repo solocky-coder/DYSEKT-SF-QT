@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "XivaLookAndFeel.h"
@@ -25,8 +26,8 @@ static inline void drawFileListFolderGlyph (juce::Graphics& g, juce::Rectangle<f
     const float bodyY = box.getY() + tabH * 0.8f;
 
     g.setColour (colour);
-    g.fillRoundedRectangle (box.getX(), box.getY(), tabW, tabH + r, r);
-    g.fillRoundedRectangle (box.getX(), bodyY, box.getWidth(), box.getBottom() - bodyY, r);
+    xivaSharp::fill (g, box.getX(), box.getY(), tabW, tabH + r, r);
+    xivaSharp::fill (g, box.getX(), bodyY, box.getWidth(), box.getBottom() - bodyY, r);
 }
 
 // ── Tiny LookAndFeel override to shrink the file-list font ───────────────────
@@ -86,7 +87,7 @@ public:
         if (isItemSelected)
         {
             g.setColour (t.accent.withAlpha (0.14f));
-            g.fillRoundedRectangle (juce::Rectangle<float> (0, 0, (float) width, (float) height).reduced (2.0f, 1.0f),
+            xivaSharp::fill (g, juce::Rectangle<float> (0, 0, (float) width, (float) height).reduced (2.0f, 1.0f),
                                     t.cornerRadius * 0.5f);   // square in Metro (0)
         }
 
@@ -117,7 +118,7 @@ public:
                 const auto badgeRect = juce::Rectangle<int> (width - badgeW - juce::roundToInt (4 * sf),
                                                               (height - badgeH) / 2, badgeW, badgeH);
                 g.setColour (t.accent.withAlpha (0.18f));
-                g.fillRoundedRectangle(badgeRect.toFloat(), 0.0f);
+                xivaSharp::fill (g, badgeRect.toFloat(), 0.0f);
                 g.setFont (juce::Font (juce::FontOptions{}.withHeight (10.0f * sf)));
                 g.setColour (t.accent.withAlpha (0.80f));
                 g.drawText (ext, badgeRect, juce::Justification::centred, false);

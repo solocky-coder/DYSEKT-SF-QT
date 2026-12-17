@@ -1,4 +1,5 @@
 #include "MultisamplerZoneLcd.h"
+#include "../SharpCorners.h"
 #include "../XivaLookAndFeel.h"
 #include "../UIHelpers.h"
 #include "../ZoneEnvelopeRanges.h"
@@ -552,9 +553,9 @@ void MultisamplerZoneLcd::paint (juce::Graphics& g)
     auto bounds = getLocalBounds();
 
     g.setColour (theme.darkBar.darker (0.15f));
-    g.fillRoundedRectangle (bounds.toFloat(), 4.0f);
+    xivaSharp::fill (g, bounds.toFloat(), 4.0f);
     g.setColour (theme.separator);
-    g.drawRoundedRectangle (bounds.toFloat().reduced (0.5f), 4.0f, 1.0f);
+    xivaSharp::draw (g, bounds.toFloat().reduced (0.5f), 4.0f, 1.0f);
 
     cells.clear();
 
@@ -684,14 +685,14 @@ void MultisamplerZoneLcd::paint (juce::Graphics& g)
         const juce::Rectangle<int> mb (x, rowY, w, rowH);
 
         g.setColour (theme.darkBar.brighter (0.06f));
-        g.fillRoundedRectangle (mb.toFloat(), 4.0f);
+        xivaSharp::fill (g, mb.toFloat(), 4.0f);
         g.setColour (theme.separator);
-        g.drawRoundedRectangle (mb.toFloat().reduced (0.5f), 4.0f, 1.0f);
+        xivaSharp::draw (g, mb.toFloat().reduced (0.5f), 4.0f, 1.0f);
 
         // Title: small accent tick + bold caps.
         const float tickH = 10.0f * sc;
         g.setColour (theme.accent);
-        g.fillRoundedRectangle ((float) (mb.getX() + modPadX),
+        xivaSharp::fill (g, (float) (mb.getX() + modPadX),
                                 (float) mb.getY() + 3.0f + ((float) titleH - 3.0f - tickH) * 0.5f,
                                 3.0f, tickH, 1.5f);
         g.setFont (XivaLookAndFeel::makeFont (11.0f * sc, true));
@@ -989,9 +990,9 @@ void MultisamplerZoneLcd::drawDropdownField (juce::Graphics& g, juce::Rectangle<
     const auto box = juce::Rectangle<int> (boxW, boxH).withCentre (r.getCentre()).toFloat();
 
     g.setColour (theme.darkBar.brighter (hoveredNow ? 0.28f : 0.14f));
-    g.fillRoundedRectangle (box, 4.0f);
+    xivaSharp::fill (g, box, 4.0f);
     g.setColour (hoveredNow ? theme.accent : theme.separator);
-    g.drawRoundedRectangle (box.reduced (0.5f), 4.0f, 1.0f);
+    xivaSharp::draw (g, box.reduced (0.5f), 4.0f, 1.0f);
 
     // Note name (left of centre) + chevron on the right edge.
     const float chevW = 14.0f * uiScale;
@@ -1071,10 +1072,10 @@ void MultisamplerZoneLcd::drawTogglePill (juce::Graphics& g, juce::Rectangle<int
         g.setColour (theme.accent.withAlpha (draggingNow ? 1.0f : editable ? 0.9f : 0.5f));
     else
         g.setColour (theme.darkBar.brighter (hoveredNow || draggingNow ? 0.28f : 0.14f));
-    g.fillRoundedRectangle (pill, 4.0f);
+    xivaSharp::fill (g, pill, 4.0f);
 
     g.setColour (isOn ? theme.accent : theme.separator);
-    g.drawRoundedRectangle (pill.reduced (0.5f), 4.0f, 1.0f);
+    xivaSharp::draw (g, pill.reduced (0.5f), 4.0f, 1.0f);
 
     g.setColour (isOn ? theme.darkBar.darker (0.6f)
                       : (editable ? theme.foreground.withAlpha (0.75f) : theme.foreground.withAlpha (0.4f)));

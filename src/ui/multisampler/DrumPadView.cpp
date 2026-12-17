@@ -1,4 +1,5 @@
 #include "DrumPadView.h"
+#include "../SharpCorners.h"
 #include "../../PluginProcessor.h"
 #include "../../audio/SfzZoneColours.h"
 #include "../XivaLookAndFeel.h"
@@ -94,7 +95,7 @@ void DrumPadView::paint (juce::Graphics& g)
     const auto& theme = getTheme();
     const auto area = getLocalBounds().toFloat();
     g.setColour (theme.waveformBg);
-    g.fillRoundedRectangle (area, 6.0f * uiScale);
+    xivaSharp::fill (g, area, 6.0f * uiScale);
 
     // Bank bar
     for (int b = 0; b < kNumBanks; ++b)
@@ -102,7 +103,7 @@ void DrumPadView::paint (juce::Graphics& g)
         const auto r = bankBounds[(size_t) b].toFloat();
         const bool sel = (b == bank);
         g.setColour (sel ? theme.accent.withAlpha (0.85f) : theme.button);
-        g.fillRoundedRectangle (r, 4.0f * uiScale);
+        xivaSharp::fill (g, r, 4.0f * uiScale);
         g.setColour (sel ? theme.waveformBg : theme.foreground.withAlpha (0.85f));
         g.setFont (juce::FontOptions (10.0f * uiScale, juce::Font::bold));
         g.drawFittedText ("BANK " + juce::String (b + 1) + "  "
@@ -130,22 +131,22 @@ void DrumPadView::paint (juce::Graphics& g)
         const auto col       = populated ? padColour (p) : theme.foreground;
 
         g.setColour (populated ? col.withAlpha (p.isRoot ? 0.30f : 0.13f) : theme.darkBar);
-        g.fillRoundedRectangle (r, corner);
+        xivaSharp::fill (g, r, corner);
         if (lit)
         {
             g.setColour (theme.accent.withAlpha (0.28f));
-            g.fillRoundedRectangle (r, corner);
+            xivaSharp::fill (g, r, corner);
         }
 
         if (populated)
         {
             g.setColour (lit ? theme.accent : col);
-            g.drawRoundedRectangle (r.reduced (0.7f), corner, lit ? 2.2f * uiScale : 1.0f * uiScale);
+            xivaSharp::draw (g, r.reduced (0.7f), corner, lit ? 2.2f * uiScale : 1.0f * uiScale);
         }
         else
         {
             juce::Path outline;
-            outline.addRoundedRectangle (r.reduced (0.7f), corner);
+            xivaSharp::addRect (outline, r.reduced (0.7f), corner);
             juce::Path dashed;
             const float dashes[] = { 4.0f * uiScale, 3.0f * uiScale };
             juce::PathStrokeType (1.0f).createDashedStroke (dashed, outline, dashes, 2);
@@ -155,7 +156,7 @@ void DrumPadView::paint (juce::Graphics& g)
         if (selected || dropHover)
         {
             g.setColour (theme.accent);
-            g.drawRoundedRectangle (r.reduced (1.5f), corner, 2.0f * uiScale);
+            xivaSharp::draw (g, r.reduced (1.5f), corner, 2.0f * uiScale);
         }
 
         g.setColour (theme.foreground.withAlpha (populated ? 0.95f : 0.45f));
@@ -178,7 +179,7 @@ void DrumPadView::paint (juce::Graphics& g)
                                                            padBounds[(size_t) i].toFloat().getY() + 2.0f * uiScale,
                                                            20.0f * uiScale, 14.0f * uiScale);
                 g.setColour (theme.waveformBg.withAlpha (0.9f));
-                g.fillRoundedRectangle (badge, 7.0f * uiScale);
+                xivaSharp::fill (g, badge, 7.0f * uiScale);
                 g.setColour (theme.foreground);
                 g.setFont (juce::FontOptions (8.0f * uiScale, juce::Font::bold));
                 g.drawText (juce::String::charToString ((juce::juce_wchar) 0x00D7) + juce::String (p.layers),

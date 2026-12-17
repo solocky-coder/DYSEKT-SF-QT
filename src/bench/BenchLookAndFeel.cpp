@@ -1,4 +1,5 @@
 #include "BenchLookAndFeel.h"
+#include "../ui/SharpCorners.h"
 
 // ── Buttons ──────────────────────────────────────────────────────────────────
 // Flat buttons. Hover: lighter panel. Pressed: accent fill. Disabled: reduced
@@ -24,7 +25,7 @@ void BenchLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& bu
               : isHighlighted ? getTheme().buttonHover
                               : getTheme().button;
     g.setColour (fill);
-    g.fillRoundedRectangle (bounds, r);
+    xivaSharp::fill (g, bounds, r);
 }
 
 // ── Combo boxes ──────────────────────────────────────────────────────────────
@@ -36,9 +37,9 @@ void BenchLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, in
     const auto& t = getTheme();
     auto bounds = juce::Rectangle<float> (0, 0, (float) width, (float) height).reduced (0.5f);
     g.setColour (t.button);
-    g.fillRoundedRectangle (bounds, t.cornerRadius * 0.6f);
+    xivaSharp::fill (g, bounds, t.cornerRadius * 0.6f);
     g.setColour (t.separator);
-    g.drawRoundedRectangle (bounds, t.cornerRadius * 0.6f, 1.0f);
+    xivaSharp::draw (g, bounds, t.cornerRadius * 0.6f, 1.0f);
 }
 
 // ── Sliders ──────────────────────────────────────────────────────────────────
@@ -53,14 +54,14 @@ void BenchLookAndFeel::drawLinearSlider (juce::Graphics& g, int /*x*/, int /*y*/
     const float trackH = 3.0f;
     auto track = bounds.withSizeKeepingCentre ((float) width, trackH);
     g.setColour (t.gridLine);
-    g.fillRoundedRectangle (track, t.cornerRadius > 0.0f ? trackH * 0.5f : 0.0f);
+    xivaSharp::fill (g, track, t.cornerRadius > 0.0f ? trackH * 0.5f : 0.0f);
 
     const float fillLeft  = track.getX();
     const float fillRight = juce::jlimit (fillLeft, track.getRight(), sliderPos);
     if (fillRight > fillLeft)
     {
         g.setColour (t.accent);
-        g.fillRoundedRectangle (juce::Rectangle<float> (fillLeft, track.getY(), fillRight - fillLeft, track.getHeight()),
+        xivaSharp::fill (g, juce::Rectangle<float> (fillLeft, track.getY(), fillRight - fillLeft, track.getHeight()),
                                 t.cornerRadius > 0.0f ? trackH * 0.5f : 0.0f);
     }
 
@@ -115,7 +116,7 @@ void BenchLookAndFeel::fillTextEditorBackground (juce::Graphics& g, int width, i
 
     auto bounds = juce::Rectangle<float> (0, 0, (float) width, (float) height).reduced (0.5f);
     g.setColour (bg);
-    g.fillRoundedRectangle (bounds, getTheme().cornerRadius * 0.6f);
+    xivaSharp::fill (g, bounds, getTheme().cornerRadius * 0.6f);
 }
 
 void BenchLookAndFeel::drawTextEditorOutline (juce::Graphics& g, int width, int height, juce::TextEditor& te)
@@ -126,5 +127,5 @@ void BenchLookAndFeel::drawTextEditorOutline (juce::Graphics& g, int width, int 
     auto bounds = juce::Rectangle<float> (0, 0, (float) width, (float) height).reduced (0.5f);
     const bool focused = te.hasKeyboardFocus (true);
     g.setColour (focused ? getTheme().accent : getTheme().separator.withAlpha (0.60f));
-    g.drawRoundedRectangle (bounds, getTheme().cornerRadius * 0.6f, focused ? 1.4f : 1.0f);
+    xivaSharp::draw (g, bounds, getTheme().cornerRadius * 0.6f, focused ? 1.4f : 1.0f);
 }

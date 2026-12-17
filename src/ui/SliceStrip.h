@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include "../PluginProcessor.h"
 #include "XivaLookAndFeel.h"
 
@@ -25,7 +26,7 @@ public:
         const float sf = (float) getHeight() / 28.0f;
 
         g.setColour (t.waveformBg);
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), t.cornerRadius * 0.6f);
+        xivaSharp::fill (g, getLocalBounds().toFloat(), t.cornerRadius * 0.6f);
 
         int visStart = 0, visLen = 0;
         if (! visibleRange (visStart, visLen)) return;
@@ -44,11 +45,11 @@ public:
 
             const bool sel = (i == ui.selectedSlice);
             g.setColour (s.colour.withAlpha (sel ? 0.85f : 0.45f));
-            g.fillRoundedRectangle (r, 4.0f * sf);
+            xivaSharp::fill (g, r, 4.0f * sf);
             if (sel)
             {
                 g.setColour (t.foreground.withAlpha (0.9f));
-                g.drawRoundedRectangle (r, 4.0f * sf, 1.5f);
+                xivaSharp::draw (g, r, 4.0f * sf, 1.5f);
             }
 
             if (r.getWidth() > 18.0f * sf)

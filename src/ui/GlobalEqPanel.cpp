@@ -1,4 +1,5 @@
 #include "GlobalEqPanel.h"
+#include "SharpCorners.h"
 #include "../PluginProcessor.h"
 #include "../params/ParamIds.h"
 #include "ThemeData.h"
@@ -88,9 +89,9 @@ void GlobalEqPanel::paint (juce::Graphics& g)
         if (theme.isFlat())
         {
             g.setColour (theme.waveformBg);
-            g.fillRoundedRectangle (bounds, getTheme().cornerRadius);
+            xivaSharp::fill (g, bounds, getTheme().cornerRadius);
             g.setColour (theme.separator);
-            g.drawRoundedRectangle (bounds.reduced (0.5f), getTheme().cornerRadius, 1.0f);
+            xivaSharp::draw (g, bounds.reduced (0.5f), getTheme().cornerRadius, 1.0f);
         }
         else
         {
@@ -98,14 +99,14 @@ void GlobalEqPanel::paint (juce::Graphics& g)
             auto bgBot = theme.darkBar.darker (0.65f);
             juce::ColourGradient grad (bgTop, 0, 0, bgBot, 0, bounds.getHeight(), false);
             g.setGradientFill (grad);
-            g.fillRoundedRectangle(bounds, getTheme().cornerRadius);
+            xivaSharp::fill (g, bounds, getTheme().cornerRadius);
 
             // Outer glow ring
             g.setColour (theme.accent.withAlpha (0.18f));
-            g.drawRoundedRectangle(bounds.expanded (1.0f), getTheme().cornerRadius, 1.0f);
+            xivaSharp::draw (g, bounds.expanded (1.0f), getTheme().cornerRadius, 1.0f);
             // Main accent border
             g.setColour (theme.accent.withAlpha (0.60f));
-            g.drawRoundedRectangle(bounds.reduced (0.5f), getTheme().cornerRadius, 1.5f);
+            xivaSharp::draw (g, bounds.reduced (0.5f), getTheme().cornerRadius, 1.5f);
         }
     }
 
@@ -299,9 +300,9 @@ void GlobalEqPanel::paint (juce::Graphics& g)
         juce::Rectangle<float> box (tx, ty, tw, th);
 
         g.setColour (theme.darkBar.darker (0.35f).withAlpha (0.95f));
-        g.fillRoundedRectangle (box, 3.f);
+        xivaSharp::fill (g, box, 3.f);
         g.setColour (theme.accent.withAlpha (0.55f));
-        g.drawRoundedRectangle (box, 3.f, 1.0f);
+        xivaSharp::draw (g, box, 3.f, 1.0f);
 
         g.setColour (theme.foreground.withAlpha (0.90f));
         g.setFont (XivaLookAndFeel::makeFont (9.f, true));
@@ -353,9 +354,9 @@ void GlobalEqPanel::drawCharacterStrip (juce::Graphics& g, juce::Rectangle<float
     auto card = area.reduced (4.f, 2.f);
     const bool bench = theme.isBench();
     g.setColour (theme.darkBar);
-    g.fillRoundedRectangle (card, bench ? theme.cornerRadius : 3.f);
+    xivaSharp::fill (g, card, bench ? theme.cornerRadius : 3.f);
     g.setColour (theme.separator);
-    g.drawRoundedRectangle (card.reduced (0.5f), bench ? theme.cornerRadius : 3.f, 1.0f);
+    xivaSharp::draw (g, card.reduced (0.5f), bench ? theme.cornerRadius : 3.f, 1.0f);
 
     const int mode = modeBox.getSelectedItemIndex();
     g.setColour (theme.foreground.withAlpha (0.55f));
@@ -628,7 +629,7 @@ void GlobalEqPanel::drawHeader (juce::Graphics& g, juce::Rectangle<float> area) 
 
         auto pill = analyzerToggleBounds().withSizeKeepingCentre (84.f, 22.f);
         g.setColour (analyzerEnabled ? theme.accent : theme.button);
-        g.fillRoundedRectangle (pill, 11.f);
+        xivaSharp::fill (g, pill, 11.f);
         g.setColour (analyzerEnabled ? theme.waveformBg : theme.foreground.withAlpha (0.6f));
         g.setFont (XivaLookAndFeel::makeFont (10.f, true));
         g.drawText ("ANALYZER", pill, juce::Justification::centred, false);
@@ -673,9 +674,9 @@ void GlobalEqPanel::drawBandStrip (juce::Graphics& g, juce::Rectangle<float> are
             const bool active = (dragBand == i || hoverBand == i);
             auto card = juce::Rectangle<float> (area.getX() + colW * (float) i, area.getY(), colW, area.getHeight()).reduced (4.f, 2.f);
             g.setColour (theme.darkBar);
-            g.fillRoundedRectangle (card, theme.cornerRadius);
+            xivaSharp::fill (g, card, theme.cornerRadius);
             g.setColour (active ? theme.accent : theme.separator);
-            g.drawRoundedRectangle (card.reduced (0.5f), theme.cornerRadius, active ? 1.5f : 1.0f);
+            xivaSharp::draw (g, card.reduced (0.5f), theme.cornerRadius, active ? 1.5f : 1.0f);
 
             auto inner = card.reduced (10.f, 6.f);
             g.setColour (theme.foreground.withAlpha (0.55f));

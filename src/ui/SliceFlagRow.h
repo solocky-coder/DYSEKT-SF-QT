@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include "../PluginProcessor.h"
 #include "XivaLookAndFeel.h"
 
@@ -39,7 +40,7 @@ public:
         {
             const auto r = pillRect (i).toFloat();
             g.setColour (pills[i].on ? t.accent : t.button);
-            g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
+            xivaSharp::fill (g, r, r.getHeight() * 0.5f);
             g.setColour (pills[i].on ? t.waveformBg : t.foreground.withAlpha (0.6f));
             g.drawText (pills[i].text, r.toNearestInt(), juce::Justification::centred, false);
         }

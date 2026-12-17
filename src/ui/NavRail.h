@@ -1,5 +1,6 @@
 #pragma once
 #include <functional>
+#include "SharpCorners.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "XivaLookAndFeel.h"
 
@@ -79,9 +80,9 @@ public:
             auto mark = juce::Rectangle<float> (36.0f * sf, 36.0f * sf)
                             .withCentre ({ (float) getWidth() * 0.5f, 30.0f * sf });
             g.setColour (juce::Colour (0xFFF3F4FF));
-            g.fillRoundedRectangle (mark, 10.0f * sf);
+            xivaSharp::fill (g, mark, 10.0f * sf);
             g.setColour (t.separator);
-            g.drawRoundedRectangle (mark.reduced (0.5f), 10.0f * sf, 1.0f);
+            xivaSharp::draw (g, mark.reduced (0.5f), 10.0f * sf, 1.0f);
 
             const auto  c   = mark.getCentre();
             const float k   = mark.getWidth() / 100.0f;
@@ -201,7 +202,7 @@ private:
             case Multi:
             {
                 auto box = r.reduced (0.0f, H * 0.18f);
-                g.drawRoundedRectangle (box, 2.5f * sf, 1.6f * sf);
+                xivaSharp::draw (g, box, 2.5f * sf, 1.6f * sf);
                 for (int i = 1; i < 4; ++i)
                 {
                     const float x = box.getX() + box.getWidth() * i / 4.0f;
@@ -212,10 +213,10 @@ private:
             case Overview:
             {
                 const float cw = W * 0.42f, ch = H * 0.42f;
-                g.drawRoundedRectangle (r.getX(), r.getY(), cw, ch, 2.0f * sf, 1.5f * sf);
-                g.drawRoundedRectangle (r.getRight() - cw, r.getY(), cw, ch, 2.0f * sf, 1.5f * sf);
-                g.drawRoundedRectangle (r.getX(), r.getBottom() - ch, cw, ch, 2.0f * sf, 1.5f * sf);
-                g.drawRoundedRectangle (r.getRight() - cw, r.getBottom() - ch, cw, ch, 2.0f * sf, 1.5f * sf);
+                xivaSharp::draw (g, r.getX(), r.getY(), cw, ch, 2.0f * sf, 1.5f * sf);
+                xivaSharp::draw (g, r.getRight() - cw, r.getY(), cw, ch, 2.0f * sf, 1.5f * sf);
+                xivaSharp::draw (g, r.getX(), r.getBottom() - ch, cw, ch, 2.0f * sf, 1.5f * sf);
+                xivaSharp::draw (g, r.getRight() - cw, r.getBottom() - ch, cw, ch, 2.0f * sf, 1.5f * sf);
                 break;
             }
             case Sf2:
@@ -262,9 +263,9 @@ private:
             }
             case Seq:
             {
-                g.fillRoundedRectangle (r.getX(),               r.getY() + 0.12f * H, 0.5f * W, 0.2f * H, 1.5f * sf);
-                g.fillRoundedRectangle (r.getX() + 0.28f * W,   r.getY() + 0.40f * H, 0.55f * W, 0.2f * H, 1.5f * sf);
-                g.fillRoundedRectangle (r.getX() + 0.10f * W,   r.getY() + 0.68f * H, 0.4f * W, 0.2f * H, 1.5f * sf);
+                xivaSharp::fill (g, r.getX(),               r.getY() + 0.12f * H, 0.5f * W, 0.2f * H, 1.5f * sf);
+                xivaSharp::fill (g, r.getX() + 0.28f * W,   r.getY() + 0.40f * H, 0.55f * W, 0.2f * H, 1.5f * sf);
+                xivaSharp::fill (g, r.getX() + 0.10f * W,   r.getY() + 0.68f * H, 0.4f * W, 0.2f * H, 1.5f * sf);
                 break;
             }
             case Grain:

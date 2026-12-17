@@ -1,4 +1,5 @@
 #include "SliceLcdDisplay.h"
+#include "SharpCorners.h"
 #include "XivaLookAndFeel.h"
 #include "LcdColours.h"
 #include "UIHelpers.h"
@@ -29,7 +30,7 @@ static void fillPhosphorFlag (juce::Graphics& g, juce::Rectangle<float> bounds,
     // contrast against the screen no matter what the theme's accent colour
     // or alpha values are.
     g.setColour (flagBg);
-    g.fillRoundedRectangle (bounds, radius);
+    xivaSharp::fill (g, bounds, radius);
 
     const juce::Colour top    = on ? phosphor.withAlpha (0.32f) : phosphor.withAlpha (0.14f);
     const juce::Colour bottom = on ? phosphor.withAlpha (0.16f) : phosphor.withAlpha (0.06f);
@@ -37,7 +38,7 @@ static void fillPhosphorFlag (juce::Graphics& g, juce::Rectangle<float> bounds,
     juce::ColourGradient grad (top, bounds.getX(), bounds.getY(),
                                 bottom, bounds.getX(), bounds.getBottom(), false);
     g.setGradientFill (grad);
-    g.fillRoundedRectangle (bounds, radius);
+    xivaSharp::fill (g, bounds, radius);
 
     if (on)
     {
@@ -46,7 +47,7 @@ static void fillPhosphorFlag (juce::Graphics& g, juce::Rectangle<float> bounds,
                                     juce::Colours::transparentBlack,
                                     bounds.getCentreX(), bounds.getY(), true);
         g.setGradientFill (glow);
-        g.fillRoundedRectangle (bounds, radius);
+        xivaSharp::fill (g, bounds, radius);
     }
 }
 
@@ -474,7 +475,7 @@ void SliceLcdDisplay::drawFlagsRow (juce::Graphics& g, int /*row*/)
 
         fillPhosphorFlag (g, box.toFloat(), pal.phosphor, pal.flagBg, f.on, 0.0f);
         g.setColour (f.on ? pal.flagOn : pal.flagOff);
-        g.drawRoundedRectangle(box.toFloat(), 0.0f, 1.0f);
+        xivaSharp::draw (g, box.toFloat(), 0.0f, 1.0f);
         g.drawText (f.text, box.getX() + pad, box.getY(),
                     box.getWidth() - pad * 2, box.getHeight(),
                     juce::Justification::centred, false);
@@ -737,7 +738,7 @@ void SliceLcdDisplay::paint (juce::Graphics& g)
     {
         juce::Path clipPath;
         const float clipRadius = getTheme().isFlat() ? getTheme().cornerRadius : 4.0f;
-        clipPath.addRoundedRectangle (getLocalBounds().toFloat(), clipRadius);
+        xivaSharp::addRect (clipPath, getLocalBounds().toFloat(), clipRadius);
         g.reduceClipRegion (clipPath);
     }
     buildDisplayData();
@@ -801,9 +802,9 @@ void SliceLcdDisplay::paint (juce::Graphics& g)
             const int lkY = y + 1;
             const int lkH = rowH - 3;
             g.setColour (pal.phosphor.withAlpha (0.25f));
-            g.fillRoundedRectangle((float) lkX, (float) lkY, (float) lkW, (float) lkH, 0.0f);
+            xivaSharp::fill (g, (float) lkX, (float) lkY, (float) lkW, (float) lkH, 0.0f);
             g.setColour (pal.highlight);
-            g.drawRoundedRectangle((float) lkX, (float) lkY, (float) lkW, (float) lkH, 0.0f, 1.0f);
+            xivaSharp::draw (g, (float) lkX, (float) lkY, (float) lkW, (float) lkH, 0.0f, 1.0f);
             g.setFont (lkF);
             g.setColour (pal.highlight);
             g.drawText (lkStr, lkX + 3, lkY, lkW - 6, lkH, juce::Justification::centred, false);

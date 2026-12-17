@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <cmath>
 #include "XivaLookAndFeel.h"
@@ -426,11 +427,11 @@ private:
         {
             const auto& T = getTheme();
             g.setColour (T.button.withAlpha (selected ? 0.7f : 0.4f));
-            g.fillRoundedRectangle (getLocalBounds().toFloat(), 0.0f);
+            xivaSharp::fill (g, getLocalBounds().toFloat(), 0.0f);
             if (selected)
             {
                 g.setColour (T.accent);
-                g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 0.0f, 1.5f);
+                xivaSharp::draw (g, getLocalBounds().toFloat().reduced (0.5f), 0.0f, 1.5f);
             }
         }
 

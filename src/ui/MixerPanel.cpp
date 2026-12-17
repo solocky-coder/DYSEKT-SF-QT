@@ -1,4 +1,5 @@
 #include "MixerPanel.h"
+#include "SharpCorners.h"
 #include "../PluginProcessor.h"
 static constexpr int kMaxMeterSlices = XivaProcessor::kMaxMeterSlices;
 #include "XivaLookAndFeel.h"
@@ -14,7 +15,7 @@ static constexpr int kMaxMeterSlices = XivaProcessor::kMaxMeterSlices;
 static void fillMixerRow (juce::Graphics& g, juce::Rectangle<int> r)
 {
     if (getTheme().isBench())
-        g.fillRoundedRectangle (r.toFloat().reduced (3.0f, 1.0f), 6.0f);
+        xivaSharp::fill (g, r.toFloat().reduced (3.0f, 1.0f), 6.0f);
     else
         g.fillRect (r);
 }
@@ -938,7 +939,7 @@ void MixerPanel::drawSliceRow (juce::Graphics& g, int ry, int idx, bool selected
 
         // Track bg — flat, square corners
         g.setColour (theme.darkBar.darker (0.3f));
-        g.fillRoundedRectangle ((float)sliderX, (float)sliderY,
+        xivaSharp::fill (g, (float)sliderX, (float)sliderY,
                                  (float)sliderW, (float)sliderH, 0.0f);
 
         // Centre tick
@@ -953,13 +954,13 @@ void MixerPanel::drawSliceRow (juce::Graphics& g, int ry, int idx, bool selected
             if (fillW > 0)
             {
                 g.setColour (fillCol.withAlpha (panLocked ? 0.55f : 0.35f));
-                g.fillRoundedRectangle ((float)fillX, (float)(sliderY + 1), (float)fillW, (float)(sliderH - 2), getTheme().isBench() ? 3.0f : 0.0f);
+                xivaSharp::fill (g, (float)fillX, (float)(sliderY + 1), (float)fillW, (float)(sliderH - 2), getTheme().isBench() ? 3.0f : 0.0f);
             }
         }
 
         // Flat thumb — no glow halo
         g.setColour (fillCol.withAlpha (panLocked ? 1.0f : 0.85f));
-        g.fillRoundedRectangle ((float)(thumbX - 2), (float)(sliderY - 1),
+        xivaSharp::fill (g, (float)(thumbX - 2), (float)(sliderY - 1),
                                  4.f, (float)(sliderH + 2), 0.0f);
         g.setColour (theme.darkBar.darker (0.5f).withAlpha (0.6f));
         g.drawVerticalLine (thumbX, (float)(sliderY - 1), (float)(sliderY + sliderH + 1));
@@ -1088,7 +1089,7 @@ void MixerPanel::drawMasterRow (juce::Graphics& g, int ry) const
                     juce::Justification::centred);
 
         g.setColour (theme.darkBar.darker (0.3f));
-        g.fillRoundedRectangle ((float)sliderX, (float)sliderY,
+        xivaSharp::fill (g, (float)sliderX, (float)sliderY,
                                  (float)sliderW, (float)sliderH, 0.0f);   // flat, square corners
         g.setColour (theme.foreground.withAlpha (0.18f));
         g.drawVerticalLine (centreX, (float)sliderY, (float)(sliderY + sliderH));
@@ -1100,14 +1101,14 @@ void MixerPanel::drawMasterRow (juce::Graphics& g, int ry) const
             if (fillW > 0)
             {
                 g.setColour (fillCol.withAlpha (0.35f));
-                g.fillRoundedRectangle ((float)fillX, (float)(sliderY + 1), (float)fillW, (float)(sliderH - 2), getTheme().isBench() ? 3.0f : 0.0f);   // flat, square corners
+                xivaSharp::fill (g, (float)fillX, (float)(sliderY + 1), (float)fillW, (float)(sliderH - 2), getTheme().isBench() ? 3.0f : 0.0f);   // flat, square corners
             }
         }
         g.setColour (fillCol.withAlpha (0.22f));
-        g.fillRoundedRectangle((float)(thumbX - 5), (float)(sliderY - 4),
+        xivaSharp::fill (g, (float)(thumbX - 5), (float)(sliderY - 4),
                                  10.f, (float)(sliderH + 8), 0.0f);
         g.setColour (fillCol.withAlpha (0.85f));
-        g.fillRoundedRectangle((float)(thumbX - 2), (float)(sliderY - 1),
+        xivaSharp::fill (g, (float)(thumbX - 2), (float)(sliderY - 1),
                                  4.f, (float)(sliderH + 2), 0.0f);
         g.setColour (theme.darkBar.darker (0.5f).withAlpha (0.6f));
         g.drawVerticalLine (thumbX, (float)(sliderY - 1), (float)(sliderY + sliderH + 1));
@@ -1188,19 +1189,19 @@ void MixerPanel::drawSf2Row (juce::Graphics& g, int ry) const
         g.drawText (fmtPan (pan), x, kcy - 20, kKnobColW, 16, juce::Justification::centred);
 
         g.setColour (theme.darkBar.darker (0.3f));
-        g.fillRoundedRectangle ((float)sliderX, (float)sliderY, (float)sliderW, (float)sliderH, getTheme().isBench() ? 3.0f : 0.0f);   // flat, square corners
+        xivaSharp::fill (g, (float)sliderX, (float)sliderY, (float)sliderW, (float)sliderH, getTheme().isBench() ? 3.0f : 0.0f);   // flat, square corners
         g.setColour (theme.foreground.withAlpha (0.18f));
         g.drawVerticalLine (centreX, (float)sliderY, (float)(sliderY + sliderH));
         if (std::abs (pan) > 0.005f)
         {
             const int fillX = (pan < 0.f) ? thumbX : centreX;
             const int fillW = std::abs (thumbX - centreX);
-            if (fillW > 0) { g.setColour (fillCol.withAlpha (0.35f)); g.fillRoundedRectangle ((float)fillX, (float)(sliderY + 1), (float)fillW, (float)(sliderH - 2), getTheme().isBench() ? 3.0f : 0.0f); }   // flat, square corners
+            if (fillW > 0) { g.setColour (fillCol.withAlpha (0.35f)); xivaSharp::fill (g, (float)fillX, (float)(sliderY + 1), (float)fillW, (float)(sliderH - 2), getTheme().isBench() ? 3.0f : 0.0f); }   // flat, square corners
         }
         g.setColour (fillCol.withAlpha (0.22f));
-        g.fillRoundedRectangle((float)(thumbX - 5), (float)(sliderY - 4), 10.f, (float)(sliderH + 8), getTheme().isBench() ? 3.0f : 0.0f);
+        xivaSharp::fill (g, (float)(thumbX - 5), (float)(sliderY - 4), 10.f, (float)(sliderH + 8), getTheme().isBench() ? 3.0f : 0.0f);
         g.setColour (fillCol.withAlpha (0.85f));
-        g.fillRoundedRectangle((float)(thumbX - 2), (float)(sliderY - 1), 4.f, (float)(sliderH + 2), getTheme().isBench() ? 3.0f : 0.0f);
+        xivaSharp::fill (g, (float)(thumbX - 2), (float)(sliderY - 1), 4.f, (float)(sliderH + 2), getTheme().isBench() ? 3.0f : 0.0f);
         g.setColour (theme.darkBar.darker (0.5f).withAlpha (0.6f));
         g.drawVerticalLine (thumbX, (float)(sliderY - 1), (float)(sliderY + sliderH + 1));
     }
@@ -1314,7 +1315,7 @@ void MixerPanel::drawSf2ChannelRow (juce::Graphics& g, int ry,
                     juce::Justification::centred);
 
         g.setColour (theme.darkBar.darker (0.3f));
-        g.fillRoundedRectangle ((float)sliderX, (float)sliderY, (float)sliderW, (float)sliderH, getTheme().isBench() ? 3.0f : 0.0f);   // flat, square corners
+        xivaSharp::fill (g, (float)sliderX, (float)sliderY, (float)sliderW, (float)sliderH, getTheme().isBench() ? 3.0f : 0.0f);   // flat, square corners
         g.setColour (theme.foreground.withAlpha (0.18f));
         g.drawVerticalLine (centreX, (float)sliderY, (float)(sliderY + sliderH));
         if (std::abs (strip.pan) > 0.005f)
@@ -1324,13 +1325,13 @@ void MixerPanel::drawSf2ChannelRow (juce::Graphics& g, int ry,
             if (fillW > 0)
             {
                 g.setColour (fillCol.withAlpha (0.35f));
-                g.fillRoundedRectangle ((float)fillX, (float)(sliderY + 1), (float)fillW, (float)(sliderH - 2), getTheme().isBench() ? 3.0f : 0.0f);   // flat, square corners
+                xivaSharp::fill (g, (float)fillX, (float)(sliderY + 1), (float)fillW, (float)(sliderH - 2), getTheme().isBench() ? 3.0f : 0.0f);   // flat, square corners
             }
         }
         g.setColour (fillCol.withAlpha (0.22f));
-        g.fillRoundedRectangle((float)(thumbX - 5), (float)(sliderY - 4), 10.f, (float)(sliderH + 8), getTheme().isBench() ? 3.0f : 0.0f);
+        xivaSharp::fill (g, (float)(thumbX - 5), (float)(sliderY - 4), 10.f, (float)(sliderH + 8), getTheme().isBench() ? 3.0f : 0.0f);
         g.setColour (fillCol.withAlpha (0.85f));
-        g.fillRoundedRectangle((float)(thumbX - 2), (float)(sliderY - 1), 4.f, (float)(sliderH + 2), getTheme().isBench() ? 3.0f : 0.0f);
+        xivaSharp::fill (g, (float)(thumbX - 2), (float)(sliderY - 1), 4.f, (float)(sliderH + 2), getTheme().isBench() ? 3.0f : 0.0f);
         g.setColour (theme.darkBar.darker (0.5f).withAlpha (0.6f));
         g.drawVerticalLine (thumbX, (float)(sliderY - 1), (float)(sliderY + sliderH + 1));
     }
@@ -1441,19 +1442,19 @@ void MixerPanel::drawSfz2Row (juce::Graphics& g, int ry) const
         g.drawText (fmtPan (pan), x, kcy - 20, kKnobColW, 16, juce::Justification::centred);
 
         g.setColour (theme.darkBar.darker (0.3f));
-        g.fillRoundedRectangle ((float)sliderX, (float)sliderY, (float)sliderW, (float)sliderH, getTheme().isBench() ? 3.0f : 0.0f);
+        xivaSharp::fill (g, (float)sliderX, (float)sliderY, (float)sliderW, (float)sliderH, getTheme().isBench() ? 3.0f : 0.0f);
         g.setColour (theme.foreground.withAlpha (0.18f));
         g.drawVerticalLine (centreX, (float)sliderY, (float)(sliderY + sliderH));
         if (std::abs (pan) > 0.005f)
         {
             const int fillX = (pan < 0.f) ? thumbX : centreX;
             const int fillW = std::abs (thumbX - centreX);
-            if (fillW > 0) { g.setColour (fillCol.withAlpha (0.35f)); g.fillRoundedRectangle ((float)fillX, (float)(sliderY + 1), (float)fillW, (float)(sliderH - 2), getTheme().isBench() ? 3.0f : 0.0f); }
+            if (fillW > 0) { g.setColour (fillCol.withAlpha (0.35f)); xivaSharp::fill (g, (float)fillX, (float)(sliderY + 1), (float)fillW, (float)(sliderH - 2), getTheme().isBench() ? 3.0f : 0.0f); }
         }
         g.setColour (fillCol.withAlpha (0.22f));
-        g.fillRoundedRectangle((float)(thumbX - 5), (float)(sliderY - 4), 10.f, (float)(sliderH + 8), getTheme().isBench() ? 3.0f : 0.0f);
+        xivaSharp::fill (g, (float)(thumbX - 5), (float)(sliderY - 4), 10.f, (float)(sliderH + 8), getTheme().isBench() ? 3.0f : 0.0f);
         g.setColour (fillCol.withAlpha (0.85f));
-        g.fillRoundedRectangle((float)(thumbX - 2), (float)(sliderY - 1), 4.f, (float)(sliderH + 2), getTheme().isBench() ? 3.0f : 0.0f);
+        xivaSharp::fill (g, (float)(thumbX - 2), (float)(sliderY - 1), 4.f, (float)(sliderH + 2), getTheme().isBench() ? 3.0f : 0.0f);
         g.setColour (theme.darkBar.darker (0.5f).withAlpha (0.6f));
         g.drawVerticalLine (thumbX, (float)(sliderY - 1), (float)(sliderY + sliderH + 1));
     }
@@ -1565,7 +1566,7 @@ void MixerPanel::drawSfz2ChannelRow (juce::Graphics& g, int ry, int zoneIdx) con
                     juce::Justification::centred);
 
         g.setColour (theme.darkBar.darker (0.3f));
-        g.fillRoundedRectangle ((float)sliderX, (float)sliderY, (float)sliderW, (float)sliderH, getTheme().isBench() ? 3.0f : 0.0f);
+        xivaSharp::fill (g, (float)sliderX, (float)sliderY, (float)sliderW, (float)sliderH, getTheme().isBench() ? 3.0f : 0.0f);
         g.setColour (theme.foreground.withAlpha (0.18f));
         g.drawVerticalLine (centreX, (float)sliderY, (float)(sliderY + sliderH));
         if (std::abs (pan) > 0.005f)
@@ -1575,13 +1576,13 @@ void MixerPanel::drawSfz2ChannelRow (juce::Graphics& g, int ry, int zoneIdx) con
             if (fillW > 0)
             {
                 g.setColour (fillCol.withAlpha (0.35f));
-                g.fillRoundedRectangle ((float)fillX, (float)(sliderY + 1), (float)fillW, (float)(sliderH - 2), getTheme().isBench() ? 3.0f : 0.0f);
+                xivaSharp::fill (g, (float)fillX, (float)(sliderY + 1), (float)fillW, (float)(sliderH - 2), getTheme().isBench() ? 3.0f : 0.0f);
             }
         }
         g.setColour (fillCol.withAlpha (0.22f));
-        g.fillRoundedRectangle((float)(thumbX - 5), (float)(sliderY - 4), 10.f, (float)(sliderH + 8), getTheme().isBench() ? 3.0f : 0.0f);
+        xivaSharp::fill (g, (float)(thumbX - 5), (float)(sliderY - 4), 10.f, (float)(sliderH + 8), getTheme().isBench() ? 3.0f : 0.0f);
         g.setColour (fillCol.withAlpha (0.85f));
-        g.fillRoundedRectangle((float)(thumbX - 2), (float)(sliderY - 1), 4.f, (float)(sliderH + 2), getTheme().isBench() ? 3.0f : 0.0f);
+        xivaSharp::fill (g, (float)(thumbX - 2), (float)(sliderY - 1), 4.f, (float)(sliderH + 2), getTheme().isBench() ? 3.0f : 0.0f);
         g.setColour (theme.darkBar.darker (0.5f).withAlpha (0.6f));
         g.drawVerticalLine (thumbX, (float)(sliderY - 1), (float)(sliderY + sliderH + 1));
     }
@@ -2075,13 +2076,13 @@ void MixerPanel::drawStrip (juce::Graphics& g, const Cell& c, int x) const
     // ── Card ──────────────────────────────────────────────────────────────
     const auto cardF = z.card.toFloat();
     g.setColour (theme.darkBar.brighter (0.05f));
-    g.fillRoundedRectangle (cardF, rad);
+    xivaSharp::fill (g, cardF, rad);
     g.setColour (selected ? theme.accent.withAlpha (0.95f) : theme.separator.withAlpha (0.65f));
-    g.drawRoundedRectangle (cardF.reduced (0.5f), rad, selected ? 1.6f : 1.0f);
+    xivaSharp::draw (g, cardF.reduced (0.5f), rad, selected ? 1.6f : 1.0f);
 
     {
         juce::Path bar;
-        bar.addRoundedRectangle (cardF.getX(), cardF.getY(), cardF.getWidth(), 5.0f, rad, rad, true, true, false, false);
+        xivaSharp::addRect (bar, cardF.getX(), cardF.getY(), cardF.getWidth(), 5.0f, rad, rad, true, true, false, false);
         g.setColour (tint.withAlpha (0.9f));
         g.fillPath (bar);
     }
@@ -2105,9 +2106,9 @@ void MixerPanel::drawStrip (juce::Graphics& g, const Cell& c, int x) const
         const auto rf = r.toFloat();
         const auto edge = locked ? theme.lockActive : (on ? theme.accent : theme.foreground.withAlpha (0.20f));
         g.setColour ((on ? theme.accent.withAlpha (0.26f) : theme.separator.withAlpha (0.25f)).withMultipliedAlpha (dim));
-        g.fillRoundedRectangle (rf, rf.getHeight() * 0.5f);
+        xivaSharp::fill (g, rf, rf.getHeight() * 0.5f);
         g.setColour (edge.withMultipliedAlpha (dim));
-        g.drawRoundedRectangle (rf.reduced (0.5f), rf.getHeight() * 0.5f, 1.0f);
+        xivaSharp::draw (g, rf.reduced (0.5f), rf.getHeight() * 0.5f, 1.0f);
         g.setFont (XivaLookAndFeel::makeFont (11.0f));
         g.setColour ((on || locked ? theme.foreground.withAlpha (0.92f) : theme.foreground.withAlpha (0.5f)).withMultipliedAlpha (dim));
         g.drawText (t, r, juce::Justification::centred, true);
@@ -2144,14 +2145,14 @@ void MixerPanel::drawStrip (juce::Graphics& g, const Cell& c, int x) const
 
         const float tx = (float) z.pan.getX(), tw = (float) z.pan.getWidth(), ty = (float) z.pan.getY() + 22.f;
         g.setColour (theme.darkBar.darker (0.35f));
-        g.fillRoundedRectangle (tx, ty, tw, 6.f, 3.f);
+        xivaSharp::fill (g, tx, ty, tw, 6.f, 3.f);
         const float norm = toNormPan (pan);
         const float thumbX = tx + norm * tw, centreX = tx + tw * 0.5f;
         const auto fillCol = panLocked ? theme.lockActive : theme.accent;
         if (std::abs (pan) > 0.005f)
         {
             g.setColour (fillCol.withAlpha (0.45f));
-            g.fillRoundedRectangle (juce::jmin (thumbX, centreX), ty, std::abs (thumbX - centreX), 6.f, 3.f);
+            xivaSharp::fill (g, juce::jmin (thumbX, centreX), ty, std::abs (thumbX - centreX), 6.f, 3.f);
         }
         g.setColour (theme.foreground.withAlpha (0.25f));
         g.fillRect (centreX - 0.5f, ty - 2.f, 1.f, 10.f);
@@ -2168,9 +2169,9 @@ void MixerPanel::drawStrip (juce::Graphics& g, const Cell& c, int x) const
         const float zeroY  = tBot - juce::jlimit (0.f, 1.f, (0.f - gLo) / (gHi - gLo)) * (tBot - tTop);
 
         g.setColour (theme.darkBar.darker (0.35f));
-        g.fillRoundedRectangle (trackX, tTop, 6.f, tBot - tTop, 3.f);
+        xivaSharp::fill (g, trackX, tTop, 6.f, tBot - tTop, 3.f);
         g.setColour ((gainLocked ? theme.lockActive : theme.accent).withAlpha (0.5f));
-        g.fillRoundedRectangle (trackX, thumbY, 6.f, tBot - thumbY, 3.f);
+        xivaSharp::fill (g, trackX, thumbY, 6.f, tBot - thumbY, 3.f);
 
         g.setColour (theme.foreground.withAlpha (0.28f));
         g.fillRect (trackX - 9.f, zeroY - 0.5f, 24.f, 1.f);
@@ -2178,12 +2179,12 @@ void MixerPanel::drawStrip (juce::Graphics& g, const Cell& c, int x) const
 
         const juce::Rectangle<float> thumb (trackX - 10.f, thumbY - 7.f, 26.f, 14.f);
         g.setColour (theme.foreground.withAlpha (0.92f));
-        g.fillRoundedRectangle (thumb, 4.f);
+        xivaSharp::fill (g, thumb, 4.f);
         g.setColour ((gainLocked ? theme.lockActive : theme.accent));
         g.fillRect (thumb.getX() + 4.f, thumb.getCentreY() - 0.75f, thumb.getWidth() - 8.f, 1.5f);
 
         g.setColour (theme.darkBar.darker (0.6f));
-        g.fillRoundedRectangle (z.meter.toFloat(), 3.f);
+        xivaSharp::fill (g, z.meter.toFloat(), 3.f);
         drawVMeter (g, z.meter, pkL, pkR, holdSlot);
 
         label (z.db, fmtGain (gainDb), gainLocked ? 0.95f : 0.7f, 13.0f, juce::Justification::centred);
@@ -2194,7 +2195,7 @@ void MixerPanel::paintStrips (juce::Graphics& g) const
 {
     const auto& theme = getTheme();
     g.setColour (theme.waveformBg);
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), theme.cornerRadius);
+    xivaSharp::fill (g, getLocalBounds().toFloat(), theme.cornerRadius);
 
     const auto cells   = collectStripCells();
     const int  masterX = getWidth() - kStripW - kStripGap;
@@ -2228,13 +2229,13 @@ void MixerPanel::paint (juce::Graphics& g)
         auto b = getLocalBounds();
 
         g.setColour (theme.waveformBg);
-        g.fillRoundedRectangle (b.toFloat(), getTheme().isBench() ? 3.0f : 0.0f);
+        xivaSharp::fill (g, b.toFloat(), getTheme().isBench() ? 3.0f : 0.0f);
         g.setColour (theme.separator);
-        g.drawRoundedRectangle (b.toFloat().reduced (0.5f), 0.0f, 1.0f);
+        xivaSharp::draw (g, b.toFloat().reduced (0.5f), 0.0f, 1.0f);
 
         auto screen = b.reduced (4);
         g.setColour (theme.darkBar.darker (0.55f));
-        g.fillRoundedRectangle (screen.toFloat(), getTheme().isBench() ? 3.0f : 0.0f);
+        xivaSharp::fill (g, screen.toFloat(), getTheme().isBench() ? 3.0f : 0.0f);
 
         g.setColour (juce::Colours::black.withAlpha (0.18f));
         for (int y = screen.getY(); y < screen.getBottom(); y += 2)

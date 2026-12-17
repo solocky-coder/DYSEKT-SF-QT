@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "../PluginProcessor.h"
 #include "XivaLookAndFeel.h"
@@ -41,9 +42,9 @@ namespace grain_ui
             auto r = getLocalBounds().toFloat().reduced (0.5f);
             const bool on = toggled;
             g.setColour (on ? amber() : (down ? juce::Colour (0xff2a2823) : (hover ? juce::Colour (0xff211f1b) : juce::Colour (0xff191815))));
-            g.fillRoundedRectangle (r, 8.0f);
+            xivaSharp::fill (g, r, 8.0f);
             g.setColour (on ? amber() : line());
-            g.drawRoundedRectangle (r, 8.0f, 1.0f);
+            xivaSharp::draw (g, r, 8.0f, 1.0f);
             g.setColour (on ? juce::Colour (0xff1a1200) : text());
             g.setFont (capsBold (juce::jmax (11.0f, (float) getHeight() * 0.44f)));
             g.drawText (label.toUpperCase(), getLocalBounds().reduced (8, 0), juce::Justification::centred);
@@ -269,9 +270,9 @@ public:
         auto drawCard = [&] (juce::Rectangle<int> r, juce::Colour fill)
         {
             g.setColour (fill);
-            g.fillRoundedRectangle (r.toFloat(), 10.0f);
+            xivaSharp::fill (g, r.toFloat(), 10.0f);
             g.setColour (line());
-            g.drawRoundedRectangle (r.toFloat().reduced (0.5f), 10.0f, 1.0f);
+            xivaSharp::draw (g, r.toFloat().reduced (0.5f), 10.0f, 1.0f);
         };
         drawCard (headCard, card());
         drawCard (waveCard, well());
@@ -687,9 +688,9 @@ private:
             g.drawText (juce::String (names[note % 12]) + juce::String (note / 12 - 1), row.removeFromLeft (40), juce::Justification::centredLeft);
             auto bar = row.withSizeKeepingCentre (row.getWidth(), 6).toFloat();
             g.setColour (juce::Colour (0xff1c1b18));
-            g.fillRoundedRectangle (bar, 3.0f);
+            xivaSharp::fill (g, bar, 3.0f);
             g.setColour (amber());
-            g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * juce::jlimit (0.04f, 1.0f, lvl)), 3.0f);
+            xivaSharp::fill (g, bar.withWidth (bar.getWidth() * juce::jlimit (0.04f, 1.0f, lvl)), 3.0f);
             ++shown;
         }
         if (shown == 0)
@@ -736,18 +737,18 @@ private:
             {
                 const auto kr = keyRect (n);
                 g.setColour (held[(size_t) n] ? amber() : juce::Colour (0xffd8d6d0));
-                g.fillRoundedRectangle (kr.reduced (0.5f, 0.0f), 3.0f);
+                xivaSharp::fill (g, kr.reduced (0.5f, 0.0f), 3.0f);
                 g.setColour (juce::Colour (0xff1b1a17));
-                g.drawRoundedRectangle (kr.reduced (0.5f, 0.0f), 3.0f, 1.0f);
+                xivaSharp::draw (g, kr.reduced (0.5f, 0.0f), 3.0f, 1.0f);
             }
         for (int n = kFirstKey; n <= lastNote; ++n)
             if (isBlack (n))
             {
                 const auto kr = keyRect (n);
                 g.setColour (held[(size_t) n] ? amber().darker (0.2f) : juce::Colour (0xff141414));
-                g.fillRoundedRectangle (kr, 2.5f);
+                xivaSharp::fill (g, kr, 2.5f);
                 g.setColour (juce::Colours::black);
-                g.drawRoundedRectangle (kr, 2.5f, 1.0f);
+                xivaSharp::draw (g, kr, 2.5f, 1.0f);
             }
     }
 

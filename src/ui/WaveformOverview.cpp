@@ -1,4 +1,5 @@
 #include "WaveformOverview.h"
+#include "SharpCorners.h"
 #include "../PluginProcessor.h"
 #include "XivaLookAndFeel.h"   // getTheme()
 #include "../PluginEditor.h"
@@ -347,15 +348,15 @@ void WaveformOverview::paint (juce::Graphics& g)
     auto b = getLocalBounds();
 
     g.setColour (getTheme().isBench() ? getTheme().waveformBg : juce::Colour (0xFF0F0F0F));
-    g.fillRoundedRectangle (b.toFloat(), getTheme().cornerRadius);
+    xivaSharp::fill (g, b.toFloat(), getTheme().cornerRadius);
 
     // Border
     g.setColour (getTheme().separator);
-    g.drawRoundedRectangle (b.toFloat().reduced (0.5f), 0.0f, 1.0f);
+    xivaSharp::draw (g, b.toFloat().reduced (0.5f), 0.0f, 1.0f);
 
     auto screen = b.reduced (4);
     g.setColour (getTheme().darkBar.darker (0.55f));
-    g.fillRoundedRectangle (screen.toFloat(), 0.0f);
+    xivaSharp::fill (g, screen.toFloat(), 0.0f);
 
     // Scanline texture
     g.setColour (juce::Colours::black.withAlpha (0.18f));

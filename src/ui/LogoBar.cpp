@@ -1,4 +1,5 @@
 #include "LogoBar.h"
+#include "SharpCorners.h"
 #include "XivaLookAndFeel.h"
 #include "../PluginProcessor.h"
 #include <BinaryData.h>
@@ -79,10 +80,10 @@ void LogoBar::paint (juce::Graphics& g)
     else
     {
         g.setColour (accent.withAlpha (0.18f));
-        g.drawRoundedRectangle(fr.expanded (0.5f), 0.0f, 1.0f);
+        xivaSharp::draw (g, fr.expanded (0.5f), 0.0f, 1.0f);
         g.setColour (accent);
-        g.drawRoundedRectangle(fr.reduced (0.5f), 0.0f, 1.5f);
+        xivaSharp::draw (g, fr.reduced (0.5f), 0.0f, 1.5f);
         g.setColour (accent.withAlpha (0.15f));
-        g.drawRoundedRectangle(fr.reduced (2.0f), 0.0f, 1.0f);
+        xivaSharp::draw (g, fr.reduced (2.0f), 0.0f, 1.0f);
     }
 }

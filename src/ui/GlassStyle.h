@@ -2,6 +2,7 @@
 // Shared painting helpers for the opt-in Glass theme. All call sites guard
 // these helpers with on(), so other themes retain their existing appearance.
 #include <juce_graphics/juce_graphics.h>
+#include "SharpCorners.h"
 #include "XivaLookAndFeel.h"
 
 namespace GlassStyle
@@ -44,9 +45,9 @@ namespace GlassStyle
     {
         const auto& t = getTheme();
         g.setColour (t.header.withAlpha (alpha));
-        g.fillRoundedRectangle (r, t.cornerRadius);
+        xivaSharp::fill (g, r, t.cornerRadius);
         g.setColour (t.separator.withAlpha (0.9f));
-        g.drawRoundedRectangle (r.reduced (0.5f), t.cornerRadius, 1.0f);
+        xivaSharp::draw (g, r.reduced (0.5f), t.cornerRadius, 1.0f);
     }
 
     inline void paintClip (juce::Graphics& g, juce::Rectangle<float> r,
@@ -55,12 +56,12 @@ namespace GlassStyle
         const auto& t = getTheme();
         const float a = muted ? 0.10f : (selected ? 0.42f : 0.28f);
         g.setColour (c.withAlpha (a));
-        g.fillRoundedRectangle (r, t.cornerRadius);
+        xivaSharp::fill (g, r, t.cornerRadius);
         juce::ColourGradient sheen (c.withAlpha (muted ? 0.05f : 0.20f), 0.0f, r.getY(),
                                     c.withAlpha (0.0f), 0.0f, r.getBottom(), false);
         g.setGradientFill (sheen);
-        g.fillRoundedRectangle (r, t.cornerRadius);
+        xivaSharp::fill (g, r, t.cornerRadius);
         g.setColour (selected ? t.accent : c.withAlpha (muted ? 0.35f : 0.85f));
-        g.drawRoundedRectangle (r.reduced (0.5f), t.cornerRadius, selected ? 1.6f : 1.0f);
+        xivaSharp::draw (g, r.reduced (0.5f), t.cornerRadius, selected ? 1.6f : 1.0f);
     }
 }

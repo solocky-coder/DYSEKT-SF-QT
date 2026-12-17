@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NetworkAudioSettingsComponent.h"
+#include "../ui/SharpCorners.h"
 #include "AppleUsbShareStatusComponent.h"
 #include "network/AppleUsbNetworkTransport.h"
 #include "NetworkAudioAutoTrack.h"
@@ -133,9 +134,9 @@ public:
         {
             const auto panel = activePage->getBounds().toFloat();
             g.setColour (juce::Colour (0xff15151c));
-            g.fillRoundedRectangle (panel, 8.0f);
+            xivaSharp::fill (g, panel, 8.0f);
             g.setColour (juce::Colour (0xff2a2a34));
-            g.drawRoundedRectangle (panel, 8.0f, 1.0f);
+            xivaSharp::draw (g, panel, 8.0f, 1.0f);
         }
     }
 

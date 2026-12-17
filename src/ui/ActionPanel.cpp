@@ -1,4 +1,5 @@
 #include "ActionPanel.h"
+#include "SharpCorners.h"
 #include "XivaLookAndFeel.h"
 #include "WaveformView.h"
 #include "../PluginProcessor.h"
@@ -132,7 +133,7 @@ static void ap_drawPiano (juce::Graphics& g, float cx, float cy, float sz, juce:
     const float keyRadius = 0.0f;   // flat, all themes
     g.setColour (col.withAlpha (0.85f));
     for (int i = 0; i < 5; ++i)
-        g.fillRoundedRectangle (startX + i * (kw + 1.f), cy - kh * 0.5f, kw, kh, keyRadius);
+        xivaSharp::fill (g, startX + i * (kw + 1.f), cy - kh * 0.5f, kw, kh, keyRadius);
     g.setColour (col.withAlpha (0.55f));
     for (int i : { 0, 1, 3 })
         g.fillRect  (startX + i * (kw + 1.f) + kw * 0.65f, cy - kh * 0.5f, kw * 0.68f, bh);

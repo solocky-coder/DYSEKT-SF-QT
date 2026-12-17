@@ -1,5 +1,6 @@
 #pragma once
 #include <cmath>
+#include "SharpCorners.h"
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "../sequencer/SequencerEngine.h"
@@ -312,9 +313,9 @@ public:
             // Bench card: rounded surface inset 2px from the bar's bounds
             const auto cardR = getLocalBounds().toFloat().reduced (2.0f);
             g.setColour (getTheme().waveformBg);
-            g.fillRoundedRectangle (cardR, getTheme().cornerRadius);
+            xivaSharp::fill (g, cardR, getTheme().cornerRadius);
             g.setColour (getTheme().separator);
-            g.drawRoundedRectangle (cardR.reduced (0.5f), getTheme().cornerRadius, 1.0f);
+            xivaSharp::draw (g, cardR.reduced (0.5f), getTheme().cornerRadius, 1.0f);
         }
 
         // Locator captions, painted the same way FloatingTransportBar's

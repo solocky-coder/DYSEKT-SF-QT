@@ -2,6 +2,7 @@
 //  SfzModulePanel.cpp
 // =============================================================================
 #include "SfzModulePanel.h"
+#include "SharpCorners.h"
 #include "XivaLookAndFeel.h"
 #include "../PluginProcessor.h"
 #include "../PluginEditor.h"
@@ -148,7 +149,7 @@ void SfzModulePanel::paint (juce::Graphics& g)
     // as the waveform / pad-grid panels) so we only fill the background here.
     auto bounds = getLocalBounds().toFloat();
     g.setColour (theme.darkBar.darker (0.25f));
-    g.fillRoundedRectangle (bounds, getTheme().cornerRadius);
+    xivaSharp::fill (g, bounds, getTheme().cornerRadius);
 
     // ── Header label ─────────────────────────────────────────────────────────
     {
@@ -180,9 +181,9 @@ void SfzModulePanel::paint (juce::Graphics& g)
         const bool hover = loadBtnZone.contains (getMouseXYRelative());
         g.setColour (hover ? theme.accent.withAlpha (0.25f)
                            : theme.darkBar.brighter (0.05f));
-        g.fillRoundedRectangle (btn, getTheme().cornerRadius);
+        xivaSharp::fill (g, btn, getTheme().cornerRadius);
         g.setColour (theme.accent.withAlpha (hover ? 0.85f : 0.55f));
-        g.drawRoundedRectangle (btn.reduced (0.5f), getTheme().cornerRadius, 1.0f);
+        xivaSharp::draw (g, btn.reduced (0.5f), getTheme().cornerRadius, 1.0f);
 
         g.setFont (XivaLookAndFeel::makeFont (11.0f));
         g.setColour (theme.accent);
@@ -196,9 +197,9 @@ void SfzModulePanel::paint (juce::Graphics& g)
         const bool hover = saveAsBtnZone.contains (getMouseXYRelative());
         g.setColour (hover ? theme.accent.withAlpha (0.18f)
                            : theme.darkBar.brighter (0.03f));
-        g.fillRoundedRectangle (btn, getTheme().cornerRadius);
+        xivaSharp::fill (g, btn, getTheme().cornerRadius);
         g.setColour (theme.accent.withAlpha (hover ? 0.70f : 0.38f));
-        g.drawRoundedRectangle (btn.reduced (0.5f), getTheme().cornerRadius, 1.0f);
+        xivaSharp::draw (g, btn.reduced (0.5f), getTheme().cornerRadius, 1.0f);
 
         g.setFont (XivaLookAndFeel::makeFont (9.5f));
         g.setColour (theme.accent.withAlpha (hover ? 0.95f : 0.65f));
@@ -229,9 +230,9 @@ void SfzModulePanel::paint (juce::Graphics& g)
         auto pill = statusZone.withSizeKeepingCentre (52, 18).toFloat();
         g.setColour (loaded ? theme.accent.withAlpha (0.20f)
                             : theme.foreground.withAlpha (0.08f));
-        g.fillRoundedRectangle (pill, getTheme().cornerRadius);
+        xivaSharp::fill (g, pill, getTheme().cornerRadius);
         g.setColour (loaded ? theme.accent : theme.foreground.withAlpha (0.30f));
-        g.drawRoundedRectangle (pill.reduced (0.5f), getTheme().cornerRadius, 1.0f);
+        xivaSharp::draw (g, pill.reduced (0.5f), getTheme().cornerRadius, 1.0f);
         g.setFont (XivaLookAndFeel::makeFont (10.0f));
         g.drawText (loaded ? "READY" : "EMPTY", pill.toNearestInt(), juce::Justification::centred, false);
     }
@@ -267,9 +268,9 @@ void SfzModulePanel::paint (juce::Graphics& g)
         // Span all four knob zones
         auto rowBounds = atkZone.getUnion (relZone).expanded (kPad / 2, 2).toFloat();
         g.setColour (theme.darkBar.brighter (0.04f));
-        g.fillRoundedRectangle (rowBounds, getTheme().cornerRadius);
+        xivaSharp::fill (g, rowBounds, getTheme().cornerRadius);
         g.setColour (theme.foreground.withAlpha (0.07f));
-        g.drawRoundedRectangle (rowBounds.reduced (0.5f), getTheme().cornerRadius, 1.0f);
+        xivaSharp::draw (g, rowBounds.reduced (0.5f), getTheme().cornerRadius, 1.0f);
     }
 
     // ── ADSR knobs ───────────────────────────────────────────────────────────
@@ -306,7 +307,7 @@ void SfzModulePanel::paint (juce::Graphics& g)
                 const auto& th = getTheme();
                 const auto  rc = zone.toFloat().reduced (2.0f);
                 g.setColour ((armed ? th.accent.brighter (0.4f) : th.accent).withAlpha (0.55f));
-                g.drawRoundedRectangle (rc, getTheme().cornerRadius, 1.5f);
+                xivaSharp::draw (g, rc, getTheme().cornerRadius, 1.5f);
             }
         };
 
@@ -320,9 +321,9 @@ void SfzModulePanel::paint (juce::Graphics& g)
     {
         auto rowBounds = rvSizeZone.getUnion (rvFreezeZone).expanded (kPad / 2, 2).toFloat();
         g.setColour (theme.darkBar.brighter (0.04f));
-        g.fillRoundedRectangle (rowBounds, getTheme().cornerRadius);
+        xivaSharp::fill (g, rowBounds, getTheme().cornerRadius);
         g.setColour (theme.foreground.withAlpha (0.07f));
-        g.drawRoundedRectangle (rowBounds.reduced (0.5f), getTheme().cornerRadius, 1.0f);
+        xivaSharp::draw (g, rowBounds.reduced (0.5f), getTheme().cornerRadius, 1.0f);
 
         const float alpha = processor.sfzPlayer.isLoaded() ? 1.0f : 0.35f;
 
@@ -341,7 +342,7 @@ void SfzModulePanel::paint (juce::Graphics& g)
                 const auto& th = getTheme();
                 const auto  rc = zone.toFloat().reduced (2.0f);
                 g.setColour ((armed ? th.accent.brighter (0.4f) : th.accent).withAlpha (0.55f));
-                g.drawRoundedRectangle (rc, getTheme().cornerRadius, 1.5f);
+                xivaSharp::draw (g, rc, getTheme().cornerRadius, 1.5f);
             }
         };
 
@@ -363,7 +364,7 @@ void SfzModulePanel::paint (juce::Graphics& g)
     if (isCurrentlyBlockedByAnotherModalComponent())
     {
         g.setColour (theme.accent.withAlpha (0.12f));
-        g.fillRoundedRectangle (bounds, getTheme().cornerRadius);
+        xivaSharp::fill (g, bounds, getTheme().cornerRadius);
     }
 }
 
@@ -431,8 +432,8 @@ void SfzModulePanel::drawMeter (juce::Graphics& g) const
 
     // Background tracks
     g.setColour (theme.darkBar.darker (0.2f));
-    g.fillRoundedRectangle (leftBar.toFloat(), getTheme().cornerRadius);
-    g.fillRoundedRectangle (rightBar.toFloat(), getTheme().cornerRadius);
+    xivaSharp::fill (g, leftBar.toFloat(), getTheme().cornerRadius);
+    xivaSharp::fill (g, rightBar.toFloat(), getTheme().cornerRadius);
 
     auto drawBar = [&] (juce::Rectangle<int> bar, float peak, float hold)
     {
@@ -440,7 +441,7 @@ void SfzModulePanel::drawMeter (juce::Graphics& g) const
         if (fillH > 0)
         {
             g.setColour (theme.accent);
-            g.fillRoundedRectangle (bar.withTrimmedTop (bar.getHeight() - fillH).toFloat(), getTheme().cornerRadius);
+            xivaSharp::fill (g, bar.withTrimmedTop (bar.getHeight() - fillH).toFloat(), getTheme().cornerRadius);
         }
         // Hold line
         const int holdY = bar.getBottom() - juce::roundToInt ((float) bar.getHeight() * juce::jlimit (0.0f, 1.0f, hold));

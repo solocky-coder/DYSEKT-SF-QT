@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "../ui/SharpCorners.h"
 #include <array>
 #include <cmath>
 #include <initializer_list>
@@ -140,9 +141,9 @@ public:
         for (const auto& card : { connectionCard, filterCard, helpCard })
         {
             g.setColour (juce::Colour (0xff1c1c25));
-            g.fillRoundedRectangle (card.toFloat(), 8.0f);
+            xivaSharp::fill (g, card.toFloat(), 8.0f);
             g.setColour (juce::Colour (0xff2a2a34));
-            g.drawRoundedRectangle (card.toFloat(), 8.0f, 1.0f);
+            xivaSharp::draw (g, card.toFloat(), 8.0f, 1.0f);
         }
 
         // Status dot

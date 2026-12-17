@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include "XivaLookAndFeel.h"
 #include "ZoneEnvelopeRanges.h"
 #include <cmath>
@@ -84,9 +85,9 @@ namespace EnvDisplay
                            juce::Colour panel, juce::Colour line)
     {
         g.setColour (panel);
-        g.fillRoundedRectangle (area, 2.0f * scale);
+        xivaSharp::fill (g, area, 2.0f * scale);
         g.setColour (line.withAlpha (0.6f));
-        g.drawRoundedRectangle (area.reduced (0.5f), 2.0f * scale, 1.0f);
+        xivaSharp::draw (g, area.reduced (0.5f), 2.0f * scale, 1.0f);
 
         const float padX   = 5.0f * scale;
         const float padTop = 4.0f * scale;

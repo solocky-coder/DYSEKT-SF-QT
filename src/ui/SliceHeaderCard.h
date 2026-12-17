@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include "../PluginProcessor.h"
 #include "XivaLookAndFeel.h"
 #include "WaveformView.h"
@@ -36,9 +37,9 @@ public:
 
         const auto bf = getLocalBounds().toFloat();
         g.setColour (t.waveformBg);
-        g.fillRoundedRectangle (bf, t.cornerRadius);
+        xivaSharp::fill (g, bf, t.cornerRadius);
         g.setColour (t.separator);
-        g.drawRoundedRectangle (bf.reduced (0.5f), t.cornerRadius, 1.0f);
+        xivaSharp::draw (g, bf.reduced (0.5f), t.cornerRadius, 1.0f);
 
         auto snap = processor.sampleData.getSnapshot();
         const double sr = processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 44100.0;
@@ -81,7 +82,7 @@ public:
                 const int w = juce::GlyphArrangement::getStringWidthInt (chipFont, txt) + juce::roundToInt (18.0f * sf);
                 const juce::Rectangle<int> cr (cx, chipY, w, chipH);
                 g.setColour (k == 0 ? t.button : t.accent);
-                g.fillRoundedRectangle (cr.toFloat(), chipH * 0.5f);
+                xivaSharp::fill (g, cr.toFloat(), chipH * 0.5f);
                 g.setColour (k == 0 ? t.foreground.withAlpha (0.75f) : t.waveformBg);
                 g.setFont (chipFont);
                 g.drawText (txt, cr, juce::Justification::centred, false);
@@ -139,7 +140,7 @@ public:
                 const int w = juce::GlyphArrangement::getStringWidthInt (chipFont, txt) + juce::roundToInt (16.0f * sf);
                 if (cx + w > left.getRight()) break;
                 g.setColour (t.button);
-                g.fillRoundedRectangle (juce::Rectangle<int> (cx, chipY, w, chipH).toFloat(), chipH * 0.5f);
+                xivaSharp::fill (g, juce::Rectangle<int> (cx, chipY, w, chipH).toFloat(), chipH * 0.5f);
                 g.setColour (t.foreground.withAlpha (0.75f));
                 g.setFont (chipFont);
                 g.drawText (txt, juce::Rectangle<int> (cx, chipY, w, chipH), juce::Justification::centred, false);
@@ -172,7 +173,7 @@ private:
 
         const int left = right - total;
         g.setColour (t.button);
-        g.fillRoundedRectangle (juce::Rectangle<int> (left, y, total, h).toFloat(), t.cornerRadius);
+        xivaSharp::fill (g, juce::Rectangle<int> (left, y, total, h).toFloat(), t.cornerRadius);
 
         int x = left + inset, i = 0;
         g.setFont (font);
@@ -183,7 +184,7 @@ private:
             if (sel)
             {
                 g.setColour (t.accent);
-                g.fillRoundedRectangle (r.toFloat(), juce::jmax (2.0f, t.cornerRadius - 3.0f));
+                xivaSharp::fill (g, r.toFloat(), juce::jmax (2.0f, t.cornerRadius - 3.0f));
             }
             g.setColour (sel ? t.waveformBg : t.foreground.withAlpha (0.7f));
             g.drawText (it.text, r, juce::Justification::centred, false);

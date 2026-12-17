@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include "../sequencer/SequencerEngine.h"
 #include "../bench/BenchColours.h"
 #include "TransportIconButton.h"
@@ -71,9 +72,9 @@ public:
         if (theme.isBench()) return;   // Bench: the top bar draws one capsule behind the transport
         const float r = theme.isFlat() ? theme.cornerRadius : 0.0f;
         g.setColour (theme.isFlat() ? theme.waveformBg : theme.darkBar);
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), r);
+        xivaSharp::fill (g, getLocalBounds().toFloat(), r);
         g.setColour (theme.separator);
-        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), r, 1.0f);
+        xivaSharp::draw (g, getLocalBounds().toFloat().reduced (0.5f), r, 1.0f);
     }
 
     void resized() override

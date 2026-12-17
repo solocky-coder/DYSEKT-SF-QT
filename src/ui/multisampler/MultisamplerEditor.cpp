@@ -1,4 +1,5 @@
 #include "MultisamplerEditor.h"
+#include "../SharpCorners.h"
 #include "../../PluginProcessor.h"
 #include "../../PluginEditor.h"   // XivaEditor — needed for findParentComponentOfClass<XivaEditor>()
                                    // in showMidiLearnMenu's "Open MIDI Learn Dialog..." item below
@@ -220,9 +221,9 @@ void MultisamplerEditor::paint (juce::Graphics& g)
 
     const float rad = theme.isBench() ? theme.cornerRadius : 6.0f;
     g.setColour (theme.isBench() ? theme.waveformBg : theme.darkBar);
-    g.fillRoundedRectangle (bounds, rad);
+    xivaSharp::fill (g, bounds, rad);
     g.setColour (theme.isBench() ? theme.separator : theme.accent.withAlpha (0.5f));
-    g.drawRoundedRectangle (bounds.reduced (0.5f), rad, 1.0f);
+    xivaSharp::draw (g, bounds.reduced (0.5f), rad, 1.0f);
 
     g.setColour (theme.separator);
     g.drawHorizontalLine (kHeaderH, 4.0f, bounds.getWidth() - 4.0f);

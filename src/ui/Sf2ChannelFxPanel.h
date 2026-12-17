@@ -56,6 +56,7 @@
 // =============================================================================
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include "../PluginProcessor.h"
 #include "../audio/SfzPlayer.h"
 #include "ThemeData.h"
@@ -503,12 +504,12 @@ private:
         if (strip.muted)
         {
             g.setColour (accent.withAlpha (0.7f));
-            g.fillRoundedRectangle (mute, 3.f);
+            xivaSharp::fill (g, mute, 3.f);
         }
         else
         {
             g.setColour (theme.button.withAlpha (0.8f));
-            g.drawRoundedRectangle (mute, 3.f, 1.f);
+            xivaSharp::draw (g, mute, 3.f, 1.f);
         }
     }
 
@@ -534,7 +535,7 @@ private:
 
         // Track background
         g.setColour (theme.button.withMultipliedAlpha (alpha));
-        g.fillRoundedRectangle (track, kTrackH * 0.5f);
+        xivaSharp::fill (g, track, kTrackH * 0.5f);
 
         // Fill — Pan fills from centre (bipolar), Volume/Reverb fill from
         // the left (unipolar), matching the semantics of each parameter.
@@ -543,13 +544,13 @@ private:
         {
             const float centreX = track.getCentreX();
             const float handleX = track.getX() + norm * track.getWidth();
-            g.fillRoundedRectangle (juce::Rectangle<float> (juce::jmin (centreX, handleX), track.getY(),
+            xivaSharp::fill (g, juce::Rectangle<float> (juce::jmin (centreX, handleX), track.getY(),
                                                               std::abs (handleX - centreX), track.getHeight()),
                                      kTrackH * 0.5f);
         }
         else
         {
-            g.fillRoundedRectangle (track.withWidth (track.getWidth() * norm), kTrackH * 0.5f);
+            xivaSharp::fill (g, track.withWidth (track.getWidth() * norm), kTrackH * 0.5f);
         }
 
         // Handle

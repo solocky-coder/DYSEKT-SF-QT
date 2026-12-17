@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_utils/juce_audio_utils.h>
+#include "../ui/SharpCorners.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "../network/MetroNetworkAudio.h"
 #include "NetworkAudioLabels.h"
@@ -379,9 +380,9 @@ public:
             if (panel->isEmpty())
                 continue;
             g.setColour (juce::Colour (0xFF15151C));
-            g.fillRoundedRectangle (panel->toFloat(), 8.0f);
+            xivaSharp::fill (g, panel->toFloat(), 8.0f);
             g.setColour (juce::Colour (0xFF2A2A34));
-            g.drawRoundedRectangle (panel->toFloat(), 8.0f, 1.0f);
+            xivaSharp::draw (g, panel->toFloat(), 8.0f, 1.0f);
         }
     }
 
@@ -404,7 +405,7 @@ public:
             if (! c.isVisible())
                 return;
             g.setColour (on ? theme.accent : theme.separator);
-            g.drawRoundedRectangle (c.getBounds().toFloat().expanded (3.0f), 3.0f, on ? 1.6f : 1.0f);
+            xivaSharp::draw (g, c.getBounds().toFloat().expanded (3.0f), 3.0f, on ? 1.6f : 1.0f);
         };
 
         frame (enableButton,      enableButton.getToggleState());
@@ -1156,11 +1157,11 @@ private:
                                                   (float) (height / 2 + (height / 2 - 2 - kMeterH) / 2),
                                                   (float) kMeterW, (float) kMeterH);
                 g.setColour (juce::Colour (0xFF30303A));
-                g.fillRoundedRectangle (bar, 3.0f);
+                xivaSharp::fill (g, bar, 3.0f);
                 g.setColour (s.peakLevel >= 1.0f ? juce::Colour (0xFFE05A4C)          // clipping
                              : dB > -6.0f        ? juce::Colour (0xFFE0A83D)          // hot
                                                  : juce::Colour (0xFF4CAF50));
-                g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * fill), 3.0f);
+                xivaSharp::fill (g, bar.withWidth (bar.getWidth() * fill), 3.0f);
             }
 #else
             juce::ignoreUnused (rowNumber, g, width, height, rowIsSelected);

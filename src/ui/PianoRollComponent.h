@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include <limits>
 #include "../sequencer/SequencerEngine.h"
 #include "XivaLookAndFeel.h"
@@ -1447,9 +1448,9 @@ private:
                 g.fillRect (getLocalBounds());
                 const auto box = dialogBox();
                 g.setColour (getTheme().adapt (juce::Colour (0xFF1A2030)));
-                g.fillRoundedRectangle (box.toFloat(), 0.0f);
+                xivaSharp::fill (g, box.toFloat(), 0.0f);
                 g.setColour (getTheme().adapt (juce::Colour (0xFF3A8FCC)).withAlpha (0.7f));
-                g.drawRoundedRectangle (box.toFloat().reduced (0.5f), 0.0f, 1.5f);
+                xivaSharp::draw (g, box.toFloat().reduced (0.5f), 0.0f, 1.5f);
                 g.setFont (14.0f);
                 g.setColour (juce::Colours::white);
                 g.drawText ("Set Velocity", box.getX() + 16, box.getY() + 12,
@@ -1774,21 +1775,21 @@ private:
             // Note body
             const float nr = getTheme().isBench() ? juce::jmin (4.0f, h * 0.35f) : 0.0f;
             g.setColour (baseCol);
-            g.fillRoundedRectangle (x, y, w, h, nr);
+            xivaSharp::fill (g, x, y, w, h, nr);
 
             // Velocity shading overlay
             const float velAlpha = (1.f - n.velocity / 127.f) * 0.38f;
             g.setColour (juce::Colour::fromFloatRGBA (0.f, 0.f, 0.f, velAlpha));
-            g.fillRoundedRectangle (x, y, w, h, nr);
+            xivaSharp::fill (g, x, y, w, h, nr);
 
             // Border
             g.setColour (sel ? baseCol.brighter (0.4f) : baseCol.brighter (0.2f).withAlpha (0.7f));
-            g.drawRoundedRectangle (x + 0.5f, y + 0.5f, w - 1.f, h - 1.f, nr, 0.75f);
+            xivaSharp::draw (g, x + 0.5f, y + 0.5f, w - 1.f, h - 1.f, nr, 0.75f);
 
             // Resize handle on right edge
             const float handleW = juce::jmin (4.f, w * 0.2f);
             g.setColour (baseCol.brighter (0.6f).withAlpha (0.7f));
-            g.fillRoundedRectangle (x + w - handleW - 0.5f, y + 1.f,
+            xivaSharp::fill (g, x + w - handleW - 0.5f, y + 1.f,
                                     handleW, h - 2.f, 0.0f);
 
             // Note label (when rows are tall enough)

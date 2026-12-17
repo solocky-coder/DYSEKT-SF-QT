@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "SharpCorners.h"
 #include <juce_audio_devices/juce_audio_devices.h>
 #include "../sequencer/SequencerEngine.h"
 #include "XivaLookAndFeel.h"
@@ -484,7 +485,7 @@ public:
         auto idRow = content.removeFromTop (kIdentityH);
         auto swatch = idRow.removeFromLeft (kIdentityH).reduced (2).toFloat();
         g.setColour (info.colour);
-        g.fillRoundedRectangle (swatch, 8.0f);
+        xivaSharp::fill (g, swatch, 8.0f);
         g.setColour (info.colour.contrasting (0.85f));
         g.setFont (XivaLookAndFeel::makeFont (16.0f, true));
         g.drawText (arrangerTrackName (info).substring (0, 1).toUpperCase(), swatch.toNearestInt(),

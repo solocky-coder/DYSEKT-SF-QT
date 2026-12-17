@@ -1,4 +1,5 @@
 #include "KeysPanel.h"
+#include "SharpCorners.h"
 #include "XivaLookAndFeel.h"
 #include "UIHelpers.h"
 #include "../PluginProcessor.h"
@@ -134,9 +135,9 @@ void KeysPanel::ZoneMatrixContent::paint (juce::Graphics& g)
             const juce::Rectangle<int> btnRect (bx, by, kBtnW, kBtnH);
 
             g.setColour (theme.accent.withAlpha (0.22f));
-            g.fillRoundedRectangle (btnRect.toFloat(), getTheme().cornerRadius);
+            xivaSharp::fill (g, btnRect.toFloat(), getTheme().cornerRadius);
             g.setColour (theme.accent);
-            g.drawRoundedRectangle (btnRect.toFloat().reduced (0.5f), getTheme().cornerRadius, 0.8f);
+            xivaSharp::draw (g, btnRect.toFloat().reduced (0.5f), getTheme().cornerRadius, 0.8f);
             g.setFont (XivaLookAndFeel::makeFont (9.5f, true));
             g.setColour (theme.accent);
             g.drawText ("+ ZONE", btnRect, juce::Justification::centred, false);
@@ -204,7 +205,7 @@ void KeysPanel::ZoneMatrixContent::paint (juce::Graphics& g)
 
                 // Badge background
                 g.setColour (theme.accent.withAlpha (0.75f));
-                g.fillRoundedRectangle ((float) badgeX, (float) badgeY,
+                xivaSharp::fill (g, (float) badgeX, (float) badgeY,
                                         (float) badgeW, (float) badgeH, 0.0f);
                 // Badge text
                 g.setFont (badgeFont);
@@ -305,10 +306,10 @@ void KeysPanel::ZoneMatrixContent::paint (juce::Graphics& g)
         const juce::Rectangle<int> btnRect (bx, by, kBtnW, kBtnH);
 
         g.setColour (theme.accent.withAlpha (0.20f));
-        g.fillRoundedRectangle (btnRect.toFloat(), getTheme().cornerRadius);
+        xivaSharp::fill (g, btnRect.toFloat(), getTheme().cornerRadius);
 
         g.setColour (theme.accent.withAlpha (0.65f));
-        g.drawRoundedRectangle (btnRect.toFloat().reduced (0.5f), getTheme().cornerRadius, 0.75f);
+        xivaSharp::draw (g, btnRect.toFloat().reduced (0.5f), getTheme().cornerRadius, 0.75f);
 
         g.setFont (XivaLookAndFeel::makeFont (8.5f, true));
         g.setColour (theme.accent.brighter (0.5f));
@@ -1094,7 +1095,7 @@ void KeysPanel::paint (juce::Graphics& g)
     const auto  accent = theme.accent;
 
     g.setColour (theme.darkBar.darker (0.35f));
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), getTheme().cornerRadius);
+    xivaSharp::fill (g, getLocalBounds().toFloat(), getTheme().cornerRadius);
 
     // ── LCD-style frame around zone viewport ─────────────────────────────────
     if (kZoneViewH > 0)
@@ -1102,14 +1103,14 @@ void KeysPanel::paint (juce::Graphics& g)
         const juce::Rectangle<float> frameRect (0.f, 0.f, (float) getWidth(), (float) kZoneViewH);
 
         g.setColour (getTheme().isBench() ? getTheme().waveformBg : juce::Colour (0xFF0F0F0F));
-        g.fillRoundedRectangle (frameRect, getTheme().cornerRadius);
+        xivaSharp::fill (g, frameRect, getTheme().cornerRadius);
 
         g.setColour (accent.withAlpha (0.35f));
-        g.drawRoundedRectangle (frameRect.reduced (0.5f), getTheme().cornerRadius, 1.0f);
+        xivaSharp::draw (g, frameRect.reduced (0.5f), getTheme().cornerRadius, 1.0f);
 
         const auto screen = frameRect.reduced (2.f);
         g.setColour (theme.darkBar.darker (0.55f));
-        g.fillRoundedRectangle (screen, getTheme().cornerRadius);
+        xivaSharp::fill (g, screen, getTheme().cornerRadius);
 
         g.setColour (juce::Colours::black.withAlpha (0.10f));
         for (int y = (int) screen.getY(); y < (int) screen.getBottom(); y += 2)
@@ -1213,7 +1214,7 @@ void KeysPanel::drawKey (juce::Graphics& g, const KeyRect& kr,
             fillCol = fillCol.interpolatedWith (markColour, 0.22f);
 
         g.setColour (fillCol);
-        g.fillRoundedRectangle (b.reduced (0.5f, 0.f).withTrimmedBottom (-4.f), getTheme().cornerRadius);
+        xivaSharp::fill (g, b.reduced (0.5f, 0.f).withTrimmedBottom (-4.f), getTheme().cornerRadius);
 
         g.setColour (juce::Colour (0xFF707070).withAlpha (0.40f));
         g.fillRect  (b.getRight() - 1.0f, b.getY() + 2.0f, 1.0f, b.getHeight() - 4.0f);
@@ -1235,7 +1236,7 @@ void KeysPanel::drawKey (juce::Graphics& g, const KeyRect& kr,
         if (hasMark)
         {
             g.setColour (markColour.withAlpha (0.85f));
-            g.drawRoundedRectangle (b.reduced (0.8f, 0.5f), getTheme().cornerRadius, 1.2f);
+            xivaSharp::draw (g, b.reduced (0.8f, 0.5f), getTheme().cornerRadius, 1.2f);
         }
     }
     else
@@ -1248,20 +1249,20 @@ void KeysPanel::drawKey (juce::Graphics& g, const KeyRect& kr,
             fillCol = fillCol.interpolatedWith (markColour, 0.35f);
 
         g.setColour (fillCol);
-        g.fillRoundedRectangle (b, getTheme().cornerRadius);
+        xivaSharp::fill (g, b, getTheme().cornerRadius);
 
         g.setColour (juce::Colours::white.withAlpha (active ? 0.22f : 0.09f));
-        g.fillRoundedRectangle (b.getX() + 1.0f, b.getY() + 1.0f,
+        xivaSharp::fill (g, b.getX() + 1.0f, b.getY() + 1.0f,
                                 b.getWidth() - 2.0f, 3.5f, 0.0f);
 
         if (hasMark)
         {
             g.setColour (markColour.withAlpha (0.90f));
-            g.drawRoundedRectangle (b.reduced (0.6f), getTheme().cornerRadius, 1.0f);
+            xivaSharp::draw (g, b.reduced (0.6f), getTheme().cornerRadius, 1.0f);
         }
 
         g.setColour (juce::Colours::black.withAlpha (0.60f));
-        g.drawRoundedRectangle (b.expanded (0.4f), getTheme().cornerRadius, 0.7f);
+        xivaSharp::draw (g, b.expanded (0.4f), getTheme().cornerRadius, 0.7f);
     }
 }
 

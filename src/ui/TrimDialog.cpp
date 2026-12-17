@@ -1,5 +1,6 @@
 ﻿#include "TrimDialog.h"
 #include "XivaLookAndFeel.h"
+#include "SharpCorners.h"
 #include "UIHelpers.h"
 #include "WaveformView.h"
 #include "../PluginProcessor.h"
@@ -66,9 +67,9 @@ void TrimDialog::drawTrimKnob (juce::Graphics& g,
     const bool draggable = (label[0] == 'I' || label[0] == 'O');
 
     g.setColour (T.button);
-    g.fillRoundedRectangle (cell.toFloat(), T.cornerRadius);
+    xivaSharp::fill (g, cell.toFloat(), T.cornerRadius);
     g.setColour (T.separator);
-    g.drawRoundedRectangle (cell.toFloat().reduced (0.5f), T.cornerRadius, 1.0f);
+    xivaSharp::draw (g, cell.toFloat().reduced (0.5f), T.cornerRadius, 1.0f);
 
     auto r = cell.reduced (juce::roundToInt (12.0f * sf), juce::roundToInt (8.0f * sf));
     g.setFont (XivaLookAndFeel::makeFont (10.0f * sf, true));
@@ -92,9 +93,9 @@ void TrimDialog::paint (juce::Graphics& g)
     const auto& T = getTheme();
     const auto bf = getLocalBounds().toFloat();
     g.setColour (T.waveformBg);
-    g.fillRoundedRectangle (bf, T.cornerRadius);
+    xivaSharp::fill (g, bf, T.cornerRadius);
     g.setColour (T.separator);
-    g.drawRoundedRectangle (bf.reduced (0.5f), T.cornerRadius, 1.0f);
+    xivaSharp::draw (g, bf.reduced (0.5f), T.cornerRadius, 1.0f);
 
     const int total = processor.sampleData.getNumFrames();
     const int inPt  = processor.trimRegionStart.load (std::memory_order_relaxed);

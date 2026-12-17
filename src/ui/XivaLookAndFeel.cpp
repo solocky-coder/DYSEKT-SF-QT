@@ -1,4 +1,5 @@
 #include "XivaLookAndFeel.h"
+#include "SharpCorners.h"
 #include "BinaryData.h"
 #include "IconManager.h"
 #include "ToolIcons.h"
@@ -149,11 +150,11 @@ void XivaLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& but
         auto fill = toggled ? getTheme().accent
                             : (isHighlighted ? getTheme().buttonHover : getTheme().button);
         g.setColour (fill);
-        g.fillRoundedRectangle (bounds, 7.0f);
+        xivaSharp::fill (g, bounds, 7.0f);
         if (! toggled)
         {
             g.setColour (getTheme().separator);
-            g.drawRoundedRectangle (bounds.reduced (0.5f), 7.0f, 1.0f);
+            xivaSharp::draw (g, bounds.reduced (0.5f), 7.0f, 1.0f);
         }
         return;
     }
@@ -172,7 +173,7 @@ void XivaLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& but
               : isHighlighted ? getTheme().buttonHover
                               : getTheme().button;
     g.setColour (fill);
-    g.fillRoundedRectangle (bounds, r);
+    xivaSharp::fill (g, bounds, r);
 }
 
 void XivaLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button,
@@ -260,11 +261,11 @@ void XivaLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int
     // Flat panel fill for every theme — the serum metallic-gradient special
     // case is gone, this reads plainly from getTheme() now.
     g.setColour (bgColour);
-    g.fillRoundedRectangle (bounds, r);
+    xivaSharp::fill (g, bounds, r);
 
     // Outer border — accent tint, full opacity
     g.setColour (getTheme().separator.withAlpha (1.0f));
-    g.drawRoundedRectangle (bounds.reduced (0.5f), r, 1.0f);
+    xivaSharp::draw (g, bounds.reduced (0.5f), r, 1.0f);
 
     // Top accent line — 1px, subtle
     g.setColour (getTheme().accent.withAlpha (0.22f));
@@ -293,7 +294,7 @@ void XivaLookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangl
         // Flat highlight — square corners now (was fixed 2.0f radius regardless
         // of theme; flattened to match the rest of the shape language).
         g.setColour (getTheme().buttonHover);
-        g.fillRoundedRectangle (area.reduced (3, 1).toFloat(), 0.0f);
+        xivaSharp::fill (g, area.reduced (3, 1).toFloat(), 0.0f);
 
         // Accent left edge — 2px solid bar
         g.setColour (getTheme().accent);
@@ -373,11 +374,11 @@ void XivaLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height,
 
     const float r = t.cornerRadius * 0.6f;   // 0 (flat) except in Bench
     g.setColour (isButtonDown ? t.buttonHover : t.button);
-    g.fillRoundedRectangle (cbBounds, r);
+    xivaSharp::fill (g, cbBounds, r);
 
     const bool focused = box.hasKeyboardFocus (false);
     g.setColour (focused ? t.accent : t.separator);
-    g.drawRoundedRectangle (cbBounds, r, 1.0f);
+    xivaSharp::draw (g, cbBounds, r, 1.0f);
 
     const int arrowCX = buttonX + (width - buttonX) / 2;
     const int arrowCY = height / 2;
@@ -430,10 +431,10 @@ void XivaLookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, 
     auto bounds = juce::Rectangle<float> (0, 0, (float)width, (float)height);
 
     g.setColour (getTheme().darkBar.brighter (0.10f));
-    g.fillRoundedRectangle (bounds, r);
+    xivaSharp::fill (g, bounds, r);
 
     g.setColour (getTheme().accent.withAlpha (0.55f));
-    g.drawRoundedRectangle (bounds.reduced (0.5f), r, 1.0f);
+    xivaSharp::draw (g, bounds.reduced (0.5f), r, 1.0f);
 
     g.setColour (getTheme().foreground.withAlpha (0.95f));
     g.setFont (makeFont (13.0f));
@@ -583,7 +584,7 @@ void XivaLookAndFeel::fillTextEditorBackground (juce::Graphics& g, int width, in
 
     auto bounds = juce::Rectangle<float> (0, 0, (float) width, (float) height).reduced (0.5f);
     g.setColour (bg);
-    g.fillRoundedRectangle (bounds, 0.0f);
+    xivaSharp::fill (g, bounds, 0.0f);
 }
 
 void XivaLookAndFeel::drawTextEditorOutline (juce::Graphics& g, int width, int height, juce::TextEditor& te)
@@ -595,7 +596,7 @@ void XivaLookAndFeel::drawTextEditorOutline (juce::Graphics& g, int width, int h
     const bool focused = te.hasKeyboardFocus (true);
     g.setColour (focused ? getTheme().accent
                           : getTheme().separator.withAlpha (0.60f));
-    g.drawRoundedRectangle (bounds, 0.0f, focused ? 1.4f : 1.0f);
+    xivaSharp::draw (g, bounds, 0.0f, focused ? 1.4f : 1.0f);
 }
 
 //==============================================================================
@@ -625,16 +626,16 @@ void XivaLookAndFeel::drawAlertBox (juce::Graphics& g, juce::AlertWindow& alert,
 
     // Background
     g.setColour (t.darkBar);
-    g.fillRoundedRectangle (alert.getLocalBounds().toFloat(), r);
+    xivaSharp::fill (g, alert.getLocalBounds().toFloat(), r);
 
     // Accent border
     g.setColour (t.accent.withAlpha (0.6f));
-    g.drawRoundedRectangle (alert.getLocalBounds().toFloat().reduced (0.5f), r, 1.0f);
+    xivaSharp::draw (g, alert.getLocalBounds().toFloat().reduced (0.5f), r, 1.0f);
 
     // Title strip
     const auto titleArea = juce::Rectangle<int> (0, 0, alert.getWidth(), textArea.getY());
     g.setColour (t.accent.withAlpha (0.15f));
-    g.fillRoundedRectangle (titleArea.toFloat(), r);
+    xivaSharp::fill (g, titleArea.toFloat(), r);
 
     g.setColour (t.foreground);
     g.setFont (getAlertWindowTitleFont());
@@ -703,7 +704,7 @@ namespace
             else
                 g.setColour (juce::Colours::transparentBlack);
 
-            g.fillRoundedRectangle (b, r);
+            xivaSharp::fill (g, b, r);
 
             // Icon
             g.setColour (isHighlighted ? t.foreground : t.foreground.withAlpha (0.6f));
