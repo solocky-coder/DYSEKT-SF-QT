@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <limits>
 #include "AdsrEnvelope.h"
 #include <chowdsp_filters/chowdsp_filters.h>
 #include <memory>
@@ -65,6 +66,7 @@ struct Voice
     float        liveTgtVol = 1.0f, liveTgtPanL = 1.0f, liveTgtPanR = 1.0f;
     double       liveTgtSpeed = 1.0;
     float        liveCutoff = -1.0f, liveRes = -1.0f;
+    float        livePitchRef = std::numeric_limits<float>::quiet_NaN();   // slice pitch (st) last seen by the live refresh
     chowdsp::SVFBell<float> zEq[3];            // zone EQ: three bells (freq / gain / bandwidth), run after the slice EQ
     bool         zEqActive   = false;
     float        liveEq[5]   = { 1.0e9f, 0, 0, 0, 0 };   // Slicer live refresh: last-applied slice EQ (low/mid gain, mid freq, mid Q, high gain)

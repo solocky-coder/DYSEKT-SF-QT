@@ -440,6 +440,7 @@ void VoicePool::startVoice (int voiceIdx, const VoiceStartParams& p,
     v.baseSpeed  = v.speed;
     v.liveSerial = 0xFFFFFFFFu;
     v.liveCutoff = v.liveRes = -1.0f;
+    v.livePitchRef = std::numeric_limits<float>::quiet_NaN();
     v.zEqActive = false;
     v.zEqPrepared = false;
     v.liveEq[0] = 1.0e9f;   // force the first Slicer refresh to re-apply
@@ -517,9 +518,15 @@ void VoicePool::refreshFromSlices (SliceManager& sm, const VoiceStartParams& g, 
         if (! v.stretchActive && ! legatoPitchGliding[(size_t) i].load (std::memory_order_relaxed))
         {
             const float pitch  = s.pitchSemitones + g.globalPitch + (s.centsDetune + g.globalCentsDetune) / 100.0f;
-            const double tgt   = (double) std::pow (2.0f, pitch / 12.0f);
-            const double d     = tgt - v.speed;
-            v.speed = std::abs (d) < 1.0e-5 ? tgt : v.speed + d * 0.4;
+            // Only the CHANGE in the slice/global pitch is applied: the voice's own start pitch (chromatic key
+            // offset, pitch bend, ...) must be kept, so never reset speed to the slice pitch.
+            if (std::isnan (v.livePitchRef))
+                v.livePitchRef = pitch;
+            else if (pitch != v.livePitchRef)
+            {
+                v.speed *= (double) std::pow (2.0f, (pitch - v.livePitchRef) / 12.0f);
+                v.livePitchRef = pitch;
+            }
         }
     }
 }
