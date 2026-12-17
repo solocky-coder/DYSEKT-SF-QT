@@ -707,16 +707,29 @@ private:
                 }
             // keyboard strip: the selected zone's keys are tinted, its root key is marked
             const SampleZone* sz = selectedZone();
+            auto isBlackKey = [] (int m) { const int pc = m % 12; return pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10; };
+            // white keys first, full height (a black key's slot shows the white key behind it)...
             for (int m = 0; m < 128; ++m)
             {
-                const int pc = m % 12;
-                const bool black = pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10;
                 const bool inSel = sz != nullptr && m >= sz->lowKey && m <= sz->highKey;
-                juce::Colour kc = inSel ? (black ? col.darker (0.6f) : col) : (black ? juce::Colour (0xff262626) : juce::Colour (0xffb9b9b9));
-                g.setColour (kc);
+                g.setColour (inSel ? col : juce::Colour (0xffb9b9b9));
                 g.fillRect (a.getX() + m * kw, stripA.getY(), kw, stripA.getHeight());
+                if (! isBlackKey (m))
+                {
+                    g.setColour (juce::Colour (0xff0a0a0a));
+                    g.drawVerticalLine ((int) (a.getX() + m * kw), stripA.getY(), stripA.getBottom());
+                }
+            }
+            // ...then the black keys on top, shorter, like a real keyboard
+            const float blackH = stripA.getHeight() * 0.62f;
+            for (int m = 0; m < 128; ++m)
+            {
+                if (! isBlackKey (m)) continue;
+                const bool inSel = sz != nullptr && m >= sz->lowKey && m <= sz->highKey;
+                g.setColour (inSel ? col.darker (0.6f) : juce::Colour (0xff262626));
+                g.fillRect (a.getX() + m * kw, stripA.getY(), kw, blackH);
                 g.setColour (juce::Colour (0xff0a0a0a));
-                g.drawVerticalLine ((int) (a.getX() + m * kw), stripA.getY(), stripA.getBottom());
+                g.drawRect (a.getX() + m * kw, stripA.getY(), kw, blackH, 1.0f);
             }
             if (sz != nullptr)
             {
