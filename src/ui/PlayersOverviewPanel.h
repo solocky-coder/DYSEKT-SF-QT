@@ -1,4 +1,5 @@
 #pragma once
+#include "../audio/SfzZoneColours.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "SharpCorners.h"
 #include <array>
@@ -681,6 +682,20 @@ private:
             const auto& zs = multi.getInstrument().zones;
             if (zs.empty()) { drawEmpty (g, a, "No zones"); return; }
             const int sel = multi.getSelectedZoneIndex();
+            // same colours as the Multisampler zone map: a user-picked colour wins, else the palette index of
+            // the enabled zones in order, disabled zones are dimmed
+            std::vector<juce::Colour> zoneCols;
+            zoneCols.reserve (zs.size());
+            {
+                int colIdx = 0;
+                for (const auto& z : zs)
+                {
+                    if (z.hasCustomColour) zoneCols.push_back (juce::Colour (z.customColourArgb));
+                    else                   zoneCols.push_back (z.enabled ? SfzZoneColours::zoneColour (colIdx)
+                                                                         : juce::Colours::white.withAlpha (0.25f));
+                    if (z.enabled) ++colIdx;
+                }
+            }
             const float stripH = 16.0f, labelH = 14.0f;
             auto mapA   = a.withTrimmedBottom (stripH + labelH);
             auto stripA = a.withTop (mapA.getBottom()).withHeight (stripH);
@@ -700,19 +715,21 @@ private:
                     const float y1 = mapA.getBottom() - mapA.getHeight() * (float) (z.lowVelocity - 1) / 127.0f;
                     const float y0 = mapA.getBottom() - mapA.getHeight() * (float) z.highVelocity / 127.0f;
                     const auto r = juce::Rectangle<float> (x0, y0, juce::jmax (2.0f, x1 - x0), juce::jmax (2.0f, y1 - y0)).reduced (0.5f);
-                    g.setColour (col.withAlpha (i == sel ? 0.75f : 0.28f));
+                    const auto zc = zoneCols[(size_t) i];
+                    g.setColour (zc.withAlpha (i == sel ? 0.75f : 0.35f));
                     g.fillRect (r);
-                    g.setColour (i == sel ? juce::Colours::white : col);
+                    g.setColour (i == sel ? juce::Colours::white : zc);
                     g.drawRect (r, i == sel ? 2.0f : 1.0f);
                 }
             // keyboard strip: the selected zone's keys are tinted, its root key is marked
             const SampleZone* sz = selectedZone();
+            const juce::Colour selCol = (sel >= 0 && sel < (int) zoneCols.size()) ? zoneCols[(size_t) sel] : col;
             auto isBlackKey = [] (int m) { const int pc = m % 12; return pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10; };
             // white keys first, full height (a black key's slot shows the white key behind it)...
             for (int m = 0; m < 128; ++m)
             {
                 const bool inSel = sz != nullptr && m >= sz->lowKey && m <= sz->highKey;
-                g.setColour (inSel ? col : juce::Colour (0xffb9b9b9));
+                g.setColour (inSel ? selCol : juce::Colour (0xffb9b9b9));
                 g.fillRect (a.getX() + m * kw, stripA.getY(), kw, stripA.getHeight());
                 if (! isBlackKey (m))
                 {
@@ -726,7 +743,7 @@ private:
             {
                 if (! isBlackKey (m)) continue;
                 const bool inSel = sz != nullptr && m >= sz->lowKey && m <= sz->highKey;
-                g.setColour (inSel ? col.darker (0.6f) : juce::Colour (0xff262626));
+                g.setColour (inSel ? selCol.darker (0.6f) : juce::Colour (0xff262626));
                 g.fillRect (a.getX() + m * kw, stripA.getY(), kw, blackH);
                 g.setColour (juce::Colour (0xff0a0a0a));
                 g.drawRect (a.getX() + m * kw, stripA.getY(), kw, blackH, 1.0f);
