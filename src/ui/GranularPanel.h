@@ -216,10 +216,12 @@ public:
                                 "plays from the live keyboard on channel 1.");
         channelPill.onClick = [this] { showChannelMenu(); };
         channelPill.setLabel ("CH " + juce::String (proc.granularChannel.load()));
-        presetPill.setLabel ("Presets");
-        presetPill.setTooltip ("Factory and saved grain presets (grain character + window shape)");
-        presetPill.onClick = [this] { showPresetMenu(); };
-        for (auto* c : { &loadPill, &slicerPill, &channelPill, &presetPill }) addAndMakeVisible (*c);
+        presetBox.setTextWhenNothingSelected ("Presets");
+        presetBox.setTooltip ("Factory and saved grain presets (grain character + window shape)");
+        presetBox.onChange = [this] { onPresetChosen(); };
+        rebuildPresetBox();
+        for (auto* c : { &loadPill, &slicerPill, &channelPill }) addAndMakeVisible (*c);
+        addAndMakeVisible (presetBox);
 
         auto add = [this] (int idx, const char* label, std::atomic<float>& t, double lo, double hi, double def,
                            const char* unit, int dp, double skewMid = -1.0, bool bipolar = false)
@@ -342,7 +344,7 @@ public:
             slicerPill.setBounds  (hr.removeFromRight (pw + 10)); hr.removeFromRight (8);
             loadPill.setBounds    (hr.removeFromRight (pw));
             hr.removeFromRight (8);
-            presetPill.setBounds  (hr.removeFromRight (pw - 20));
+            presetBox.setBounds   (hr.removeFromRight (pw + 40));
         }
 
         // knob cards: SOURCE (2) | GRAIN (6) | ENVELOPE / OUTPUT (4)
@@ -432,6 +434,7 @@ private:
     enum { kPosition, kJitter, kSize, kDensity, kPitch, kSpread, kShape, kStereo, kAttack, kRelease, kVolume, kPan, kNumKnobs };
     enum Drag { DragNone, DragPosition, DragKeys, DragShape };
     int shapeDragPoint = -1;
+    int lastPresetId = 0;
     static constexpr int kFirstKey = 36, kWhiteKeys = 28;   // C2 .. B5
 
     struct KnobCard { juce::String title; juce::Rectangle<int> area; int titleH; };
@@ -789,37 +792,70 @@ private:
         for (int i = 0; i < 3; ++i) { p.winX[i].store (g.wx[i]); p.winY[i].store (g.wy[i]); }
         p.winCustom.store (true);
         p.winSerial.fetch_add (1u, std::memory_order_release);
+        appliedPreset = g;
+        havePresetApplied = true;
+        // push every value into its knob (SPREAD included) so the displays match the preset immediately
         for (auto& k : knobs) if (k != nullptr) k->syncFromTarget();
         repaint();
     }
 
-    void showPresetMenu()
+    void rebuildPresetBox()
     {
         factoryPresets = granular_presets::factory();
         userPresets    = granular_presets::loadUser();
-
-        juce::PopupMenu m;
-        m.addSectionHeader ("Factory");
+        presetBox.clear (juce::dontSendNotification);
+        presetBox.addSectionHeading ("Factory");
         for (size_t i = 0; i < factoryPresets.size(); ++i)
-            m.addItem (1000 + (int) i, factoryPresets[i].name);
+            presetBox.addItem (factoryPresets[i].name, 1000 + (int) i);
         if (! userPresets.empty())
         {
-            m.addSeparator();
-            m.addSectionHeader ("My presets");
+            presetBox.addSeparator();
+            presetBox.addSectionHeading ("My presets");
             for (size_t i = 0; i < userPresets.size(); ++i)
-                m.addItem (2000 + (int) i, userPresets[i].name);
+                presetBox.addItem (userPresets[i].name, 2000 + (int) i);
         }
-        m.addSeparator();
-        m.addItem (1, "Save current as...");
+        presetBox.addSeparator();
+        presetBox.addItem ("Save current as...", 1);
+    }
 
-        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetPill).withMinimumWidth (presetPill.getWidth()),
-                         [safe = juce::Component::SafePointer<GranularPanel> (this)] (int id)
-                         {
-                             if (safe == nullptr || id <= 0) return;
-                             if (id >= 2000)      { if ((size_t) (id - 2000) < safe->userPresets.size())    safe->applyPreset (safe->userPresets[(size_t) (id - 2000)]); }
-                             else if (id >= 1000) { if ((size_t) (id - 1000) < safe->factoryPresets.size()) safe->applyPreset (safe->factoryPresets[(size_t) (id - 1000)]); }
-                             else if (id == 1)    safe->promptSavePreset();
-                         });
+    void onPresetChosen()
+    {
+        const int id = presetBox.getSelectedId();
+        if (id == 1)
+        {
+            // the action entry is not a preset: go back to showing the current one, then ask for a name
+            presetBox.setSelectedId (lastPresetId, juce::dontSendNotification);
+            promptSavePreset();
+            return;
+        }
+        const GranularPreset* pr = nullptr;
+        if (id >= 2000 && (size_t) (id - 2000) < userPresets.size())         pr = &userPresets[(size_t) (id - 2000)];
+        else if (id >= 1000 && (size_t) (id - 1000) < factoryPresets.size()) pr = &factoryPresets[(size_t) (id - 1000)];
+        if (pr == nullptr) return;
+        lastPresetId = id;
+        applyPreset (*pr);
+    }
+
+    /** "Custom" once any knob or window point no longer matches the applied preset. */
+    void updatePresetBoxState()
+    {
+        if (! havePresetApplied) return;
+        const auto cur = currentAsPreset (appliedPreset.name);
+        auto same = [] (float a, float b) { return std::abs (a - b) < 1.0e-4f; };
+        bool match = same (cur.jitter, appliedPreset.jitter) && same (cur.grainMs, appliedPreset.grainMs)
+                  && same (cur.density, appliedPreset.density) && same (cur.tune, appliedPreset.tune)
+                  && same (cur.spread, appliedPreset.spread) && same (cur.stereo, appliedPreset.stereo)
+                  && same (cur.attackMs, appliedPreset.attackMs) && same (cur.releaseMs, appliedPreset.releaseMs);
+        for (int i = 0; i < 3 && match; ++i)
+            match = same (cur.wx[i], appliedPreset.wx[i]) && same (cur.wy[i], appliedPreset.wy[i]);
+        if (! match)
+        {
+            havePresetApplied = false;
+            lastPresetId = 0;
+            presetBox.setTextWhenNothingSelected ("Custom");
+            presetBox.setSelectedId (0, juce::dontSendNotification);
+            presetBox.repaint();
+        }
     }
 
     void promptSavePreset()
@@ -836,7 +872,18 @@ private:
             const auto name = aw->getTextEditorContents ("name").trim().retainCharacters (
                 juce::String ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-.()#+&'")).trim();
             if (name.isNotEmpty())
+            {
                 granular_presets::saveUser (safe->currentAsPreset (name));
+                safe->rebuildPresetBox();
+                for (size_t i = 0; i < safe->userPresets.size(); ++i)
+                    if (safe->userPresets[i].name == name)
+                    {
+                        safe->lastPresetId = 2000 + (int) i;
+                        safe->appliedPreset = safe->userPresets[i];
+                        safe->havePresetApplied = true;
+                        safe->presetBox.setSelectedId (safe->lastPresetId, juce::dontSendNotification);
+                    }
+            }
         }), true);
     }
 
@@ -903,6 +950,7 @@ private:
 
         for (auto& k : knobs)
             if (! k->isDragging()) k->syncFromTarget();      // follow state loads / MIDI learn
+        updatePresetBoxState();
         slicerPill.setToggled (proc.granularSourceMode == 1);
         const auto chLabel = "CH " + juce::String (proc.granularChannel.load());
         if (channelPill.label != chLabel) channelPill.setLabel (chLabel);
@@ -913,7 +961,10 @@ private:
     }
 
     XivaProcessor& proc;
-    grain_ui::Pill loadPill, slicerPill, channelPill, presetPill;
+    grain_ui::Pill loadPill, slicerPill, channelPill;
+    juce::ComboBox presetBox;
+    bool havePresetApplied = false;
+    GranularPreset appliedPreset;
     std::array<std::unique_ptr<grain_ui::Knob>, kNumKnobs> knobs;
     std::unique_ptr<juce::FileChooser> chooser;
     std::vector<std::pair<float, float>> peaks;
