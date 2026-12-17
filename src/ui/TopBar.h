@@ -38,7 +38,9 @@ public:
     {
         for (auto* s : { &pitchSlider, &volumeSlider })
         {
-            s->setSliderStyle (juce::Slider::LinearHorizontal);
+            s->setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+            s->setRotaryParameters (juce::MathConstants<float>::pi * 1.25f, juce::MathConstants<float>::pi * 2.75f, true);
+            s->setDoubleClickReturnValue (true, 0.0);
             s->setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
             s->setWantsKeyboardFocus (false);
             s->onValueChange = [this] { repaint(); };
@@ -97,8 +99,8 @@ public:
     {
         const auto sl = computeSlots (getLocalBounds(), scaleForHeight());
         slots = sl;
-        pitchSlider .setBounds (sl.pitch .withTrimmedTop (juce::roundToInt (sl.pitch .getHeight() * 0.45f)));
-        volumeSlider.setBounds (sl.volume.withTrimmedTop (juce::roundToInt (sl.volume.getHeight() * 0.45f)));
+        pitchSlider .setBounds (knobRect (sl.pitch));
+        volumeSlider.setBounds (knobRect (sl.volume));
     }
 
     void paint (juce::Graphics& g) override
@@ -158,13 +160,13 @@ public:
         // Slider captions
         auto caption = [&] (const juce::Rectangle<int>& r, const juce::String& label, const juce::String& value)
         {
-            auto top = r.withHeight (juce::roundToInt (r.getHeight() * 0.45f));
+            auto text = r.withTrimmedRight (knobRect (r).getWidth() + juce::roundToInt (4.0f * s));
             g.setColour (t.foreground.withAlpha (0.55f));
             g.setFont (juce::Font (juce::FontOptions (9.5f * s)));
-            g.drawText (label, top, juce::Justification::bottomLeft, false);
+            g.drawText (label, text.withHeight (text.getHeight() / 2), juce::Justification::bottomLeft, false);
             g.setColour (t.foreground);
-            g.setFont (juce::Font (juce::FontOptions (10.5f * s)));
-            g.drawText (value, top, juce::Justification::bottomRight, false);
+            g.setFont (juce::Font (juce::FontOptions (11.0f * s)));
+            g.drawText (value, text.withTrimmedTop (text.getHeight() / 2), juce::Justification::topLeft, false);
         };
         const double pv = pitchSlider.getValue(), vv = volumeSlider.getValue();
         caption (slots.pitch,  "PITCH", (pv >= 0.0 ? "+" : "") + juce::String ((int) std::round (pv)) + " st");
@@ -172,6 +174,13 @@ public:
     }
 
 private:
+    /** The knob is a square on the right of its slot; the label and value sit to its left. */
+    static juce::Rectangle<int> knobRect (juce::Rectangle<int> slot)
+    {
+        const int side = juce::jmin (slot.getHeight(), slot.getWidth() / 2);
+        return slot.removeFromRight (side).withSizeKeepingCentre (side, side);
+    }
+
     float scaleForHeight() const noexcept { return (float) getHeight() / (float) kDesignHeight; }
 
     void timerCallback() override
