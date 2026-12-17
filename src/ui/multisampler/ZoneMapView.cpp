@@ -879,20 +879,27 @@ void ZoneMapView::paint (juce::Graphics& g)
     const float halfKeyW = std::abs (xForKey (1) - xForKey (0)) * 0.5f;
     const float gridLeft  = (float) g_area.getX();
     const float gridRight = (float) g_area.getRight();
-    for (int key = 0; key < 128; ++key)
-    {
-        const float x0 = juce::jmax (gridLeft,  xForKey (key) - halfKeyW);
-        const float x1 = juce::jmin (gridRight, xForKey (key) + halfKeyW);
-        const bool active = isNoteActive (key);
-        // Explicit flat black/white rather than theme-derived tones — the
-        // previous theme.darkBar / foreground-at-15%-alpha pairing reads as
-        // two shades of the same dark grey against this app's dark theme,
-        // not a recognisable black/white key strip.
-        static const juce::Colour whiteKey (0xffe8e8e6);
-        static const juce::Colour blackKeyColour (0xff1c1c1f);
-        g.setColour (active ? theme.accent : (blackKey[key % 12] ? blackKeyColour : whiteKey));
-        g.fillRect (juce::Rectangle<float> (x0, (float) g_area.getBottom(), x1 - x0, (float) kKeyCellPx));
-    }
+    // two passes: white keys full height (a black key's slot shows the white key behind it), then the
+    // black keys on top at ~62% of the strip height, like a real keyboard
+    static const juce::Colour whiteKey (0xffe8e8e6);
+    static const juce::Colour blackKeyColour (0xff1c1c1f);
+    for (int pass = 0; pass < 2; ++pass)
+        for (int key = 0; key < 128; ++key)
+        {
+            const bool isBlk = blackKey[key % 12];
+            if (pass == 1 && ! isBlk) continue;
+            const float x0 = juce::jmax (gridLeft,  xForKey (key) - halfKeyW);
+            const float x1 = juce::jmin (gridRight, xForKey (key) + halfKeyW);
+            const bool active = isNoteActive (key);
+            const float h = (pass == 1) ? (float) kKeyCellPx * 0.62f : (float) kKeyCellPx;
+            g.setColour (active ? theme.accent : ((pass == 1) ? blackKeyColour : whiteKey));
+            g.fillRect (juce::Rectangle<float> (x0, (float) g_area.getBottom(), x1 - x0, h));
+            if (pass == 1)
+            {
+                g.setColour (juce::Colour (0xff0a0a0a));
+                g.drawRect (juce::Rectangle<float> (x0, (float) g_area.getBottom(), x1 - x0, h), 1.0f);
+            }
+        }
     g.setColour (theme.separator);
     g.drawHorizontalLine (g_area.getBottom(), (float) g_area.getX(), (float) g_area.getRight());
 
