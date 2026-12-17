@@ -384,9 +384,9 @@ public:
 
     /** Called by JUCE when the window moves or resizes, including when it lands on a monitor with a different
         scale: if that left it smaller than the minimum, put it back to a usable size around its centre. */
-    void movedOrResized() override
+    void resized() override
     {
-        juce::DocumentWindow::movedOrResized();
+        juce::DocumentWindow::resized();
         if (isVisible() && ! fixingSize && (getWidth() < kMinW || getHeight() < kMinH))
         {
             fixingSize = true;
