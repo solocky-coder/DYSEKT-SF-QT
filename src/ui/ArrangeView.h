@@ -84,7 +84,7 @@ public:
     static constexpr int kLeftW        = kInspectorW + kStripW;
     static constexpr int kRulerH       = 36;
     static constexpr int kMiniArrangerH = 72;
-    static constexpr int kMiniArrangerCollapsedH = 20;
+    static constexpr int kMiniArrangerCollapsedH = 24;
     static constexpr int kScrollH      = 10;
     static constexpr int kScrollW      = 10;
         static constexpr int kMinClipPx    = 6;
@@ -358,7 +358,7 @@ public:
             resized();
             repaint();
         };
-        addAndMakeVisible (miniArrangerToggleButton);
+        addChildComponent (miniArrangerToggleButton);   // kept only so old code paths compile; never shown
 
         // ── Horizontal scrollbar ──────────────────────────────────────────────
         hScroll.setRangeLimits (0.0, 1.0);
@@ -589,7 +589,7 @@ public:
     {
         updateCursor (e);
         updateHoverHandle (e.getPosition());
-        if (miniArrangerBounds.contains (e.getPosition()))
+        if (miniArrangerExpanded && miniArrangerBounds.contains (e.getPosition()))
         {
             const auto vp = miniViewportBounds();
             const int edgeGrab = 7;
@@ -613,7 +613,7 @@ public:
         grabKeyboardFocus();
 
         // ── Mini arranger: centre pans, either edge zooms ────────────────────
-        if (miniArrangerBounds.contains (e.getPosition()))
+        if (miniArrangerExpanded && miniArrangerBounds.contains (e.getPosition()))
         {
             const auto vp = miniViewportBounds();
             const int x = e.x;
@@ -1352,7 +1352,8 @@ private:
     static constexpr int kNumArrangeTools = 8;
     juce::TextButton arrangerButtons[kNumArrangeTools];
     juce::TextButton miniArrangerToggleButton;
-    bool miniArrangerExpanded = true;
+    // The old minimap box is gone: the horizontal scroll / zoom bar always fills that strip.
+    bool miniArrangerExpanded = false;
     bool editingLocked = false;
     bool inspectorVisible = false;
 
@@ -2654,7 +2655,6 @@ private:
         applyDockedFontSize (dockedRowBounds (0).getHeight());
         const int gap = dockedBtnGap();
         auto& a = arrangerButtons;   // + CLIP, SELECT, DRAW, ERASE, SPLIT, GLUE, LOCK, INSPECTOR
-        auto& m = miniArrangerToggleButton;
         auto& q = quantizeButtons;
 
         auto quantRow = dockedRowBounds (0);
@@ -2669,14 +2669,13 @@ private:
             auto editRow = dockedRowBounds (1);
             editRow.removeFromLeft (kDockedLabelW);
             layoutRow (editRow, gap, { { &a[0], 44 }, { &a[1], 46 }, { &a[2], 38 }, { &a[3], 40 },
-                                  { &a[4], 38 }, { &a[5], 34 }, { &a[6], 36 }, { &a[7], 62 },
-                                  { &m,    42 } });
+                                  { &a[4], 38 }, { &a[5], 34 }, { &a[6], 36 }, { &a[7], 62 } });
         }
         else
         {
             layoutRow (dockedRowBounds (1), gap, { { &a[0], 36 }, { &a[1], 32 }, { &a[2], 26 },
                                               { &a[3], 28 }, { &a[4], 26 }, { &a[5], 26 } });
-            layoutRow (dockedRowBounds (2), gap, { { &a[6], 40 }, { &a[7], 70 }, { &m, 50 } });
+            layoutRow (dockedRowBounds (2), gap, { { &a[6], 40 }, { &a[7], 70 } });
         }
     }
 
