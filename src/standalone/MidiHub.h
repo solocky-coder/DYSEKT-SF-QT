@@ -6,6 +6,7 @@
 //             A control surface gets its matching output port automatically.
 //    WI-FI    one phone / tablet connection (RTP-MIDI, port 5004), used either as a
 //             keyboard & pads or as a Mackie control surface - one at a time.
+//    LINK     Ableton Link tempo & start/stop transport sync across the local network.
 //    A log for the control surface is available behind "Show log".
 //==============================================================================
 
@@ -16,6 +17,8 @@
 #include "MidiRouter.h"
 #include "NetworkMidiSettings.h"
 #include "../network/NetworkMidiManager.h"
+#include "../sequencer/AbletonLink.h"
+#include "../sequencer/SequencerEngine.h"
 
 //==============================================================================
 //  Remembers which cable inputs were switched Off, across launches.
@@ -55,12 +58,63 @@ namespace MidiInputRoles
 }
 
 //==============================================================================
+//  Persists Ableton Link preferences across standalone launches.
+//==============================================================================
+namespace AbletonLinkSettings
+{
+    struct Values
+    {
+        bool enabled         = false;
+        bool followTransport = true;
+    };
+
+    inline juce::File file()
+    {
+        return XivaPaths::appDataDir().getChildFile ("ableton-link.json");
+    }
+
+    inline Values load()
+    {
+        Values v;
+        const auto parsed = juce::JSON::parse (file());
+        if (auto* obj = parsed.getDynamicObject())
+        {
+            if (obj->hasProperty ("enabled"))
+                v.enabled = (bool) obj->getProperty ("enabled");
+            if (obj->hasProperty ("followTransport"))
+                v.followTransport = (bool) obj->getProperty ("followTransport");
+        }
+        return v;
+    }
+
+    inline void save (const Values& v)
+    {
+        auto* obj = new juce::DynamicObject();
+        obj->setProperty ("enabled", v.enabled);
+        obj->setProperty ("followTransport", v.followTransport);
+
+        const auto f = file();
+        f.getParentDirectory().createDirectory();
+        f.replaceWithText (juce::JSON::toString (juce::var (obj)));
+    }
+
+    inline void applySavedSettings (AbletonLink& link, SequencerEngine& sequencer)
+    {
+        const auto v = load();
+        sequencer.setLinkFollowsTransport (v.followTransport);
+        link.setEnabled (v.enabled);
+    }
+}
+
+//==============================================================================
 struct MidiHubHost
 {
     juce::AudioDeviceManager&  deviceManager;
     MackieControlSurface&      surface;
     MidiRouter&                router;
     NetworkMidiManager&        network;
+    AbletonLink&               abletonLink;
+    SequencerEngine&           sequencer;
 
     std::function<bool (const juce::String& id)> isInstrument;     // input delivered to the instrument?
     std::function<void (const juce::String& id)> instrumentOn;
@@ -159,6 +213,11 @@ public:
             g.setColour (dotColour);
             g.fillEllipse (12.0f, (float) dotY, 10.0f, 10.0f);
         }
+        if (linkDotY >= 0)
+        {
+            g.setColour (linkDotColour);
+            g.fillEllipse (12.0f, (float) linkDotY, 10.0f, 10.0f);
+        }
     }
 
 private:
@@ -176,11 +235,15 @@ private:
     bool showLog = false;
     int dotY = -1;
     juce::Colour dotColour { 0xFF8A94A6 };
+    int linkDotY = -1;
+    juce::Colour linkDotColour { 0xFF8A94A6 };
 
     juce::ToggleButton wifiOn;
     juce::ComboBox wifiRole;
     juce::Label wifiAddr, wifiStatus;
     juce::TextButton advancedBtn { "Advanced network options..." }, logBtn { "Show log" };
+    juce::ToggleButton linkOn, linkFollowTransport;
+    juce::Label linkStatus;
     juce::TextEditor monitor;
     juce::String lastMonitor;
 
@@ -248,6 +311,7 @@ private:
         items.clear();
         sections.clear();
         dotY = -1;
+        linkDotY = -1;
 
         const int W = 600, pad = 12;
         int y = 0;
@@ -347,6 +411,29 @@ private:
         addAndMakeVisible (logBtn);
         y += 36;
 
+        //── ABLETON LINK ──────────────────────────────────────────────────────
+        sections.push_back ({ y, "ABLETON LINK  -  tempo & transport sync" });
+        y += 34;
+
+        linkOn.setButtonText ("Enable Ableton Link");
+        linkOn.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
+        linkOn.setToggleState (host.abletonLink.isEnabled(), juce::dontSendNotification);
+        linkOn.setBounds (pad, y, 250, 24);
+        linkOn.onClick = [this] { applyLink(); };
+        addAndMakeVisible (linkOn);
+
+        linkFollowTransport.setButtonText ("Sync start / stop with Link");
+        linkFollowTransport.setColour (juce::ToggleButton::textColourId, text);
+        linkFollowTransport.setToggleState (host.sequencer.getLinkFollowsTransport(), juce::dontSendNotification);
+        linkFollowTransport.setBounds (280, y, W - 280 - pad, 24);
+        linkFollowTransport.onClick = [this] { applyLink(); };
+        addAndMakeVisible (linkFollowTransport);
+        y += 28;
+
+        linkDotY = y + 4;
+        styleLabel (linkStatus, { pad + 20, y, W - 2 * pad - 20, 22 }, dim, 11.5f);
+        y += 30;
+
         if (showLog)
         {
             sections.push_back ({ y, "LOG  -  control surface messages" });
@@ -439,6 +526,21 @@ private:
     }
 
     //==========================================================================
+    //  Ableton Link
+    //==========================================================================
+    void applyLink()
+    {
+        const bool enabled = linkOn.getToggleState();
+        const bool follow  = linkFollowTransport.getToggleState();
+
+        host.sequencer.setLinkFollowsTransport (follow);
+        host.abletonLink.setEnabled (enabled);
+
+        AbletonLinkSettings::save ({ enabled, follow });
+        refreshStatus();
+    }
+
+    //==========================================================================
     //  Live status
     //==========================================================================
     void refreshStatus()
@@ -475,6 +577,41 @@ private:
         }
         wifiStatus.setText (msg, juce::dontSendNotification);
         dotColour = ! on ? dim : (connected ? juce::Colour (0xFF55D87A) : juce::Colour (0xFFE0B030));
+
+        // Ableton Link status
+        const bool linkEnabled = host.abletonLink.isEnabled();
+        if (linkOn.getToggleState() != linkEnabled)
+            linkOn.setToggleState (linkEnabled, juce::dontSendNotification);
+
+        const bool linkFollow = host.sequencer.getLinkFollowsTransport();
+        if (linkFollowTransport.getToggleState() != linkFollow)
+            linkFollowTransport.setToggleState (linkFollow, juce::dontSendNotification);
+
+        linkFollowTransport.setEnabled (linkEnabled);
+
+#if XIVA_HAS_LINK
+        if (! linkEnabled)
+        {
+            linkStatus.setText ("Off.", juce::dontSendNotification);
+            linkDotColour = dim;
+        }
+        else
+        {
+            const int peers = host.abletonLink.getPeerCount();
+            const float bpm = host.abletonLink.getBpm (host.sequencer.getBpm());
+            const juce::String peerText = peers == 1 ? "1 peer connected"
+                                                     : juce::String (peers) + " peers connected";
+            linkStatus.setText (peerText + "   |   " + juce::String (bpm, 2) + " BPM"
+                                + (host.abletonLink.isSessionPlaying() ? "   |   Playing" : ""),
+                                juce::dontSendNotification);
+            linkDotColour = peers > 0 ? juce::Colour (0xFF55D87A) : juce::Colour (0xFFE0B030);
+        }
+#else
+        linkStatus.setText ("Ableton Link SDK not compiled into this build (XIVA_HAS_LINK=0).",
+                            juce::dontSendNotification);
+        linkDotColour = dim;
+#endif
+
         repaint();
 
         if (showLog)

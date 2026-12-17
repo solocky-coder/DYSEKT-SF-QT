@@ -99,6 +99,9 @@ public:
         // was left on, start the session. It waits quietly until the USB link exists.
         NetworkMidiSettings::startFromSavedSettings (*networkMidiManager);
 
+        // Restore Ableton Link enabled & transport-sync preferences from disk.
+        AbletonLinkSettings::applySavedSettings (processor->abletonLink, processor->sequencer);
+
         networkAudio = std::make_unique<MetroNetworkAudio>();
         networkAudio->setSourceLabels (NetworkAudioLabels::load());
         networkAudio->start();
@@ -527,10 +530,11 @@ private:
 
     void showMidiHub()
     {
-        if (controlSurface == nullptr || midiRouter == nullptr || networkMidiManager == nullptr)
+        if (controlSurface == nullptr || midiRouter == nullptr || networkMidiManager == nullptr || processor == nullptr)
             return;
 
         MidiHubHost h { deviceManager, *controlSurface, *midiRouter, *networkMidiManager,
+                        processor->abletonLink, processor->sequencer,
                         [this] (const juce::String& id) { return registeredMidiInputIds.contains (id); },
                         [this] (const juce::String& id) { returnMidiInputToHost (id); },
                         [this] (const juce::String& id) { releaseMidiInputFromHost (id); },
