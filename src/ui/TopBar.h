@@ -160,13 +160,13 @@ public:
         // Slider captions
         auto caption = [&] (const juce::Rectangle<int>& r, const juce::String& label, const juce::String& value)
         {
-            auto text = r.withTrimmedRight (knobRect (r).getWidth() + juce::roundToInt (4.0f * s));
-            g.setColour (t.foreground.withAlpha (0.55f));
-            g.setFont (juce::Font (juce::FontOptions (9.5f * s)));
-            g.drawText (label, text.withHeight (text.getHeight() / 2), juce::Justification::bottomLeft, false);
+            auto text = r.withTrimmedRight (knobRect (r).getWidth() + juce::roundToInt (6.0f * s));
+            g.setColour (t.foreground.withAlpha (0.75f));
+            g.setFont (juce::Font (juce::FontOptions (13.0f * s, juce::Font::bold)));
+            g.drawText (label, text.withHeight (text.getHeight() / 2 + juce::roundToInt (2.0f * s)), juce::Justification::bottomRight, false);
             g.setColour (t.foreground);
-            g.setFont (juce::Font (juce::FontOptions (11.0f * s)));
-            g.drawText (value, text.withTrimmedTop (text.getHeight() / 2), juce::Justification::topLeft, false);
+            g.setFont (juce::Font (juce::FontOptions (14.0f * s)));
+            g.drawText (value, text.withTrimmedTop (text.getHeight() / 2 + juce::roundToInt (2.0f * s)), juce::Justification::topRight, false);
         };
         const double pv = pitchSlider.getValue(), vv = volumeSlider.getValue();
         caption (slots.pitch,  "PITCH", (pv >= 0.0 ? "+" : "") + juce::String ((int) std::round (pv)) + " st");
