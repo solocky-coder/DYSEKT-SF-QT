@@ -18,7 +18,7 @@
 //    grainMs    5..500 grain length
 //    density    1..100 grains per second, per voice
 //    tuneSemis  -24..24
-//    spread     0..1   random pitch scatter per grain (0..+-1 semitone... see kMaxSpreadCents)
+//    spread     0..1   random pitch scatter per grain (curve: spread^2 * kMaxSpreadCents, so the low end is fine-grained)
 //    shape      0..1   grain window: 0 = smooth (Hann), 1 = nearly rectangular (hard edges)
 //    stereo     0..1   random pan per grain
 //    volumeDb, pan, attackMs, releaseMs   (note envelope)
@@ -30,7 +30,7 @@ class GranularPlayer
 {
 public:
     static constexpr int   kMaxVoices         = 16;
-    static constexpr int   kMaxGrainsPerVoice = 48;
+    static constexpr int   kMaxGrainsPerVoice = 96;
     static constexpr float kMaxSpreadCents    = 1200.0f;
 
     struct Params
@@ -95,6 +95,7 @@ public:
         v->note     = note;
         v->velocity = juce::jlimit (0.0f, 1.0f, velocity01);
         v->spawnAcc = 1.0e9;      // spawn the first grain right away
+        v->spawnThresh = 1.0;
         v->envState = Voice::Attack;
     }
 
@@ -217,11 +218,13 @@ public:
                 }
 
                 // ── spawn ──
+                // grains are spawned at slightly irregular intervals (+-25%, same average rate): perfectly even
+                // spawning makes a pitched buzz at the density rate and deep amplitude ripple when overlap is low
                 v.spawnAcc += 1.0;
-                if (v.spawnAcc >= spawnEvery)
+                if (v.spawnAcc >= v.spawnThresh)
                 {
-                    v.spawnAcc -= spawnEvery;
-                    if (v.spawnAcc > spawnEvery) v.spawnAcc = 0;
+                    v.spawnAcc = 0.0;
+                    v.spawnThresh = spawnEvery * (0.75 + 0.5 * (double) rand01());
                     spawnGrain (v, srcN, position, jitter, grainLen, noteRatio * rateRatio, spread, stereo);
                 }
 
@@ -237,8 +240,17 @@ public:
                     const int    i1   = i0 + 1;
                     if (i0 < 0 || i1 >= srcN) { g.active = false; continue; }
 
-                    const float sL = srcL[i0] + frac * (srcL[i1] - srcL[i0]);
-                    const float sR = srcR[i0] + frac * (srcR[i1] - srcR[i0]);
+                    // 4-point cubic (Catmull-Rom): much less harsh than linear when grains are pitched up
+                    const int im = juce::jmax (0, i0 - 1), i2 = juce::jmin (srcN - 1, i0 + 2);
+                    auto cubic = [frac] (float y0, float y1, float y2, float y3)
+                    {
+                        const float c1 = 0.5f * (y2 - y0);
+                        const float c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
+                        const float c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+                        return ((c3 * frac + c2) * frac + c1) * frac + y1;
+                    };
+                    const float sL = cubic (srcL[im], srcL[i0], srcL[i1], srcL[i2]);
+                    const float sR = (srcR == srcL) ? sL : cubic (srcR[im], srcR[i0], srcR[i1], srcR[i2]);
 
                     const float t = (float) g.age / (float) g.length;
                     const float w = customWin ? lutAt (t) : windowAt (t, tukeyAlpha);
@@ -297,7 +309,7 @@ private:
         int    note = 60, age = 0;
         float  velocity = 1.0f, env = 0.0f;
         EnvState envState = Attack;
-        double spawnAcc = 0.0;
+        double spawnAcc = 0.0, spawnThresh = 1.0;
         int    nextGrain = 0;
         std::array<Grain, kMaxGrainsPerVoice> grains {};
     };
@@ -347,7 +359,7 @@ private:
 
         const float jit = (rand01() * 2.0f - 1.0f) * jitter;
         const float p   = juce::jlimit (0.0f, 1.0f, position + jit);
-        const float cents = (rand01() * 2.0f - 1.0f) * spread * kMaxSpreadCents;
+        const float cents = (rand01() * 2.0f - 1.0f) * spread * spread * kMaxSpreadCents;
         const double inc = ratio * std::pow (2.0, (double) cents / 1200.0);
 
         // make sure the grain can play to its end inside the source
