@@ -9,6 +9,7 @@ struct GranularPreset
     juce::String name;
     float jitter = 0.05f, grainMs = 80.0f, density = 20.0f, tune = 0.0f, spread = 0.0f, stereo = 0.3f;
     float attackMs = 10.0f, releaseMs = 250.0f;
+    float scan = 0.0f;
     float wx[3] { 0.4f, 0.5f, 0.6f };
     float wy[3] { 1.0f, 1.0f, 1.0f };
 };
@@ -39,6 +40,8 @@ namespace granular_presets
         v.push_back (mk ("Pluck Machine", 0.05f,  60, 30, 0,   0.0f, 0.3f,   2, 150, { 0.03f, 0.15f, 0.5f }, { 1.0f, 0.6f, 0.15f }));
         v.push_back (mk ("Shimmer",       0.20f,  90, 50, 12,  0.3f, 0.8f, 120, 1200, smoothX, smoothY));
         v.push_back (mk ("Sub Drone",     0.05f, 300, 15, -12, 0.1f, 0.6f, 500, 3000, smoothX, smoothY));
+        auto set = [&v] (const char* n, float sc) { for (auto& p : v) if (p.name == n) p.scan = sc; };
+        set ("Smooth Cloud", 0.25f);  set ("Reverse Swell", -0.5f);  set ("Shimmer", 0.15f);  set ("Dust", 0.1f);
         return v;
     }
 
@@ -64,6 +67,7 @@ namespace granular_presets
                 p.stereo   = (float) e->getDoubleAttribute ("stereo",  p.stereo);
                 p.attackMs = (float) e->getDoubleAttribute ("attackMs",  p.attackMs);
                 p.releaseMs = (float) e->getDoubleAttribute ("releaseMs", p.releaseMs);
+                p.scan      = (float) e->getDoubleAttribute ("scan", 0.0);
                 for (int i = 0; i < 3; ++i)
                 {
                     p.wx[i] = (float) e->getDoubleAttribute ("wx" + juce::String (i), p.wx[i]);
@@ -91,6 +95,7 @@ namespace granular_presets
             e->setAttribute ("density", p.density); e->setAttribute ("tune", p.tune);
             e->setAttribute ("spread", p.spread);   e->setAttribute ("stereo", p.stereo);
             e->setAttribute ("attackMs", p.attackMs); e->setAttribute ("releaseMs", p.releaseMs);
+            e->setAttribute ("scan", p.scan);
             for (int i = 0; i < 3; ++i)
             {
                 e->setAttribute ("wx" + juce::String (i), p.wx[i]);

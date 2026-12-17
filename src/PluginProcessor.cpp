@@ -5749,6 +5749,7 @@ void XivaProcessor::saveGranularState()
     auto& p = granular.params;
     node.setProperty ("position",  p.position.load(),  nullptr);
     node.setProperty ("jitter",    p.jitter.load(),    nullptr);
+    node.setProperty ("scan",      p.scan.load(),      nullptr);
     node.setProperty ("grainMs",   p.grainMs.load(),   nullptr);
     node.setProperty ("density",   p.density.load(),   nullptr);
     node.setProperty ("tune",      p.tuneSemis.load(), nullptr);
@@ -5776,7 +5777,7 @@ void XivaProcessor::loadGranularState()
     if (! node.isValid()) return;
     auto& p = granular.params;
     auto f = [&] (const char* k, std::atomic<float>& a) { if (node.hasProperty (k)) a.store ((float) (double) node[k]); };
-    f ("position", p.position); f ("jitter", p.jitter); f ("grainMs", p.grainMs); f ("density", p.density);
+    f ("position", p.position); f ("scan", p.scan); f ("jitter", p.jitter); f ("grainMs", p.grainMs); f ("density", p.density);
     f ("tune", p.tuneSemis); f ("spread", p.spread); f ("shape", p.shape); f ("stereo", p.stereo);
     f ("volumeDb", p.volumeDb); f ("pan", p.pan); f ("attackMs", p.attackMs); f ("releaseMs", p.releaseMs);
     for (int i = 0; i < 3; ++i)

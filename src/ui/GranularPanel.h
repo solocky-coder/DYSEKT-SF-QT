@@ -235,6 +235,7 @@ public:
             addAndMakeVisible (*knobs[(size_t) idx]);
         };
         add (kPosition, "POSITION", g.position,  0.0, 1.0,    0.25, "",     2);
+        add (kScan,     "SCAN",     g.scan,      -2.0, 2.0,   0.0,  " x",   2, -1.0, true);
         add (kJitter,   "JITTER",   g.jitter,    0.0, 1.0,    0.05, "",     2);
         add (kSize,     "SIZE",     g.grainMs,   5.0, 500.0,  80.0, " ms",  0, 0.4);
         add (kDensity,  "DENSITY",  g.density,   1.0, 100.0,  20.0, " /s",  1, 0.5);
@@ -347,11 +348,11 @@ public:
             presetBox.setBounds   (hr.removeFromRight (pw + 40));
         }
 
-        // knob cards: SOURCE (2) | GRAIN (6) | ENVELOPE / OUTPUT (4)
+        // knob cards: SOURCE (3) | GRAIN (6) | ENVELOPE / OUTPUT (4)
         knobCards.clear();
         const int titleH = 18;
         const int total = ctl.getWidth() - 2 * gap;
-        const int w1 = total * 2 / 12, w2 = total * 6 / 12, w3 = total - w1 - w2;
+        const int w1 = total * 3 / 13, w2 = total * 6 / 13, w3 = total - w1 - w2;
         auto place = [&] (const juce::String& title, int width, std::initializer_list<int> idx)
         {
             auto a = ctl.removeFromLeft (width);
@@ -363,7 +364,7 @@ public:
             int x = inner.getX();
             for (int i : idx) { knobs[(size_t) i]->setBounds (x, inner.getY(), cw, inner.getHeight()); x += cw; }
         };
-        place ("SOURCE",            w1, { kPosition, kJitter });
+        place ("SOURCE",            w1, { kPosition, kScan, kJitter });
         place ("GRAIN",             w2, { kSize, kDensity, kPitch, kSpread, kShape, kStereo });
         place ("ENVELOPE / OUTPUT", w3, { kAttack, kRelease, kVolume, kPan });
     }
@@ -431,7 +432,7 @@ public:
     }
 
 private:
-    enum { kPosition, kJitter, kSize, kDensity, kPitch, kSpread, kShape, kStereo, kAttack, kRelease, kVolume, kPan, kNumKnobs };
+    enum { kPosition, kScan, kJitter, kSize, kDensity, kPitch, kSpread, kShape, kStereo, kAttack, kRelease, kVolume, kPan, kNumKnobs };
     enum Drag { DragNone, DragPosition, DragKeys, DragShape };
     int shapeDragPoint = -1;
     int lastPresetId = 0;
@@ -778,7 +779,7 @@ private:
         GranularPreset g;
         g.name = name; g.jitter = p.jitter.load(); g.grainMs = p.grainMs.load(); g.density = p.density.load();
         g.tune = p.tuneSemis.load(); g.spread = p.spread.load(); g.stereo = p.stereo.load();
-        g.attackMs = p.attackMs.load(); g.releaseMs = p.releaseMs.load();
+        g.attackMs = p.attackMs.load(); g.releaseMs = p.releaseMs.load(); g.scan = p.scan.load();
         for (int i = 0; i < 3; ++i) { g.wx[i] = p.winX[i].load(); g.wy[i] = p.winY[i].load(); }
         return g;
     }
@@ -788,7 +789,7 @@ private:
         auto& p = proc.granular.params;
         p.jitter.store (g.jitter);   p.grainMs.store (g.grainMs); p.density.store (g.density);
         p.tuneSemis.store (g.tune);  p.spread.store (g.spread);   p.stereo.store (g.stereo);
-        p.attackMs.store (g.attackMs); p.releaseMs.store (g.releaseMs);
+        p.attackMs.store (g.attackMs); p.releaseMs.store (g.releaseMs); p.scan.store (g.scan);
         for (int i = 0; i < 3; ++i) { p.winX[i].store (g.wx[i]); p.winY[i].store (g.wy[i]); }
         p.winCustom.store (true);
         p.winSerial.fetch_add (1u, std::memory_order_release);
@@ -845,7 +846,7 @@ private:
         bool match = same (cur.jitter, appliedPreset.jitter) && same (cur.grainMs, appliedPreset.grainMs)
                   && same (cur.density, appliedPreset.density) && same (cur.tune, appliedPreset.tune)
                   && same (cur.spread, appliedPreset.spread) && same (cur.stereo, appliedPreset.stereo)
-                  && same (cur.attackMs, appliedPreset.attackMs) && same (cur.releaseMs, appliedPreset.releaseMs);
+                  && same (cur.scan, appliedPreset.scan) && same (cur.attackMs, appliedPreset.attackMs) && same (cur.releaseMs, appliedPreset.releaseMs);
         for (int i = 0; i < 3 && match; ++i)
             match = same (cur.wx[i], appliedPreset.wx[i]) && same (cur.wy[i], appliedPreset.wy[i]);
         if (! match)

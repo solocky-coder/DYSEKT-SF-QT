@@ -14,6 +14,7 @@
 //
 //  Core controls (all atomic, safe to change while playing):
 //    position   0..1   where in the source grains start
+//    scan      -2..2   speed the read position moves through the source after note-on (1 = original speed, 0 = frozen)
 //    jitter     0..1   random scatter of that start position
 //    grainMs    5..500 grain length
 //    density    1..100 grains per second, per voice
@@ -36,6 +37,7 @@ public:
     struct Params
     {
         std::atomic<float> position   { 0.25f };
+        std::atomic<float> scan       { 0.0f };    // -2..2: read position travels through the source at this x real-time speed (0 = frozen)
         std::atomic<float> jitter     { 0.05f };
         std::atomic<float> grainMs    { 80.0f };
         std::atomic<float> density    { 20.0f };
@@ -166,6 +168,8 @@ public:
         const double rateRatio = sourceRate / sr;
 
         const float position  = params.position.load (std::memory_order_relaxed);
+        const float scan      = juce::jlimit (-2.0f, 2.0f, params.scan.load (std::memory_order_relaxed));
+        const double scanInc  = (double) scan * rateRatio / (double) juce::jmax (1, srcN);   // source fraction per output sample
         const float jitter    = params.jitter.load   (std::memory_order_relaxed);
         const float grainMs   = juce::jlimit (5.0f, 500.0f, params.grainMs.load (std::memory_order_relaxed));
         const float density   = juce::jlimit (1.0f, 100.0f, params.density.load (std::memory_order_relaxed));
@@ -218,6 +222,8 @@ public:
                 }
 
                 // ── spawn ──
+                if (scan != 0.0f) v.scanOff += scanInc; else v.scanOff = 0.0;
+
                 // grains are spawned at slightly irregular intervals (+-25%, same average rate): perfectly even
                 // spawning makes a pitched buzz at the density rate and deep amplitude ripple when overlap is low
                 v.spawnAcc += 1.0;
@@ -225,7 +231,14 @@ public:
                 {
                     v.spawnAcc = 0.0;
                     v.spawnThresh = spawnEvery * (0.75 + 0.5 * (double) rand01());
-                    spawnGrain (v, srcN, position, jitter, grainLen, noteRatio * rateRatio, spread, stereo);
+                    float posNow = position;
+                    if (scan != 0.0f)
+                    {
+                        double e = (double) position + v.scanOff;
+                        e -= std::floor (e);                 // wrap around the source
+                        posNow = (float) e;
+                    }
+                    spawnGrain (v, srcN, posNow, jitter, grainLen, noteRatio * rateRatio, spread, stereo);
                 }
 
                 // ── mix grains ──
@@ -310,6 +323,7 @@ private:
         float  velocity = 1.0f, env = 0.0f;
         EnvState envState = Attack;
         double spawnAcc = 0.0, spawnThresh = 1.0;
+        double scanOff = 0.0;     // source-fraction travelled since note-on
         int    nextGrain = 0;
         std::array<Grain, kMaxGrainsPerVoice> grains {};
     };
