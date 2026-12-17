@@ -306,6 +306,9 @@ public:
         setUsingNativeTitleBar (false);  // use our themed title bar
         setLookAndFeel (&lnf);
         setResizable (true, true);
+        // below this the arranger's transport row (position, LINK, FLOAT, MIXER/ARRANGER/GLOBAL EQ, BPM, GRID) no
+        // longer fits and its controls overlap, so never let the window get smaller
+        setResizeLimits (kMinW, kMinH, 8192, 8192);
         setContentNonOwned (&content, true);
         content.onViewSelected = [this] (SlotWindowContent::Content selected)
         {
@@ -379,6 +382,20 @@ public:
     /** Fired when the user uses the in-window Mixer / Arranger switcher. */
     std::function<void (SlotWindowContent::Content)> onViewSelected;
 
+    /** Called by JUCE when the window moves or resizes, including when it lands on a monitor with a different
+        scale: if that left it smaller than the minimum, put it back to a usable size around its centre. */
+    void movedOrResized() override
+    {
+        juce::DocumentWindow::movedOrResized();
+        if (isVisible() && ! fixingSize && (getWidth() < kMinW || getHeight() < kMinH))
+        {
+            fixingSize = true;
+            const auto c = getBounds().getCentre();
+            setBounds (juce::Rectangle<int> (juce::jmax (getWidth(), kMinW), juce::jmax (getHeight(), kMinH)).withCentre (c));
+            fixingSize = false;
+        }
+    }
+
     //==========================================================================
     /** Native X button — hide rather than delete. */
     void closeButtonPressed() override
@@ -389,13 +406,25 @@ public:
     }
 
 private:
+    static constexpr int kMinW = 980, kMinH = 560;
+
     void showWindow()
     {
         WindowMenuBar::style (*this);
+        // a window dragged to a monitor with another DPI scale can come back tiny: restore a usable size,
+        // centred on the screen it is on now
+        if (getWidth() < kMinW || getHeight() < kMinH)
+        {
+            const auto area = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds())->userArea;
+            const int w = juce::jmin (1180, area.getWidth()  - 40);
+            const int h = juce::jmin (680,  area.getHeight() - 40);
+            setBounds (juce::Rectangle<int> (w, h).withCentre (area.getCentre()));
+        }
         setVisible (true);
         toFront (true);
     }
 
+    bool fixingSize = false;
     SlotWindowContent content;
 
     // This window is a separate top-level window, and PluginEditor's
