@@ -2805,7 +2805,9 @@ private:
             }
         }
         g.restoreState();
-        const auto vp = miniViewportBounds();
+        // inset 1.5 px so the outline's left side is not lost against the neighbouring column when the view
+        // is at bar 1 (the box starts exactly on the grid's left edge there)
+        const auto vp = miniViewportBounds().withTrimmedLeft (1.5f).withTrimmedRight (1.0f);
         g.setColour (theme.accent.withAlpha (0.16f));
         xivaSharp::fill (g, vp, 2.0f);
         g.setColour (theme.accent);
