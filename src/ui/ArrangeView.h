@@ -2707,7 +2707,7 @@ private:
             xivaSharp::draw (g, r.expanded (framePad).toFloat().reduced (0.5f), 4.0f, 1.0f);
         };
         auto quantizeGroup = quantizeButtons[0].getBounds().getUnion (quantizeButtons[kNumQuantizeOptions - 1].getBounds());
-        auto editGroup     = arrangerButtons[0].getBounds().getUnion (miniArrangerToggleButton.getBounds());
+        auto editGroup     = arrangerButtons[0].getBounds().getUnion (arrangerButtons[kNumArrangeTools - 1].getBounds());
         if (dockedToolbarNarrow())
         {
             // Three tight rows: one frame around the whole block
