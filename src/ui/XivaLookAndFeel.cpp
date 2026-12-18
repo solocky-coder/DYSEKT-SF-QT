@@ -64,8 +64,13 @@ XivaLookAndFeel::~XivaLookAndFeel()
     }
 }
 
+// Global readability boost: Barlow Condensed is narrow and reads small, so every
+// UI font made through makeFont/makeMonoFont is enlarged by this factor.
+static constexpr float kUiFontBoost = 1.2f;
+
 juce::Font XivaLookAndFeel::makeFont (float pointSize, bool bold)
 {
+    pointSize *= kUiFontBoost;
     // Font selection is unrelated to the flat/square shape-language collapse —
     // Metro still asks for native Segoe UI chrome; every other theme still
     // uses the embedded Barlow Condensed faces. Left exactly as it was.
@@ -85,10 +90,11 @@ juce::Font XivaLookAndFeel::makeFont (float pointSize, bool bold)
 
 juce::Font XivaLookAndFeel::makeMonoFont (float pointSize, bool bold)
 {
+    pointSize *= kUiFontBoost;
     auto tf = bold ? sMonoBoldTypeface : sMonoTypeface;
     if (tf != nullptr)
         return juce::Font (juce::FontOptions().withTypeface (tf).withPointHeight (pointSize));
-    return makeFont (pointSize, bold);
+    return makeFont (pointSize / kUiFontBoost, bold);
 }
 
 juce::Typeface::Ptr XivaLookAndFeel::getTypefaceForFont (const juce::Font& f)
