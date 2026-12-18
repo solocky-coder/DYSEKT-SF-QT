@@ -750,6 +750,10 @@ public:
     // MIDI-learned Start / End (FieldSliceStart / FieldTrimOut) while the Add Zone trim window is open: the same two
     // learned controls that move the Slicer's slice bounds / trim markers drive the window's markers instead.
     // Index 0 = start, 1 = end. Written by the audio thread, drained by MultisamplerEditor's 30 Hz poller.
+    /** MIDI-learned control -> Granular parameter (field = GranularLearnField as int). norm is 0..1 for an
+        absolute control, or a relative step for an encoder. Safe from the audio thread (atomics only). */
+    void applyGranularLearn (int field, float norm, bool relative) noexcept;
+
     std::atomic<float> trimOverlayCcAbs[2]      { { 0.0f }, { 1.0f } };
     std::atomic<int>   trimOverlayCcAbsSerial[2] { { 0 }, { 0 } };
     std::atomic<int>   trimOverlayCcRelSteps[2]  { { 0 }, { 0 } };   // pending relative steps, x1000

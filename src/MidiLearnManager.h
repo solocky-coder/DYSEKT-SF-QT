@@ -34,7 +34,7 @@
 // bug a hardcoded literal caused previously (a stale count silently left
 // newly-added fields with no slot at all) — see the METRO-UI Multisampler
 // Implementation Plan's incident writeup for Fix #1.
-static constexpr int kMidiLearnNumSlots = kMidiLearnSlotCount;
+static constexpr int kMidiLearnNumSlots = kGranularSlotCount;
 
 class MidiLearnManager
 {

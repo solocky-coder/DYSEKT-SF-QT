@@ -78,6 +78,8 @@ namespace grain_ui
         }
 
         std::function<void()> onChange;
+        std::function<void()> onRightClick;
+        void setArmed (bool a) { if (a != armed) { armed = a; repaint(); } }
 
         double getValue() const noexcept { return value; }
         void setValue (double v, bool notify)
@@ -97,9 +99,9 @@ namespace grain_ui
             const int labelH = juce::jlimit (12, 20, b.getHeight() / 7);
             const int valueH = labelH + 2;
 
-            g.setColour (dim());
+            g.setColour (armed ? juce::Colour (0xffff5a3c) : dim());
             g.setFont (caps ((float) labelH * 0.92f));
-            g.drawText (label, b.removeFromTop (labelH), juce::Justification::centred);
+            g.drawText (armed ? juce::String ("LEARN") : label, b.removeFromTop (labelH), juce::Justification::centred);
 
             auto valueArea = b.removeFromBottom (valueH);
             g.setColour (dragging || hover ? juce::Colour (0xffffc95a) : amber());
@@ -147,6 +149,7 @@ namespace grain_ui
         void mouseExit  (const juce::MouseEvent&) override { hover = false; repaint(); }
         void mouseDown (const juce::MouseEvent& e) override
         {
+            if (e.mods.isPopupMenu()) { if (onRightClick) onRightClick(); return; }
             dragging = true; dragStartNorm = range.convertTo0to1 (value); dragStartY = e.y; repaint();
         }
         void mouseDrag (const juce::MouseEvent& e) override
@@ -176,7 +179,7 @@ namespace grain_ui
         double def, value = 0.0, dragStartNorm = 0.0;
         juce::String unit;
         int dp = 2, dragStartY = 0;
-        bool centred = false, dragging = false, hover = false;
+        bool centred = false, dragging = false, hover = false, armed = false;
     };
 }
 
@@ -232,6 +235,20 @@ public:
             {
                 if (idx == kShape) applyShapeKnob();
                 repaint (waveCard); repaint (shapeCard);
+            };
+            knobs[(size_t) idx]->onRightClick = [this, idx]
+            {
+                const int slot = granularSlotFor ((GranularLearnField) idx);
+                juce::PopupMenu m;
+                m.addItem (1, "MIDI Learn");
+                m.addItem (2, "Clear MIDI mapping");
+                m.addItem (3, "Cancel learn");
+                m.showMenuAsync (juce::PopupMenu::Options(), [this, slot] (int r)
+                {
+                    if (r == 1) proc.midiLearn.armLearn (slot);
+                    else if (r == 2) proc.midiLearn.clearMapping (slot);
+                    else if (r == 3) proc.midiLearn.cancelLearn();
+                });
             };
             addAndMakeVisible (*knobs[(size_t) idx]);
         };
@@ -952,6 +969,14 @@ private:
 
         for (auto& k : knobs)
             if (! k->isDragging()) k->syncFromTarget();      // follow state loads / MIDI learn
+        {
+            const int armedSlot = proc.midiLearn.getArmedSlot();
+            for (int i = 0; i < kNumKnobs; ++i)
+                knobs[(size_t) i]->setArmed (armedSlot >= 0 && armedSlot == granularSlotFor ((GranularLearnField) i));
+            const float sh = proc.granular.params.shape.load();
+            if (sh != lastShape && ! knobs[(size_t) kShape]->isDragging())
+                { lastShape = sh; applyShapeKnob(); }
+        }
         updatePresetBoxState();
         slicerPill.setToggled (proc.granularSourceMode == 1);
         const auto chLabel = "CH " + juce::String (proc.granularChannel.load());
@@ -963,6 +988,7 @@ private:
     }
 
     XivaProcessor& proc;
+    float lastShape = -1.0f;
     grain_ui::Pill loadPill, slicerPill, channelPill;
     juce::ComboBox presetBox;
     bool havePresetApplied = false;

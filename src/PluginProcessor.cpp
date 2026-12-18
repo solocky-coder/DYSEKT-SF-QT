@@ -1989,6 +1989,32 @@ static inline void atomicAddFloat (std::atomic<float>& target, float delta) noex
 //  feature (MultisamplerEditor calls it when the overlay closes).
 // =============================================================================
 
+void XivaProcessor::applyGranularLearn (int field, float norm, bool relative) noexcept
+{
+    struct R { double lo, hi, skewMid; };
+    // Same ranges as the Granular panel's knobs (GranularPanel.h), in GranularLearnField order.
+    static const R ranges[(size_t) GranularLearnField::kCount] = {
+        { 0.0, 1.0, -1.0 }, { -2.0, 2.0, -1.0 }, { 0.0, 1.0, -1.0 }, { 5.0, 500.0, 0.4 }, { 1.0, 100.0, 0.5 },
+        { -24.0, 24.0, -1.0 }, { 0.0, 1.0, -1.0 }, { 0.0, 1.0, -1.0 }, { 0.0, 1.0, -1.0 },
+        { 0.0, 2000.0, 0.35 }, { 5.0, 5000.0, 0.35 }, { -60.0, 12.0, -1.0 }, { -1.0, 1.0, -1.0 } };
+    auto& P = granular.params;
+    std::atomic<float>* const targets[(size_t) GranularLearnField::kCount] = {
+        &P.position, &P.scan, &P.jitter, &P.grainMs, &P.density, &P.tuneSemis, &P.spread, &P.shape, &P.stereo,
+        &P.attackMs, &P.releaseMs, &P.volumeDb, &P.pan };
+    if (field < 0 || field >= (int) GranularLearnField::kCount) return;
+
+    const R& r = ranges[(size_t) field];
+    juce::NormalisableRange<double> nr (r.lo, r.hi);
+    if (r.skewMid > 0.0) nr.setSkewForCentre (r.lo + (r.hi - r.lo) * r.skewMid);
+
+    double n;
+    if (relative)
+        n = juce::jlimit (0.0, 1.0, nr.convertTo0to1 ((double) targets[(size_t) field]->load (std::memory_order_relaxed)) + (double) norm * 0.01);
+    else
+        n = juce::jlimit (0.0, 1.0, (double) norm);
+    targets[(size_t) field]->store ((float) nr.convertFrom0to1 (n), std::memory_order_relaxed);
+}
+
 void XivaProcessor::applyTrimAuditionNote (int note, bool on)
 {
     if (on)
@@ -2126,6 +2152,33 @@ void XivaProcessor::processMidi (const juce::MidiBuffer& midi)
                                      outFieldId, outNorm, outIsRelative))
             {
                 const int sel = sliceManager.selectedSlice.load (std::memory_order_relaxed);
+
+                // ── Granular player ───────────────────────────────────────────────────────────────────────
+                // Its own learn slots always drive it. While the GRAIN tab is open, the common learned controls
+                // (Volume, Pan, Pitch/Transpose/Tune, Attack, Release, Start, End) drive it too, so one learn works
+                // for every player; the other players are left alone while it is on screen.
+                {
+                    int gField = -1;
+                    if (isGranularMidiLearnSlot (outFieldId))
+                        gField = outFieldId - kGranularSlotBase;
+                    else if (activeUiTab.load (std::memory_order_relaxed) == 3)
+                    {
+                        using G = GranularLearnField;
+                        auto ms = [] (MultisamplerZoneField f) { return midiLearnSlotFor (f); };
+                        if      (outFieldId == FieldSliceStart)                                     gField = (int) G::position;
+                        else if (outFieldId == FieldSliceEnd || outFieldId == FieldTrimOut)         gField = (int) G::jitter;
+                        else if (outFieldId == FieldVolume  || outFieldId == FieldSfzVol  || outFieldId == ms (MultisamplerZoneField::gain))    gField = (int) G::volume;
+                        else if (outFieldId == FieldPan     || outFieldId == FieldSfzPan  || outFieldId == ms (MultisamplerZoneField::pan))     gField = (int) G::pan;
+                        else if (outFieldId == FieldPitch   || outFieldId == FieldSfzTranspose || outFieldId == ms (MultisamplerZoneField::tune)) gField = (int) G::pitch;
+                        else if (outFieldId == FieldAttack  || outFieldId == FieldSfzAttack  || outFieldId == ms (MultisamplerZoneField::attack))  gField = (int) G::attack;
+                        else if (outFieldId == FieldRelease || outFieldId == FieldSfzRelease || outFieldId == ms (MultisamplerZoneField::release)) gField = (int) G::release;
+                    }
+                    if (gField >= 0)
+                    {
+                        applyGranularLearn (gField, outNorm, outIsRelative);
+                        continue;
+                    }
+                }
 
                 // ── Add Zone trim window open: the learned Start / End controls move ITS markers ──────────
                 // (one learn gesture for every start / end marker in the app)

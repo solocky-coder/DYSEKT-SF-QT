@@ -101,3 +101,21 @@ constexpr bool isMultisamplerMidiLearnSlot (int slot) noexcept
 {
     return slot >= kMidiLearnSlotBase && slot < kMidiLearnSlotCount;
 }
+
+// =============================================================================
+//  Granular player — its own slot range, appended after the Multisampler's so every existing slot keeps its number
+//  (saved MIDI Learn state is count-prefixed, so older projects load unchanged).
+// =============================================================================
+enum class GranularLearnField
+{
+    position, scan, jitter, size, density, pitch, spread, shape, stereo, attack, release, volume, pan,
+    kCount
+};
+
+static constexpr int kGranularSlotBase = kMidiLearnSlotCount;
+constexpr int granularSlotFor (GranularLearnField f) noexcept { return kGranularSlotBase + static_cast<int> (f); }
+constexpr int kGranularSlotCount = kGranularSlotBase + static_cast<int> (GranularLearnField::kCount);
+constexpr bool isGranularMidiLearnSlot (int slot) noexcept
+{
+    return slot >= kGranularSlotBase && slot < kGranularSlotCount;
+}
