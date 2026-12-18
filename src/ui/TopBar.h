@@ -29,7 +29,7 @@ public:
 
     struct Slots
     {
-        juce::Rectangle<int> title, transport, bpm, position, link, pitch, volume, buttons;
+        juce::Rectangle<int> title, transport, bpm, position, link, locators, pitch, volume, buttons;
         float scale = 1.0f;
     };
 
@@ -64,6 +64,15 @@ public:
         addAndMakeVisible (linkButton);
 #endif
 
+        for (auto* f : { &leftLocatorLabel, &rightLocatorLabel })
+        {
+            f->setEditable (true, true, false);
+            f->setJustificationType (juce::Justification::centred);
+            f->setTooltip (juce::String::fromUTF8 ("Loop locator \xe2\x80\x94 click to type bars.beats.ticks"));
+            f->onTextChange = [this] { applyLocatorEdit(); };
+            addChildComponent (*f);   // shown by resized() once there is room
+        }
+
         startTimerHz (10);
         timerCallback();
     }
@@ -79,7 +88,7 @@ public:
     static Slots computeSlots (juce::Rectangle<int> bounds, float sf)
     {
         // Never wider than the bar allows: shrink everything if the window is narrow.
-        const float s = juce::jmin (sf, (float) bounds.getWidth() / 1070.0f);
+        const float s = juce::jmin (sf, (float) bounds.getWidth() / 1146.0f);   // +76: return-to-start and step-back buttons
         auto u = [s] (float v) { return juce::roundToInt (v * s); };
 
         Slots out;
@@ -99,11 +108,15 @@ public:
         row.removeFromRight (u (14.0f));
         out.title     = row.removeFromLeft (u (130.0f));
         row.removeFromLeft (u (8.0f));
-        out.transport = centred (row.removeFromLeft (u (190.0f)), u (36.0f));
+        out.transport = centred (row.removeFromLeft (u (266.0f)), u (36.0f));
         row.removeFromLeft (u (10.0f));
         out.bpm       = centred (row.removeFromLeft (u (76.0f)), u (34.0f));
         out.position  = centred (row.removeFromLeft (u (84.0f)), u (34.0f));
         out.link      = centred (row.removeFromLeft (u (60.0f)), u (34.0f));
+        // L/R loop locators live in the free space that is left; hidden if the window is too narrow.
+        row.removeFromLeft (u (14.0f));
+        if (row.getWidth() >= u (216.0f))
+            out.locators = centred (row.removeFromLeft (u (216.0f)), u (34.0f));
         return out;
     }
 
@@ -114,6 +127,18 @@ public:
         pitchSlider .setBounds (knobRect (sl.pitch));
         volumeSlider.setBounds (knobRect (sl.volume));
         linkButton  .setBounds (sl.link);
+
+        const auto lr = locatorRects (sl.locators, sl.scale);
+        leftLocatorLabel .setBounds (lr.lField);
+        rightLocatorLabel.setBounds (lr.rField);
+        const bool showLocators = ! sl.locators.isEmpty();
+        for (auto* f : { &leftLocatorLabel, &rightLocatorLabel })
+        {
+            f->setVisible (showLocators);
+            f->setFont (XivaLookAndFeel::makeMonoFont (12.0f * sl.scale));
+            f->setColour (juce::Label::textColourId,       getTheme().foreground);
+            f->setColour (juce::Label::backgroundColourId, juce::Colours::white.withAlpha (0.06f));
+        }
     }
 
     void paint (juce::Graphics& g) override
@@ -143,7 +168,9 @@ public:
         // Transport pill: one rounded capsule behind the transport buttons and the readouts.
         {
             const int padX = juce::roundToInt (6.0f * s);
-            auto pill = slots.transport.getUnion (slots.link).expanded (padX, juce::roundToInt (4.0f * s));
+            auto pill = slots.transport.getUnion (slots.link);
+            if (! slots.locators.isEmpty()) pill = pill.getUnion (slots.locators);
+            pill = pill.expanded (padX, juce::roundToInt (4.0f * s));
             pill = pill.constrainedWithin (getLocalBounds().reduced (0, 2));
             g.setColour (t.button);
             xivaSharp::fill (g, pill.toFloat(), pill.getHeight() * 0.5f);
@@ -168,6 +195,16 @@ public:
             g.drawText (value, r.withTrimmedTop (r.getHeight() / 2), juce::Justification::topLeft, false);
         };
         readout (slots.position, "POSITION", posText, t.foreground);
+
+        // Loop locator captions (the editable fields themselves are child components)
+        if (! slots.locators.isEmpty())
+        {
+            const auto lr = locatorRects (slots.locators, s);
+            g.setColour (t.foreground.withAlpha (0.55f));
+            g.setFont (juce::Font (juce::FontOptions (10.0f * s)));
+            g.drawText ("L", lr.lCap, juce::Justification::centred, false);
+            g.drawText ("R", lr.rCap, juce::Justification::centred, false);
+        }
 
         // Slider captions
         auto caption = [&] (const juce::Rectangle<int>& r, const juce::String& label, const juce::String& value)
@@ -195,6 +232,47 @@ private:
 
     float scaleForHeight() const noexcept { return (float) getHeight() / (float) kDesignHeight; }
 
+    // ── L/R loop locators (same bars.beats.ticks fields as the arranger's transport) ──
+    struct LocatorRects { juce::Rectangle<int> lCap, lField, rCap, rField; };
+    static LocatorRects locatorRects (juce::Rectangle<int> slot, float s)
+    {
+        auto u = [s] (float v) { return juce::roundToInt (v * s); };
+        LocatorRects r;
+        r.lCap   = slot.removeFromLeft (u (14.0f));
+        r.lField = slot.removeFromLeft (u (90.0f));
+        slot.removeFromLeft (u (8.0f));
+        r.rCap   = slot.removeFromLeft (u (14.0f));
+        r.rField = slot.removeFromLeft (u (90.0f));
+        return r;
+    }
+
+    static juce::String formatLocator (int64_t tick)
+    {
+        const int64_t ppq = MidiClip::kPPQ;
+        const int64_t t   = juce::jmax<int64_t> (0, tick);
+        return juce::String ((int) (t / (ppq * 4)) + 1).paddedLeft ('0', 3) + "."
+             + juce::String ((int) ((t / ppq) % 4) + 1).paddedLeft ('0', 2) + "."
+             + juce::String ((int) (t % ppq)).paddedLeft ('0', 3);
+    }
+
+    /** "bar.beat.tick" -> ticks, or -1 if it isn't one. */
+    static int64_t parseLocator (const juce::String& text)
+    {
+        const auto parts = juce::StringArray::fromTokens (text.trim().removeCharacters ("LRlr "), ".", "");
+        if (parts.size() != 3) return -1;
+        const int bar = parts[0].getIntValue(), beat = parts[1].getIntValue(), tick = parts[2].getIntValue();
+        if (bar < 1 || beat < 1 || beat > 4 || tick < 0 || tick >= MidiClip::kPPQ) return -1;
+        return ((int64_t) (bar - 1) * 4 + (beat - 1)) * MidiClip::kPPQ + tick;
+    }
+
+    void applyLocatorEdit()
+    {
+        const auto l = parseLocator (leftLocatorLabel.getText());
+        const auto r = parseLocator (rightLocatorLabel.getText());
+        if (l < 0 || r < 0) return;   // not a position: the timer puts the real value back
+        engine.setLoopRange (l, juce::jmax<int64_t> (r, l + (int64_t) MidiClip::kPPQ));
+    }
+
     void timerCallback() override
     {
         const auto txt = juce::String (engine.getBpm(), 1);
@@ -215,6 +293,17 @@ private:
         const auto lbl = pc > 0 ? "LINK " + juce::String (pc) : juce::String ("LINK");
         if (linkButton.getButtonText() != lbl) linkButton.setButtonText (lbl);
         if (linkButton.getToggleState() != linkOn) linkButton.setToggleState (linkOn, juce::dontSendNotification);
+        if (! leftLocatorLabel.isBeingEdited())
+        {
+            const auto lt = formatLocator (engine.getLoopStartTick());
+            if (leftLocatorLabel.getText() != lt) leftLocatorLabel.setText (lt, juce::dontSendNotification);
+        }
+        if (! rightLocatorLabel.isBeingEdited())
+        {
+            const auto rt = formatLocator (engine.getLoopEndTick());
+            if (rightLocatorLabel.getText() != rt) rightLocatorLabel.setText (rt, juce::dontSendNotification);
+        }
+
         if (txt != bpmText || pos != posText || lnk != linkText)
         { bpmText = txt; posText = pos; linkText = lnk; peers = pc; repaint(); }
     }
@@ -224,6 +313,7 @@ private:
 
     juce::Slider pitchSlider, volumeSlider;
     juce::TextButton linkButton { "LINK" };
+    juce::Label leftLocatorLabel, rightLocatorLabel;   // loop range, editable (bars.beats.ticks)
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> pitchAttach, volumeAttach;
 
     juce::String modeTitle { "Slicer" };

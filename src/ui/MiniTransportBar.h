@@ -25,6 +25,8 @@ public:
     {
         namespace M = xiva::bench;
 
+        toStartButton.configure (TransportIcons::Kind::ToStart, M::Accent::Purple, "Return to start");
+        backButton   .configure (TransportIcons::Kind::Back,    M::Accent::Yellow, "Step back one bar");
         stopButton  .configure (TransportIcons::Kind::Stop,   M::Accent::Orange,    "Stop");
         playButton  .configure (TransportIcons::Kind::Play,   M::Transport::Play,   "Play");
         recordButton.configure (TransportIcons::Kind::Record, M::Transport::Record, "Record");
@@ -39,6 +41,12 @@ public:
         loopButton  .setClickingTogglesState (true);
         metroButton .setClickingTogglesState (true);
 
+        toStartButton.onClick = [this] { engine.rewind(); };
+        backButton   .onClick = [this]
+        {
+            const auto barTicks = MidiClip::kPPQ * 4;
+            engine.seekToTick (juce::jmax<int64_t> (0, engine.getPlayheadTick() - barTicks));
+        };
         stopButton  .onClick       = [this] { engine.stop(); };
         playButton  .onClick       = [this] { engine.togglePlayPause(); };
         recordButton.onStateChange = [this] { engine.setRecording (recordButton.getToggleState()); };
@@ -47,7 +55,7 @@ public:
         recordButton.addMouseListener (this, false);
         metroButton .addMouseListener (this, false);
 
-        for (auto* b : { &stopButton, &playButton, &recordButton, &loopButton, &metroButton })
+        for (auto* b : { &toStartButton, &backButton, &stopButton, &playButton, &recordButton, &loopButton, &metroButton })
         {
             b->setWantsKeyboardFocus (false);   // keep Space/keys going to the editor
             addAndMakeVisible (*b);
@@ -85,9 +93,9 @@ public:
         const int   gap = juce::roundToInt (2 * sf);
 
         auto r = getLocalBounds().reduced (pad);
-        const int btnW = r.getWidth() / 5;
+        const int btnW = r.getWidth() / 7;
 
-        for (auto* b : { &stopButton, &playButton, &recordButton, &loopButton, &metroButton })
+        for (auto* b : { &toStartButton, &backButton, &stopButton, &playButton, &recordButton, &loopButton, &metroButton })
             b->setBounds (r.removeFromLeft (btnW).withTrimmedRight (gap));
         // (any 1-3 px of rounding remainder simply stays as right-hand padding)
     }
@@ -108,7 +116,7 @@ private:
 
     SequencerEngine& engine;
 
-    TransportIconButton stopButton, playButton, recordButton, loopButton, metroButton;
+    TransportIconButton toStartButton, backButton, stopButton, playButton, recordButton, loopButton, metroButton;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MiniTransportBar)
 };
