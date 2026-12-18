@@ -157,7 +157,8 @@ public:
             float v = bpmLabel.getText().getFloatValue();
             if (v >= 20.f && v <= 999.f) engine.setBpm (v);
         };
-        addAndMakeVisible (bpmLabel);
+        // Tempo isn't shown in the piano roll's transport row (it lives in the main window),
+        // so bpmLabel is deliberately not added as a child.
 
         // ── Grid snap — same item list FloatingTransportBar's gridCombo
         // uses (no "Free" entry there); kept here too, since dropping an
@@ -237,9 +238,13 @@ public:
     //==========================================================================
     void resized() override
     {
-        audioOffBtn.setBounds (getLocalBounds().withSizeKeepingCentre (240, juce::jmax (1, getHeight() - 6)));
-        auto b = getLocalBounds().reduced (4, 0);
-        const int contentH = juce::jmax (1, b.getHeight() - 4);
+        // The bar paints a rounded card inset 2px with a 1px outline (see paint()). Keep every
+        // control inside that outline with a few px to spare, so none of them sit on the border.
+        constexpr int kCardInset = 8;      // left/right: card inset + outline + padding
+        constexpr int kVertPad   = 5;      // top/bottom: same
+        audioOffBtn.setBounds (getLocalBounds().withSizeKeepingCentre (240, juce::jmax (1, getHeight() - 2 * kVertPad)));
+        auto b = getLocalBounds().reduced (kCardInset, 0);
+        const int contentH = juce::jmax (1, b.getHeight() - 2 * kVertPad);
         const int contentY = (getHeight() - contentH) / 2;
         b.setY (contentY);
         b.setHeight (contentH);
@@ -247,7 +252,6 @@ public:
         const int transBtnW = 34;   // compact — 6 of these plus everything
                                      // else still needs to fit one 32px row
         const int floatW  = 46;
-        const int bpmW    = 56;
         const int snapW   = 58;
         const int posW    = 92;     // fits "NNN.NN.NNN" at 14pt mono
         // Width comes from the real font so the right locator is never cut to "005…".
@@ -274,7 +278,7 @@ public:
             b.removeFromLeft (gap * 3);
         }
 
-        // ── Far right: FLOAT -> LINK -> GRID -> BPM ────────────────────────
+        // ── Far right: FLOAT -> LINK -> GRID ───────────────────────────────
         floatBtn.setBounds (b.removeFromRight (floatW)); b.removeFromRight (gap * 2);
         if (linkPtr != nullptr)
         {
@@ -282,7 +286,6 @@ public:
             b.removeFromRight (gap);
         }
         snapCombo.setBounds (b.removeFromRight (snapW)); b.removeFromRight (gap * 2);
-        bpmLabel .setBounds (b.removeFromRight (bpmW));  b.removeFromRight (gap * 2);
 
         // ── Left of remaining space: transport cluster, position, locators —
         // same left-to-right order as FloatingTransportBar's content row
