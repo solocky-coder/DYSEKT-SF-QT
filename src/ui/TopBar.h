@@ -52,6 +52,18 @@ public:
         volumeAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
                            processor.apvts, ParamIds::masterVolume, volumeSlider);
 
+        // LINK is a real toggle (it used to be a read-only readout that only showed peers)
+        linkButton.setClickingTogglesState (true);
+        linkButton.setTooltip ("Toggle Ableton Link");
+        linkButton.setColour (juce::TextButton::buttonColourId,   juce::Colours::transparentBlack);
+        linkButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0x59ffab1a));
+        linkButton.setColour (juce::TextButton::textColourOffId,  juce::Colours::white.withAlpha (0.7f));
+        linkButton.setColour (juce::TextButton::textColourOnId,   juce::Colours::white);
+#if XIVA_STANDALONE
+        linkButton.onClick = [this] { processor.abletonLink.setEnabled (linkButton.getToggleState()); };
+        addAndMakeVisible (linkButton);
+#endif
+
         startTimerHz (10);
         timerCallback();
     }
@@ -101,6 +113,7 @@ public:
         slots = sl;
         pitchSlider .setBounds (knobRect (sl.pitch));
         volumeSlider.setBounds (knobRect (sl.volume));
+        linkButton  .setBounds (sl.link);
     }
 
     void paint (juce::Graphics& g) override
@@ -155,7 +168,6 @@ public:
             g.drawText (value, r.withTrimmedTop (r.getHeight() / 2), juce::Justification::topLeft, false);
         };
         readout (slots.position, "POSITION", posText, t.foreground);
-        readout (slots.link, "LINK", linkText, peers > 0 ? t.accent : t.foreground.withAlpha (0.55f));
 
         // Slider captions
         auto caption = [&] (const juce::Rectangle<int>& r, const juce::String& label, const juce::String& value)
@@ -194,7 +206,15 @@ private:
 #else
         const int pc = 0;   // Ableton Link only exists in the standalone build
 #endif
+#if XIVA_STANDALONE
+        const bool linkOn = processor.abletonLink.isEnabled();
+#else
+        const bool linkOn = false;
+#endif
         const auto lnk = pc > 0 ? juce::String (pc) + (pc == 1 ? " peer" : " peers") : juce::String ("off");
+        const auto lbl = pc > 0 ? "LINK " + juce::String (pc) : juce::String ("LINK");
+        if (linkButton.getButtonText() != lbl) linkButton.setButtonText (lbl);
+        if (linkButton.getToggleState() != linkOn) linkButton.setToggleState (linkOn, juce::dontSendNotification);
         if (txt != bpmText || pos != posText || lnk != linkText)
         { bpmText = txt; posText = pos; linkText = lnk; peers = pc; repaint(); }
     }
@@ -203,6 +223,7 @@ private:
     SequencerEngine& engine;
 
     juce::Slider pitchSlider, volumeSlider;
+    juce::TextButton linkButton { "LINK" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> pitchAttach, volumeAttach;
 
     juce::String modeTitle { "Slicer" };
