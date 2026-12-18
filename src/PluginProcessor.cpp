@@ -2127,6 +2127,22 @@ void XivaProcessor::processMidi (const juce::MidiBuffer& midi)
             {
                 const int sel = sliceManager.selectedSlice.load (std::memory_order_relaxed);
 
+                // ── Add Zone trim window open: the learned Start / End controls move ITS markers ──────────
+                // (one learn gesture for every start / end marker in the app)
+                if ((outFieldId == FieldSliceStart || outFieldId == FieldTrimOut)
+                    && trimAuditionActive.load (std::memory_order_relaxed))
+                {
+                    const size_t mi = (outFieldId == FieldSliceStart) ? 0u : 1u;
+                    if (outIsRelative)
+                        trimOverlayCcRelSteps[mi].fetch_add ((int) std::lround (outNorm * 1000.0f), std::memory_order_relaxed);
+                    else
+                    {
+                        trimOverlayCcAbs[mi].store (outNorm, std::memory_order_relaxed);
+                        trimOverlayCcAbsSerial[mi].fetch_add (1, std::memory_order_release);
+                    }
+                    continue;
+                }
+
                 // ── Trim region CC: runs regardless of slice count ──────────
                 // FieldSliceStart / FieldTrimOut are hardwired to trim in/out.
                 // This block executes BEFORE the slice guard so it works in trim

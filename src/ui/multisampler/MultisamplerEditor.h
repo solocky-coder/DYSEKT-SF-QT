@@ -347,6 +347,8 @@ private:
         Returns 0.0f if nothing is currently selected/editable. */
     float getLiveFieldValue (MultisamplerZoneField field) const;
 
+    int lastTrimCcSerial[2] { 0, 0 };   // last MIDI-learned start/end serial applied to the trim window
+
     /** Pushes PluginProcessor::trimAuditionPlayheadFrame into
         zoneTrimOverlay->setPlayheadFrame(), or no-ops if zoneTrimOverlay is
         currently null (see trimAuditionPlayheadPoller's doc comment below

@@ -1755,8 +1755,24 @@ void MultisamplerEditor::pollTrimAuditionPlayhead()
     // XivaProcessor's complete type right there in the header, where it's
     // only forward-declared.
     if (zoneTrimOverlay)
+    {
         zoneTrimOverlay->setPlayheadFrame (
             processor.trimAuditionPlayheadFrame.load (std::memory_order_relaxed));
+
+        // MIDI-learned Start / End controls drive the trim markers while this window is open
+        for (int m = 0; m < 2; ++m)
+        {
+            const int serial = processor.trimOverlayCcAbsSerial[m].load (std::memory_order_acquire);
+            if (serial != lastTrimCcSerial[m])
+            {
+                lastTrimCcSerial[m] = serial;
+                zoneTrimOverlay->setMarkerFromNorm (m == 1, processor.trimOverlayCcAbs[m].load (std::memory_order_relaxed));
+            }
+            const int steps = processor.trimOverlayCcRelSteps[m].exchange (0, std::memory_order_relaxed);
+            if (steps != 0)
+                zoneTrimOverlay->nudgeMarkerNorm (m == 1, (float) steps / 1000.0f / 512.0f);
+        }
+    }
 }
 
 void MultisamplerEditor::applyMidiLearnCc (MultisamplerZoneField field, float ccValue, bool isRelative)

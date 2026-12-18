@@ -747,6 +747,13 @@ public:
      *  decoupled from XivaProcessor (see its class comment). */
     std::atomic<int64_t> trimAuditionPlayheadFrame { -1 };
 
+    // MIDI-learned Start / End (FieldSliceStart / FieldTrimOut) while the Add Zone trim window is open: the same two
+    // learned controls that move the Slicer's slice bounds / trim markers drive the window's markers instead.
+    // Index 0 = start, 1 = end. Written by the audio thread, drained by MultisamplerEditor's 30 Hz poller.
+    std::atomic<float> trimOverlayCcAbs[2]      { { 0.0f }, { 1.0f } };
+    std::atomic<int>   trimOverlayCcAbsSerial[2] { { 0 }, { 0 } };
+    std::atomic<int>   trimOverlayCcRelSteps[2]  { { 0 }, { 0 } };   // pending relative steps, x1000
+
     /** Holds AddZoneTrimOverlay's currently-decoded preview buffer, published
      *  via applyDecodedSample() -- same real-time-safe snapshot swap
      *  sampleData2/sampleData3 use (see SampleData::applyDecodedSample()'s

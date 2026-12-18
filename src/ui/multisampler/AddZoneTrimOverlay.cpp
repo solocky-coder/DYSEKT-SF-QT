@@ -492,6 +492,23 @@ void AddZoneTrimOverlay::mouseDrag (const juce::MouseEvent& e)
     repaint();
 }
 
+void AddZoneTrimOverlay::setMarkerFromNorm (bool isEnd, float norm)
+{
+    if (decoding || decodeFailed || totalFrames <= 0) return;
+    const int64_t frame = juce::jlimit ((int64_t) 0, totalFrames, (int64_t) std::llround ((double) juce::jlimit (0.0f, 1.0f, norm) * (double) totalFrames));
+    if (isEnd) trimEnd   = juce::jlimit (trimStart + 1, totalFrames, frame);
+    else       trimStart = juce::jlimit ((int64_t) 0, trimEnd - 1, frame);
+    if (onTrimChanged) onTrimChanged (trimStart, trimEnd);
+    repaint();
+}
+
+void AddZoneTrimOverlay::nudgeMarkerNorm (bool isEnd, float deltaNorm)
+{
+    if (totalFrames <= 0) return;
+    const double cur = (double) (isEnd ? trimEnd : trimStart) / (double) totalFrames;
+    setMarkerFromNorm (isEnd, (float) (cur + (double) deltaNorm));
+}
+
 void AddZoneTrimOverlay::mouseUp (const juce::MouseEvent&)
 {
     activeDrag = Handle::none;
