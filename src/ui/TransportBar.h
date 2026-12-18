@@ -302,6 +302,12 @@ public:
         leftLocatorLabel.setBounds (x, y, locW, btnH);
         x += locW + gap + locCap;
         rightLocatorLabel.setBounds (x, y, locW, btnH);
+
+        // Not enough room (narrow piano-roll window): drop the L/R locators and their
+        // captions rather than let them run under the BPM / grid / LINK / FLOAT cluster.
+        locatorsShown = rightLocatorLabel.getRight() <= b.getRight();
+        leftLocatorLabel .setVisible (locatorsShown);
+        rightLocatorLabel.setVisible (locatorsShown);
     }
 
     void paint (juce::Graphics& g) override
@@ -321,12 +327,15 @@ public:
         // Locator captions, painted the same way FloatingTransportBar's
         // paint() draws its own "L"/"R" — outside the editable field so the
         // numeric value inside stays centred.
-        g.setColour (Text::Muted);
-        g.setFont (BenchTypography::caption());
-        g.drawText ("L", leftLocatorLabel.getBounds().translated (-16, 0).withWidth (14),
-                    juce::Justification::centred);
-        g.drawText ("R", rightLocatorLabel.getBounds().translated (-16, 0).withWidth (14),
-                    juce::Justification::centred);
+        if (locatorsShown)
+        {
+            g.setColour (Text::Muted);
+            g.setFont (BenchTypography::caption());
+            g.drawText ("L", leftLocatorLabel.getBounds().translated (-16, 0).withWidth (14),
+                        juce::Justification::centred);
+            g.drawText ("R", rightLocatorLabel.getBounds().translated (-16, 0).withWidth (14),
+                        juce::Justification::centred);
+        }
     }
 
     /** Right-click on Record selects the take mode and 1/2-bar count-in. */
@@ -404,6 +413,7 @@ private:
     MusicalPositionLabel leftLocatorLabel, rightLocatorLabel;
     int64_t leftLocatorTick  = 0;
     int64_t rightLocatorTick = 0;
+    bool    locatorsShown    = true;   // false when the row is too narrow for the L/R fields
 
     // Externally-owned view switcher (Mixer / Arranger / Eq), docked in via setViewButtons().
     juce::TextButton* viewMixerBtn   = nullptr;
@@ -566,10 +576,10 @@ private:
             rightLocatorTick = engine.getLoopEndTick();
 
         if (! leftLocatorLabel.isBeingEdited())
-            leftLocatorLabel.setText ("L " + formatMusicalPosition ((double) leftLocatorTick / (double) MidiClip::kPPQ),
+            leftLocatorLabel.setText (formatMusicalPosition ((double) leftLocatorTick / (double) MidiClip::kPPQ),
                                       juce::dontSendNotification);
         if (! rightLocatorLabel.isBeingEdited())
-            rightLocatorLabel.setText ("R " + formatMusicalPosition ((double) rightLocatorTick / (double) MidiClip::kPPQ),
+            rightLocatorLabel.setText (formatMusicalPosition ((double) rightLocatorTick / (double) MidiClip::kPPQ),
                                        juce::dontSendNotification);
 
         if (linkPtr != nullptr)
