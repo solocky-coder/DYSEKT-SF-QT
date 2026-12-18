@@ -380,6 +380,7 @@ private:
     int                            instrumentLoadGeneration = -1;   // compared against streamGeneration
 
     IconButton                     playStopBtn;
+    bool                           buffering = false;   // a streamed preview is being fetched; playStopBtn then acts as Stop
     juce::Slider                   volumeSlider;
     juce::Label                    fileNameLabel;
 

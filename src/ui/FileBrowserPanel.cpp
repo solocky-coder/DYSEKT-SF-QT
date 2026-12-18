@@ -237,7 +237,17 @@ FileBrowserPanel::FileBrowserPanel (XivaProcessor& p)
     playStopBtn.setTooltip ("Preview");
     playStopBtn.onClick = [this]
     {
-        if (transport.isPlaying())
+        if (buffering)
+        {
+            // Stop while the stream is still being fetched: drop the pending result and go back to idle
+            stopPreview();
+            fileNameLabel.setText ("Preview stopped", juce::dontSendNotification);
+            playStopBtn.setVisible  (false);
+            volumeSlider.setVisible (false);
+            resized();
+            repaint();
+        }
+        else if (transport.isPlaying())
         {
             stopPreview();
         }
@@ -249,7 +259,9 @@ FileBrowserPanel::FileBrowserPanel (XivaProcessor& p)
         {
             // Re-stream the archive file
             fileNameLabel.setText ("Buffering\u2026", juce::dontSendNotification);
-            playStopBtn.setVisible  (false);
+            buffering = true;
+            playStopBtn.setState (IconButton::Playing);   // shows the stop icon while buffering
+            playStopBtn.setVisible  (true);
             volumeSlider.setVisible (false);
             repaint();
 
@@ -275,6 +287,7 @@ FileBrowserPanel::FileBrowserPanel (XivaProcessor& p)
                         return;
                     }
 
+                    safeThis->buffering = false;
                     if (reader != nullptr)
                     {
                         safeThis->streamPreviewUrl = url;
@@ -824,6 +837,7 @@ void FileBrowserPanel::ensurePreviewDevice()
 void FileBrowserPanel::stopPreview()
 {
     ++streamGeneration;              // invalidate any in-flight stream callback
+    buffering = false;
     streamPreviewUrl = {};
     transport.stop();
     transport.setSource (nullptr);   // blocks until audio thread is done
@@ -1770,7 +1784,9 @@ void FileBrowserPanel::loadArchiveFile (const ArchiveRow& row)
     streamPreviewUrl = {};
     fileNameLabel.setText ("Buffering: " + row.name, juce::dontSendNotification);
     fileNameLabel.setVisible (true);
-    playStopBtn.setVisible  (false);
+    buffering = true;
+    playStopBtn.setState (IconButton::Playing);   // shows the stop icon while buffering
+    playStopBtn.setVisible  (true);
     volumeSlider.setVisible (false);
     previewVisible = true;
     resized();
@@ -1795,6 +1811,7 @@ void FileBrowserPanel::loadArchiveFile (const ArchiveRow& row)
                 return;
             }
 
+            safeThis->buffering = false;
             if (reader != nullptr)
             {
                 safeThis->previewFile      = {};    // no local file for a streaming preview
