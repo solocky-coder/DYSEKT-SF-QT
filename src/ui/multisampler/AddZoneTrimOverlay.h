@@ -115,6 +115,11 @@ public:
      *  real-time-safe with no further copying. */
     std::function<void (SampleData::SnapshotPtr decoded, double sourceSampleRate)> onSampleDecoded;
 
+    /** MIDI-learn hooks: move the start / end marker to a normalised position (0..1 of the file), or by a
+        relative step (fraction of the file). Same limits and onTrimChanged notification as dragging. */
+    void setMarkerFromNorm (bool isEnd, float norm);
+    void nudgeMarkerNorm   (bool isEnd, float deltaNorm);
+
     /** Pushes the trim-audition playhead position (absolute source frame,
      *  or -1 when nothing is currently sounding) for this component to draw
      *  over the waveform. Called by MultisamplerEditor at ~30 Hz while this
@@ -143,10 +148,6 @@ private:
     void fire (bool confirmed);
     void resetTrim();
 
-    /** MIDI-learn hooks: move the start / end marker to a normalised position (0..1 of the file), or by a
-        relative step (fraction of the file). Same limits and onTrimChanged notification as dragging. */
-    void setMarkerFromNorm (bool isEnd, float norm);
-    void nudgeMarkerNorm   (bool isEnd, float deltaNorm);
     /** Flat metro-style drag handle: a square accent tab at the top of the
         IN/OUT line with a two-bar grip cut out in the waveform background
         colour — see paint()'s call site for why this replaced a triangle. */
