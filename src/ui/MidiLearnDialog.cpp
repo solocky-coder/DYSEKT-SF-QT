@@ -88,6 +88,19 @@ static const char* const gSlotParamNames[kMidiLearnNumSlots] = {
     "MS EQ3 Bandwidth",       // 76 eq3Bw
     "MS Low Velocity",        // 77 lowVelocity
     "MS High Velocity",       // 78 highVelocity
+    "Grain Position",
+    "Grain Scan",
+    "Grain Jitter",
+    "Grain Size",
+    "Grain Density",
+    "Grain Pitch",
+    "Grain Spread",
+    "Grain Shape",
+    "Grain Stereo",
+    "Grain Attack",
+    "Grain Release",
+    "Grain Volume",
+    "Grain Pan",
 };
 
 static juce::String getSlotParameterName (int fieldId)
