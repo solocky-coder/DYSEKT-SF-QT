@@ -109,6 +109,20 @@ void FileBrowserPanel::ArchiveListModel::listBoxItemDoubleClicked (int row, cons
 
         owner->showLoadProgress ("Downloading: " + R.name, 0.0f);
 
+        // Cancel: stop the transfer, drop any late callbacks (generation bump) and close the popup.
+        auto cancelFlag = std::make_shared<std::atomic<bool>> (false);
+        if (owner->loadProgressOverlay)
+            owner->loadProgressOverlay->setCancelHandler ([ownerSafe = juce::Component::SafePointer<FileBrowserPanel> (owner), cancelFlag, myGeneration]
+            {
+                cancelFlag->store (true);
+                juce::MessageManager::callAsync ([ownerSafe, myGeneration]
+                {
+                    if (ownerSafe == nullptr) return;
+                    if (ownerSafe->streamGeneration.load() == myGeneration) ++ownerSafe->streamGeneration;
+                    ownerSafe->hideLoadProgress();
+                });
+            });
+
         // ArchiveIntegration's ThreadPool is independent of this panel's
         // lifetime — a download can still be in flight when the plugin
         // window closes or the instance is unloaded. Capture a SafePointer
@@ -189,7 +203,8 @@ void FileBrowserPanel::ArchiveListModel::listBoxItemDoubleClicked (int row, cons
                         ? "Downloading: " + name + "  (" + juce::String (juce::roundToInt (fraction * 100.0f)) + "%)"
                         : "Downloading: " + name + "  (" + juce::String (bytesSoFar / 1024) + " KB)",
                     fraction);
-            });
+            },
+            cancelFlag);
     }
 }
 
@@ -845,6 +860,7 @@ void FileBrowserPanel::beginInstrumentLoadPoll (int generation, const juce::Stri
     instrumentLoadGeneration = generation;
 
     showLoadProgress ("Loading instrument: " + displayName, -1.0f);   // indeterminate
+    if (loadProgressOverlay) loadProgressOverlay->setCancelHandler (nullptr);   // nothing to cancel any more
 
     if (! instrumentLoadPollTimer.onTick)
         instrumentLoadPollTimer.onTick = [this] { pollInstrumentLoad(); };

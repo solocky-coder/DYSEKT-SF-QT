@@ -24,7 +24,20 @@ public:
         // Status-only — clicking through it shouldn't dismiss it; there's
         // nothing for the user to cancel here yet, so don't pretend to be
         // a modal dialog.
-        setInterceptsMouseClicks (false, false);
+        // Only the Cancel button (when shown) takes clicks; everything else passes through.
+        setInterceptsMouseClicks (false, true);
+        cancelButton.setButtonText ("CANCEL");
+        cancelButton.onClick = [this] { if (onCancel) onCancel(); };
+        addChildComponent (cancelButton);
+    }
+
+    /** Shows a Cancel button while a handler is set; pass nullptr to remove it. */
+    void setCancelHandler (std::function<void()> fn)
+    {
+        onCancel = std::move (fn);
+        cancelButton.setVisible (onCancel != nullptr);
+        resized();
+        repaint();
     }
 
     void setLabel (const juce::String& newLabel)
@@ -55,7 +68,7 @@ public:
                     juce::Rectangle<float> ((float) (box.getX() + padX), (float) (box.getY() + 18),
                                              (float) (box.getWidth() - padX * 2), (float) labelHeight()));
 
-        const auto track = juce::Rectangle<int> (box.getX() + padX, box.getBottom() - 30,
+        const auto track = juce::Rectangle<int> (box.getX() + padX, box.getBottom() - 30 - extraBottom(),
                                                    box.getWidth() - padX * 2, 6);
         g.setColour (T.darkBar.darker (0.4f));
         xivaSharp::fill (g, track.toFloat(), 3.0f);
@@ -74,11 +87,19 @@ public:
         }
     }
 
-    void resized() override {}
+    void resized() override
+    {
+        const auto box = dialogBox();
+        cancelButton.setBounds (box.getRight() - 18 - 90, box.getBottom() - 38, 90, 26);
+    }
 
 private:
     juce::String label;
     float        progress = 0.0f;
+    juce::TextButton cancelButton;
+    std::function<void()> onCancel;
+
+    int extraBottom() const { return onCancel ? 34 : 0; }
 
     static juce::Font labelFont() { return XivaLookAndFeel::makeFont (13.0f, true); }
 
@@ -103,7 +124,7 @@ private:
         // 18 = top offset of the label (matches paint()); 30 = space below
         // it reserved for the progress track + bottom margin (matches the
         // track's own "box.getBottom() - 30" placement below).
-        const int contentH = 18 + labelHeight() + 30;
+        const int contentH = 18 + labelHeight() + 30 + extraBottom();
 
         const int maxH = juce::jmax (96, getHeight() - 40);
         const int h    = juce::jlimit (96, maxH, contentH);

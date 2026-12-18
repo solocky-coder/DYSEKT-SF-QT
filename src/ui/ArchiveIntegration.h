@@ -1,4 +1,6 @@
 #pragma once
+#include <atomic>
+#include <memory>
 #include <juce_core/juce_core.h>
 #include <juce_events/juce_events.h>
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -105,9 +107,14 @@ public:
      * @param onProgress   Optional. Called periodically while downloading (not
      *                     called at all for an already-cached file).
      */
+    /** Set the flag to true (from any thread) to abort a running download. The partial file is deleted and the
+        completion callback is still called, with ok == false. */
+    using CancelFlag = std::shared_ptr<std::atomic<bool>>;
+
     static void downloadFile (const juce::String& downloadUrl,
                               std::function<void (bool ok, juce::File localFile)> cb,
-                              ProgressCallback onProgress = nullptr);
+                              ProgressCallback onProgress = nullptr,
+                              CancelFlag cancel = nullptr);
 
     /**
      * Download a remote file to a TEMPORARY location (not the persistent cache).

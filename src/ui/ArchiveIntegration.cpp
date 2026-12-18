@@ -19,8 +19,9 @@ namespace
     // as bytes arrive. `in.getTotalLength()` is the Content-Length reported
     // by the server, or -1 if it wasn't sent — callers treat that as
     // "unknown total" rather than failing.
-    void copyStreamWithProgress (juce::InputStream& in, juce::FileOutputStream& out,
-                                 const ArchiveIntegration::ProgressCallback& onProgress)
+    bool copyStreamWithProgress (juce::InputStream& in, juce::FileOutputStream& out,
+                                 const ArchiveIntegration::ProgressCallback& onProgress,
+                                 const ArchiveIntegration::CancelFlag& cancel = nullptr)
     {
         const juce::int64 total = in.getTotalLength();
         juce::int64        done = 0;
@@ -30,6 +31,7 @@ namespace
 
         for (;;)
         {
+            if (cancel != nullptr && cancel->load()) return false;
             const int justRead = in.read (buffer.getData(), kCopyChunkBytes);
             if (justRead <= 0) break;
 
@@ -49,6 +51,7 @@ namespace
 
             if (exhausted) break;
         }
+        return ! (cancel != nullptr && cancel->load());
     }
 }
 
@@ -398,7 +401,8 @@ void ArchiveIntegration::fetchCollection (const juce::String& collectionId,
 
 void ArchiveIntegration::downloadFile (const juce::String& downloadUrl,
                                        std::function<void (bool ok, juce::File localFile)> cb,
-                                       ProgressCallback onProgress)
+                                       ProgressCallback onProgress,
+                                       CancelFlag cancel)
 {
     // Derive a stable filename from the URL
     auto filename = downloadUrl.fromLastOccurrenceOf ("/", false, false)
@@ -417,8 +421,13 @@ void ArchiveIntegration::downloadFile (const juce::String& downloadUrl,
         return;
     }
 
-    pool().addJob ([downloadUrl, localFile, cb, onProgress]
+    pool().addJob ([downloadUrl, localFile, cb, onProgress, cancel]
     {
+        if (cancel != nullptr && cancel->load())
+        {
+            juce::MessageManager::callAsync ([cb] { cb (false, {}); });
+            return;
+        }
         localFile.getParentDirectory().createDirectory();
 
         auto stream = juce::URL (downloadUrl).createInputStream (
@@ -439,10 +448,10 @@ void ArchiveIntegration::downloadFile (const juce::String& downloadUrl,
             return;
         }
 
-        copyStreamWithProgress (*stream, out, onProgress);
+        const bool completed = copyStreamWithProgress (*stream, out, onProgress, cancel);
         out.flush();
 
-        const bool ok = localFile.existsAsFile() && localFile.getSize() > 0;
+        const bool ok = completed && localFile.existsAsFile() && localFile.getSize() > 0;
         if (! ok) localFile.deleteFile();
 
         juce::MessageManager::callAsync ([cb, ok, localFile] { cb (ok, localFile); });
