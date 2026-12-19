@@ -796,10 +796,6 @@ private:
                     g.drawText ("ch " + juce::String (it->second), row.withTrimmedRight (6.0f), juce::Justification::centredRight);
                 }
             }
-            g.setColour (grain_ui::dim());
-            g.setFont (grain_ui::caps (13.0f));
-            g.drawText (juce::String (sf2Presets.size()) + " presets - click a row to assign a MIDI channel",
-                        a.removeFromBottom (14.0f).withTrimmedRight (6.0f), juce::Justification::centredRight);
         }
         else                    // Grain: waveform, jitter band, position, live grain tick
         {
