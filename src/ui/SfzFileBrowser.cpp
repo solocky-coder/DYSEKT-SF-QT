@@ -147,7 +147,7 @@ void SfzFileBrowser::resized()
     // Self-computed scale factor — same pattern as SliceLcdDisplay/DualLcdControlFrame.
     // This browser fills the width of its parent module panel, which itself is laid
     // out proportional to overall UI/window scale, so getWidth() tracks that scale.
-    const float sf = juce::jlimit (1.25f, 2.5f, (float) getWidth() / 1114.0f)   // floor keeps text readable in narrow panels;
+    const float sf = juce::jlimit (1.25f, 2.5f, (float) getWidth() / 1114.0f);   // floor keeps text readable in narrow panels
 
     const int breadcrumbH = juce::roundToInt (kBreadcrumbH * sf);
     const int rowH        = juce::roundToInt (kRowH        * sf);
