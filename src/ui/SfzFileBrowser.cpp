@@ -37,7 +37,7 @@ static void drawFolderGlyph (juce::Graphics& g, juce::Rectangle<float> box, juce
 SfzFileBrowser::SfzFileBrowser()
 {
     list.setModel (this);
-    list.setRowHeight (kRowH);
+    list.setRowHeight (juce::roundToInt (kRowH * 1.25f));
     list.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
     list.setColour (juce::ListBox::outlineColourId,    juce::Colours::transparentBlack);
     addAndMakeVisible (list);
@@ -69,8 +69,8 @@ void SfzFileBrowser::paint (juce::Graphics& g)
     // Derived from the breadcrumb bar's actual height vs. its design height, so it
     // tracks whatever resized() decided (which itself tracks overall UI scale).
     const float sf = breadcrumbZone.getHeight() > 0
-                        ? (float) breadcrumbZone.getHeight() / (float) kBreadcrumbH
-                        : 1.0f;
+                        ? juce::jmax (1.25f, (float) breadcrumbZone.getHeight() / (float) kBreadcrumbH)
+                        : 1.25f;
 
     // Background
     g.setColour (theme.darkBar.darker (0.45f));
@@ -147,7 +147,7 @@ void SfzFileBrowser::resized()
     // Self-computed scale factor — same pattern as SliceLcdDisplay/DualLcdControlFrame.
     // This browser fills the width of its parent module panel, which itself is laid
     // out proportional to overall UI/window scale, so getWidth() tracks that scale.
-    const float sf = juce::jlimit (0.75f, 2.5f, (float) getWidth() / 1114.0f);
+    const float sf = juce::jlimit (1.25f, 2.5f, (float) getWidth() / 1114.0f)   // floor keeps text readable in narrow panels;
 
     const int breadcrumbH = juce::roundToInt (kBreadcrumbH * sf);
     const int rowH        = juce::roundToInt (kRowH        * sf);
@@ -553,7 +553,7 @@ void SfzFileBrowser::paintListBoxItem (int row, juce::Graphics& g,
     // Self-computed scale factor — same pattern as SliceLcdDisplay/DualLcdControlFrame.
     // Derived straight from the actual row height JUCE gives us, so it always matches
     // whatever resized() set via list.setRowHeight(), with no shared state needed.
-    const float sf = (float) h / (float) kRowH;
+    const float sf = juce::jmax (1.25f, (float) h / (float) kRowH);
 
     if (selected)
     {
