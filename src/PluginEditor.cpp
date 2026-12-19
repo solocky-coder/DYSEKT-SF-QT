@@ -977,6 +977,7 @@ void XivaEditor::setUiMode (int mode)
 {
  if (uiMode == mode) return;
  uiMode = mode;
+ browserTarget = -1;   // a tab switch forgets any player aimed from the Overview / Grain Load button
  // Arranger-independent "which tab is active" signal — see the activeUiTab
  // doc comment in PluginProcessor.h. Must be set here (not derived from
  // midiRouteMode) because syncMidiRouteMode() below overwrites midiRouteMode
@@ -1140,6 +1141,7 @@ void XivaEditor::toggleBrowserPanel()
 void XivaEditor::openBrowserForTab (bool addZone)
 {
     browserAddZone = (uiMode == 1) && addZone;
+    browserTarget = -1;   // opened from a tab's own Load button: route by that tab, not a stale overview target
     if (initBrowserOpen || activeSlot == SlotContent::Browser)
     {
         syncBrowserMode();
