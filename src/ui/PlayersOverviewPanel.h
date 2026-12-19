@@ -637,7 +637,7 @@ private:
         const auto col = cards[(size_t) idx].colour;
         if (idx == 0)           // Slicer: waveform + slice markers
         {
-            if (slicerPeaks.empty()) { drawEmpty (g, a, "No sample"); return; }
+            if (slicerPeaks.empty() || cards[0].line2.isEmpty()) { drawEmpty (g, a, "No sample"); return; }
             drawPeaks (g, a, slicerPeaks, juce::Colours::white.withAlpha (0.55f));
             if (slicerFrames > 0)
             {
@@ -879,9 +879,10 @@ private:
         // Slicer
         {
             const auto& s = proc.getUiSliceSnapshot();
-            const bool loaded = s.sampleLoaded;
             const auto name = juce::String (s.sampleFileName);
             const int slices = s.numSlices;
+            // A placeholder/empty buffer reports "loaded" with no name and no slices — treat it as empty.
+            const bool loaded = s.sampleLoaded && (slices > 0 || name.isNotEmpty());
             proc.releaseUiSliceSnapshot();
             cards[0].tag   = "ch 1";
             cards[0].line1 = loaded ? name : juce::String ("No sample loaded");
