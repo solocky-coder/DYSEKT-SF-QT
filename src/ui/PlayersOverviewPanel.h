@@ -54,7 +54,7 @@ namespace players_ui
             auto valueArea = b.removeFromBottom (labelH + 2);
             g.setColour (accent);
             g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(),
-                                                      (float) labelH * 0.85f, juce::Font::plain)));
+                                                      (float) labelH * 1.05f, juce::Font::plain)));
             g.drawText (juce::String (value, dp) + unit, valueArea, juce::Justification::centred);
 
             const float d = (float) juce::jmin (juce::jmin (b.getWidth() - 4, b.getHeight() - 2), 70);
@@ -271,7 +271,7 @@ public:
             g.setColour (well());
             xivaSharp::fill (g, c.info.toFloat(), 6.0f);
             g.setColour (text());
-            g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::plain)));
+            g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 16.0f, juce::Font::plain)));
             g.drawFittedText (c.line1, c.info.reduced (8, 4).removeFromTop (c.info.getHeight() / 2 - 4), juce::Justification::centredLeft, 2);
             g.setColour (dim());
             g.drawFittedText (c.line2, c.info.reduced (8, 4).removeFromBottom (c.info.getHeight() / 2 - 4), juce::Justification::centredLeft, 2);
@@ -769,7 +769,7 @@ private:
             const int rowH = kSf2RowH;
             const int first = sf2Scroll;
             const int visible = (int) (a.getHeight() / (float) rowH) + 1;
-            g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::plain)));
+            g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 15.0f, juce::Font::plain)));
             for (int r = 0; r < visible; ++r)
             {
                 const int pi = first + r;
@@ -786,9 +786,9 @@ private:
                 }
                 g.setColour (assigned ? rc : grain_ui::dim());
                 g.drawText (juce::String (pr.bank).paddedLeft ('0', 3) + ":" + juce::String (pr.preset).paddedLeft ('0', 3),
-                            row.withTrimmedLeft (6.0f).withWidth (62.0f), juce::Justification::centredLeft);
+                            row.withTrimmedLeft (6.0f).withWidth (74.0f), juce::Justification::centredLeft);
                 g.setColour (assigned ? grain_ui::text() : grain_ui::dim());
-                g.drawText (pr.name, row.withTrimmedLeft (70.0f).withTrimmedRight (assigned ? 44.0f : 6.0f),
+                g.drawText (pr.name, row.withTrimmedLeft (84.0f).withTrimmedRight (assigned ? 52.0f : 6.0f),
                             juce::Justification::centredLeft, true);
                 if (assigned)
                 {
@@ -797,7 +797,7 @@ private:
                 }
             }
             g.setColour (grain_ui::dim());
-            g.setFont (grain_ui::caps (11.0f));
+            g.setFont (grain_ui::caps (13.0f));
             g.drawText (juce::String (sf2Presets.size()) + " presets - click a row to assign a MIDI channel",
                         a.removeFromBottom (14.0f).withTrimmedRight (6.0f), juce::Justification::centredRight);
         }
@@ -936,5 +936,5 @@ private:
     int slicerNumSlices = 0, slicerFrames = 0, slicerSelected = -1;
     std::vector<Sf2PresetInfo> sf2Presets;
     int sf2Scroll = 0, sf2Tick = 0;
-    static constexpr int kSf2RowH = 20;
+    static constexpr int kSf2RowH = 24;
 };
