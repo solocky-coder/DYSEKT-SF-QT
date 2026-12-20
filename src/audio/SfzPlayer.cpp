@@ -401,7 +401,11 @@ float SfzPlayer::sf2TweakValue (int id, float n) noexcept
         case TweakDelayMix:      return n;
         case TweakDrive:         return n;
         case TweakEnvAttack: case TweakEnvDecay: case TweakEnvRelease:
-                                 return (n - 0.5f) * 9600.0f;           // timecents offset (+-4 octaves of time)
+            // Timecents OFFSET on the preset's authored time (centre = as authored). Most presets are
+            // authored at or near the SoundFont minimum (~1 ms), so a symmetric +-4 octaves (x16 at best)
+            // was inaudible. Up to +12000 (x1024) turns a 1 ms attack into ~1 s; down to -4800 (x1/16).
+            return n >= 0.5f ? (n - 0.5f) * 2.0f * 12000.0f
+                             : (n - 0.5f) * 2.0f * 4800.0f;
         case TweakEnvSustain:    return n * 600.0f;                     // centibels of extra attenuation (0..60 dB)
         default:                 return 0.0f;
     }
@@ -439,7 +443,10 @@ juce::String SfzPlayer::getSf2TweakText (int id) const
         case TweakChorusDepth: return juce::String (v, 1) + " ms";
         case TweakDelayTime:   return juce::String (juce::roundToInt (v)) + " ms";
         case TweakEnvAttack: case TweakEnvDecay: case TweakEnvRelease:
-                               return "x" + juce::String (std::pow (2.0f, v / 1200.0f), 2);
+        {
+            const float mult = std::pow (2.0f, v / 1200.0f);   // time multiplier on the authored value
+            return "x" + (mult >= 10.0f ? juce::String (juce::roundToInt (mult)) : juce::String (mult, 2));
+        }
         case TweakEnvSustain:  return "-" + juce::String (v / 10.0f, 1) + " dB";
         default:               return juce::String (juce::roundToInt (v * 100.0f)) + "%";   // level / feedback / mix / drive
     }

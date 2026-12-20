@@ -49,35 +49,26 @@ void Sf2WaveformLcd::repaintLcd()
 
 void Sf2WaveformLcd::buildEnvelopeNodes()
 {
-    const float attackSec = processor.sfzPlayer.getSfzAttack();
-    const float decaySec  = processor.sfzPlayer.getSfzDecay();
-    const float sustainPc = processor.sfzPlayer.getSfzSustain();
-    const float releaseSec = processor.sfzPlayer.getSfzRelease();
+    // The graph edits the SAME per-preset envelope as the PRESET ENV knobs (FluidSynth channel
+    // chosen by SfzPlayer::setEnvChannel), so a node and its knob always agree and both are heard.
+    // Values are the knobs' normalised 0..1 (A/D/R: centre = as authored, up = longer; S: extra
+    // attenuation). A is measured from the left, R from the right, D from the end of A; each
+    // segment spans at most kSeg of the width so the defaults sit apart and nodes never collide.
+    const float attackNorm  = processor.sfzPlayer.getSf2Tweak (SfzPlayer::TweakEnvAttack);
+    const float decayNorm   = processor.sfzPlayer.getSf2Tweak (SfzPlayer::TweakEnvDecay);
+    const float sustainNorm = processor.sfzPlayer.getSf2Tweak (SfzPlayer::TweakEnvSustain);
+    const float releaseNorm = processor.sfzPlayer.getSf2Tweak (SfzPlayer::TweakEnvRelease);
 
-    static constexpr float kMin = 0.01f, kMax = 0.99f, kGap = 0.01f;
+    static constexpr float kMin = 0.01f, kMax = 0.99f, kGap = 0.01f, kSeg = 0.30f;
     const float span = kMax - kMin;
 
-    // Same linear seconds scale and A/D/R limits as the multisampler's nodes
-    // (ZoneEnvelopeRanges.h), so a node sits exactly where the LCD readout
-    // says it is: position = seconds / max. A is measured from the left, R
-    // from the right, D from the end of A.
-    const float attackNorm  = juce::jmin (attackSec  / ZoneEnv::kMaxAttackSec,  1.0f);
-    const float decayNorm   = juce::jmin (decaySec   / ZoneEnv::kMaxDecaySec,   1.0f);
-    const float releaseNorm = juce::jmin (releaseSec / ZoneEnv::kMaxReleaseSec, 1.0f);
-
-    const float ax_raw = kMin + attackNorm * span;
-    const float rx_raw = (releaseSec < 0.0005f)
-                         ? kMax
-                         : juce::jlimit (kMin, kMax, kMax - releaseNorm * span);
-
-    env.ax = juce::jlimit (kMin, kMax - 2.0f * kGap, ax_raw);
-    env.rx = juce::jlimit (env.ax + 2.0f * kGap, kMax, rx_raw);
-
+    env.ax = juce::jlimit (kMin, kMax - 2.0f * kGap, kMin + attackNorm * span * kSeg);
+    env.rx = juce::jlimit (env.ax + 2.0f * kGap, kMax, kMax - releaseNorm * span * kSeg);
     env.dx = juce::jlimit (env.ax + kGap,
                            env.rx - kGap,
-                           env.ax + kGap + decayNorm * span);
+                           env.ax + kGap + decayNorm * span * kSeg);
 
-    env.sy    = juce::jlimit (0.04f, 0.94f, 1.0f - (sustainPc / 100.0f));
+    env.sy    = juce::jlimit (0.04f, 0.94f, 0.04f + sustainNorm * 0.90f);
     env.ay    = 0.04f;
     env.sxEnd = env.rx;
 
@@ -102,33 +93,28 @@ void Sf2WaveformLcd::buildEnvelopeNodes()
 
 void Sf2WaveformLcd::commitNodes()
 {
-    static constexpr float kMin = 0.01f, kMax = 0.99f, kGap = 0.01f;
+    static constexpr float kMin = 0.01f, kMax = 0.99f, kGap = 0.01f, kSeg = 0.30f;
 
     const float span = juce::jmax (0.001f, kMax - kMin);
+    const float seg  = span * kSeg;
 
-    // Inverse of buildEnvelopeNodes(): linear seconds on the shared ranges.
-    const float attackMs  = juce::jlimit (0.0f, ZoneEnv::kMaxAttackSec,  ((env.ax - kMin) / span) * ZoneEnv::kMaxAttackSec) * 1000.0f;
-    const float decayMs   = juce::jlimit (0.0f, ZoneEnv::kMaxDecaySec,   ((env.dx - (env.ax + kGap)) / span) * ZoneEnv::kMaxDecaySec) * 1000.0f;
-    const float sustainPc = juce::jlimit (0.0f, 100.0f, (1.0f - env.sy) * 100.0f);
-    const float releaseMs = juce::jlimit (0.0f, ZoneEnv::kMaxReleaseSec, ((kMax - env.rx) / span) * ZoneEnv::kMaxReleaseSec) * 1000.0f;
+    // Inverse of buildEnvelopeNodes(): back to the knobs' normalised values. These go to the
+    // per-preset envelope that FluidSynth is actually driven from (applyFluidAdsrFromUi). The
+    // old setSfz*/setJuceAdsr atomics are no longer read for SF2 playback, so writing them here
+    // changed the picture but never the sound.
+    const float attackN  = juce::jlimit (0.0f, 1.0f, (env.ax - kMin) / seg);
+    const float decayN   = juce::jlimit (0.0f, 1.0f, (env.dx - (env.ax + kGap)) / seg);
+    const float sustainN = juce::jlimit (0.0f, 1.0f, (env.sy - 0.04f) / 0.90f);
+    const float releaseN = juce::jlimit (0.0f, 1.0f, (kMax - env.rx) / seg);
 
     if (dragRole == NodeRole::Attack)
-        processor.sfzPlayer.setSfzAttack  (attackMs  / 1000.0f);
+        processor.sfzPlayer.setSf2Tweak (SfzPlayer::TweakEnvAttack,  attackN);
     else if (dragRole == NodeRole::Decay)
-        processor.sfzPlayer.setSfzDecay   (decayMs   / 1000.0f);
+        processor.sfzPlayer.setSf2Tweak (SfzPlayer::TweakEnvDecay,   decayN);
     else if (dragRole == NodeRole::Sustain)
-        processor.sfzPlayer.setSfzSustain (sustainPc);
+        processor.sfzPlayer.setSf2Tweak (SfzPlayer::TweakEnvSustain, sustainN);
     else if (dragRole == NodeRole::Release)
-        processor.sfzPlayer.setSfzRelease (releaseMs / 1000.0f);
-
-    // Sync into the FluidSynth-facing ADSR atomics (applyFluidAdsrFromUi reads
-    // these, not sfzAttackSec/etc.) — without this the graph updates but the
-    // SF2 engine keeps playing whatever ADSR it last had.
-    processor.sfzPlayer.setJuceAdsr (
-        processor.sfzPlayer.getSfzAttack(),
-        processor.sfzPlayer.getSfzDecay(),
-        processor.sfzPlayer.getSfzSustain() * 0.01f,
-        processor.sfzPlayer.getSfzRelease());
+        processor.sfzPlayer.setSf2Tweak (SfzPlayer::TweakEnvRelease, releaseN);
 
     postCommitGuard = 4;
 }
