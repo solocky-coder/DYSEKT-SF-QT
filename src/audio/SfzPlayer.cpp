@@ -379,7 +379,6 @@ float SfzPlayer::getSf2TweakDefaultNorm (int id) noexcept
         case TweakChorusLevel:   return 0.2f;                            // matches `chorus` default
         case TweakDelayTime:     return 0.642f;                          // ~250 ms
         case TweakDelayFeedback: return 0.333f;                          // ~30 %
-        case TweakEnvAttack: case TweakEnvDecay: case TweakEnvRelease: return 0.5f;   // as authored
         default:                 return 0.0f;                            // depths / mix / drive: neutral
     }
 }
@@ -401,11 +400,10 @@ float SfzPlayer::sf2TweakValue (int id, float n) noexcept
         case TweakDelayMix:      return n;
         case TweakDrive:         return n;
         case TweakEnvAttack: case TweakEnvDecay: case TweakEnvRelease:
-            // Timecents OFFSET on the preset's authored time (centre = as authored). Most presets are
-            // authored at or near the SoundFont minimum (~1 ms), so a symmetric +-4 octaves (x16 at best)
-            // was inaudible. Up to +12000 (x1024) turns a 1 ms attack into ~1 s; down to -4800 (x1/16).
-            return n >= 0.5f ? (n - 0.5f) * 2.0f * 12000.0f
-                             : (n - 0.5f) * 2.0f * 4800.0f;
+            // Timecents ADDED to the preset's authored time: 0 = as authored (the init state, matching the
+            // other players' instant attack / instant release), up to +12000 (x1024). Most presets are
+            // authored at ~1 ms, so +12000 turns a 1 ms attack into ~1 s.
+            return n * 12000.0f;
         case TweakEnvSustain:    return n * 600.0f;                     // centibels of extra attenuation (0..60 dB)
         default:                 return 0.0f;
     }

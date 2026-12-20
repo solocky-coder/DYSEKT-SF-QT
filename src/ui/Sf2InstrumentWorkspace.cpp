@@ -727,6 +727,7 @@ void Sf2InstrumentWorkspace::layoutWide (juce::Rectangle<int> bounds)
     const int w = bounds.getWidth();
     const int colPresetsW = juce::roundToInt ((float) w * kColPresetsFrac);
     const int topSectionW = juce::roundToInt ((float) w * kColVoiceFrac);   // cap for Sections A/B only
+    juce::ignoreUnused (topSectionW);
 
     col1Zone = bounds.removeFromLeft (colPresetsW);
     col2Zone = bounds;   // remainder — merged voice + channel-mixer panel
@@ -763,7 +764,8 @@ void Sf2InstrumentWorkspace::layoutWide (juce::Rectangle<int> bounds)
     // topSectionW and left-aligned (it's text, no benefit to stretching
     // wide).
     {
-        auto top = c.removeFromTop (180 - kPad + 4 + kTweakRowH);
+        // knob row 84 + gap 4 + tweak row + divider block (6+1+6); the active-preset header row is gone.
+        auto top = c.removeFromTop (84 + 4 + kTweakRowH + 6 + 1 + 6);
 
         // Knob cell is label(16) + circle + value(20), not just the circle —
         // drawKnob() carves those three sub-rects out of whatever bounds it's
@@ -783,14 +785,13 @@ void Sf2InstrumentWorkspace::layoutWide (juce::Rectangle<int> bounds)
         knobHeaderDividerZone = top.removeFromTop (1);
         top.removeFromTop (6);
 
-        auto headerZone = top.removeFromTop (54);
-        activePresetHeaderZone = headerZone.removeFromLeft (juce::jmin (topSectionW, headerZone.getWidth()));
+        activePresetHeaderZone = {};
     }
     c.removeFromTop (kPad);
 
     // ── Waveform + envelope strip (only when there is comfortable room; the mixer and keyboard keep priority) ──
     {
-        const int waveH = juce::jlimit (0, 190, c.getHeight() - 320);
+        const int waveH = c.getHeight() >= 330 ? juce::jlimit (96, 340, (int) (c.getHeight() * 0.40f)) : 0;
         if (waveH >= 96)
         {
             waveformZone = c.removeFromTop (waveH);
@@ -937,8 +938,7 @@ void Sf2InstrumentWorkspace::layoutNarrow (juce::Rectangle<int> bounds)
         knobHeaderDividerZone = c.removeFromTop (1);
         c.removeFromTop (6);
 
-        activePresetHeaderZone = c.removeFromTop (40);
-        c.removeFromTop (kPad);
+        activePresetHeaderZone = {};
     }
     c.removeFromTop (kPad);
 
@@ -1114,7 +1114,8 @@ void Sf2InstrumentWorkspace::paint (juce::Graphics& g)
                            (float) knobHeaderDividerZone.getX(),
                            (float) knobHeaderDividerZone.getRight());
 
-    // ── Section A — active preset header ────────────────────────────────────────────────────────────────────────
+    // ── Section A — active preset header (row removed; zone stays empty) ──────────────────────────────────────
+    if (! activePresetHeaderZone.isEmpty())
     {
         const int idx = effectiveDisplayPresetIndex();
         juce::String name = "No preset selected";
