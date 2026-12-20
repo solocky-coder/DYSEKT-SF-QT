@@ -809,27 +809,14 @@ void Sf2WaveformLcd::drawNoInstrument (juce::Graphics& g)
 
 void Sf2WaveformLcd::drawPlayhead (juce::Graphics& g, const juce::Rectangle<float>& area)
 {
-    // Mirrors WaveformView::drawPlaybackCursors: previewPositionSample is
-    // elapsed samples since the most recent note-on, not an absolute
-    // position in sampleData3. Look up the triggered note's region via
-    // previewZones3 and add its startSample, or every note appears to
-    // play from sample 0 (i.e. always inside the first region).
+    // previewPositionSample is elapsed samples since the most recent note-on. The playhead always
+    // starts at the BEGINNING of the waveform and runs from there, whichever key was played (it used
+    // to add the played note's region start, so high/low keys started at "random" points).
     const int elapsed = processor.sfzPlayer.getPreviewPositionSample();
     if (elapsed <= 0 || cachedTotalFrames <= 0) return;
 
-    const int note = processor.sfzPlayer.getLastTriggeredNote();
-    int regionStart = 0, regionEnd = -1;
-    if (note >= 0)
-    {
-        auto zones = processor.previewZones3.get();
-        for (const auto& z : *zones)
-        {
-            if (z.midiNote == note) { regionStart = z.startSample; regionEnd = z.endSample; break; }
-        }
-    }
-
-    const int posSample = regionStart + elapsed;
-    if (regionEnd > regionStart && posSample >= regionEnd) return;   // past this region's audio
+    const int posSample = elapsed;
+    if (posSample >= cachedTotalFrames) return;   // past the end of the waveform
 
     const float windowFrac = 1.0f / cachedZoom;
     const float maxScroll  = (float) cachedTotalFrames * (1.0f - windowFrac);
