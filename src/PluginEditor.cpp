@@ -80,6 +80,7 @@ XivaEditor::XivaEditor (XivaProcessor& p)
  addAndMakeVisible (sliceWaveformLcd);
  addAndMakeVisible (sf2Lcd);
  addAndMakeVisible (sf2WaveformLcd);
+ sfzDropdown.setWaveformComponent (&sf2WaveformLcd);   // lives inside the SF2 panel (waveform + envelope nodes)
  addAndMakeVisible (multisamplerWaveformLcd);
  sf2Lcd.setVisible (false);
  sf2WaveformLcd.setVisible (false);
@@ -1799,7 +1800,6 @@ void XivaEditor::resized()
  sliceLcd.setVisible (! grainMode && ! sf2Mode && ! benchInspector && ! benchTrim && ! benchNoLcd);
  sliceWaveformLcd.setVisible (! grainMode && ! sf2Mode && ! multiMode && ! benchInspector && ! benchTrim && ! benchNoLcd);
  sf2Lcd.setVisible (sf2Mode && ! benchNoLcd);
- sf2WaveformLcd.setVisible (sf2Mode && ! benchNoLcd);
  multisamplerWaveformLcd.setVisible (multiMode);
 
  // Keep both LCDs' and the SCB summary's MULTISAMPLER read-only view in
@@ -1839,7 +1839,6 @@ void XivaEditor::resized()
 
  topRow.removeFromLeft (si (kMargin));
  sliceWaveformLcd.setBounds (topRow);
- sf2WaveformLcd.setBounds (topRow);
  multisamplerWaveformLcd.setBounds (topRow);
  sliceHeader.setTrimMode (benchTrim);
  if (benchInspector || benchTrim) { sliceLcd.setBounds ({}); sliceWaveformLcd.setBounds ({}); sliceHeader.setBounds (topRowFull); sliceHeader.setVisible (true); }

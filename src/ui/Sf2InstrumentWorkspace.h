@@ -129,6 +129,9 @@ class Sf2InstrumentWorkspace : public juce::Component,
 {
 public:
     explicit Sf2InstrumentWorkspace (XivaProcessor& p);
+
+    /** Hosts the SF2 waveform + draggable envelope (owned by the editor) in a strip of this panel. */
+    void setWaveformComponent (juce::Component* c) { waveformComp = c; if (c != nullptr) addAndMakeVisible (c); resized(); }
     ~Sf2InstrumentWorkspace() override;
 
     // ── Core overrides ────────────────────────────────────────────────────────
@@ -249,6 +252,8 @@ private:
     static constexpr int kTweakRowH  = 98;   // 14 px group caption + 84 px knob cell
     juce::Rectangle<int> tweakZones[kTweakKnobs];
     juce::Rectangle<int> tweakGroupZones[5];
+    juce::Component*     waveformComp { nullptr };
+    juce::Rectangle<int> waveformZone;
     int                  activeTweak { -1 };
     void layoutTweakRow (juce::Rectangle<int> rowBounds);
 

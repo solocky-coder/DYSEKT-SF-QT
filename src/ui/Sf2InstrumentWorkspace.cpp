@@ -639,10 +639,17 @@ void Sf2InstrumentWorkspace::rebuildFilteredPresetRows()
 void Sf2InstrumentWorkspace::resized()
 {
     auto bounds = getLocalBounds();
+    waveformZone = {};
     if (bounds.getWidth() < kNarrowThreshold)
         layoutNarrow (bounds);
     else
         layoutWide (bounds);
+
+    if (waveformComp != nullptr)
+    {
+        waveformComp->setVisible (! waveformZone.isEmpty());
+        waveformComp->setBounds (waveformZone);
+    }
 }
 
 void Sf2InstrumentWorkspace::layoutTweakRow (juce::Rectangle<int> rowBounds)
@@ -780,6 +787,16 @@ void Sf2InstrumentWorkspace::layoutWide (juce::Rectangle<int> bounds)
         activePresetHeaderZone = headerZone.removeFromLeft (juce::jmin (topSectionW, headerZone.getWidth()));
     }
     c.removeFromTop (kPad);
+
+    // ── Waveform + envelope strip (only when there is comfortable room; the mixer and keyboard keep priority) ──
+    {
+        const int waveH = juce::jlimit (0, 190, c.getHeight() - 320);
+        if (waveH >= 96)
+        {
+            waveformZone = c.removeFromTop (waveH);
+            c.removeFromTop (kPad);
+        }
+    }
 
     // ── Section C — channel mixer, note activity, keyboard ──────────────────
     // Full merged-column width (no cap) — this is where the extra room
