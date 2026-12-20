@@ -569,7 +569,7 @@ public:
         // ── Channel section ───────────────────────────────────────────────
         sectionLabel (g, "CHANNEL", content.removeFromTop (kSectionLabelH));
         content.removeFromTop (kGapS);
-        drawFieldLabel (g, "VOLUME", volumeSlider);
+        drawFieldLabel (g, "VOL", volumeSlider);
         drawFieldLabel (g, "PAN", panSlider);
         content.removeFromTop (42 + 42 + kGapL);
 

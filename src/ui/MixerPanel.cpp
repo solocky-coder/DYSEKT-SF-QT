@@ -669,7 +669,7 @@ void MixerPanel::drawHeader (juce::Graphics& g) const
     g.drawText ("TRACK", 10, 0, kNameColW - 10, kHeaderH, juce::Justification::centredLeft);
 
     // Knob column headers
-    const char* labels[kNumCols] = { "GAIN", "PAN", "FCUT", "PRES", "MUTE GRP", "CHRO", "LEGATO", "OUT" };
+    const char* labels[kNumCols] = { "VOL", "PAN", "FCUT", "PRES", "MUTE GRP", "CHRO", "LEGATO", "OUT" };
     for (int i = 0; i < kNumCols; ++i)
     {
         g.setColour (i < 4 ? theme.accent.withAlpha (0.55f)

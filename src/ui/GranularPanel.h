@@ -263,7 +263,7 @@ public:
         add (kStereo,   "STEREO",   g.stereo,    0.0, 1.0,    0.3,  "",     2);
         add (kAttack,   "ATTACK",   g.attackMs,  0.0, 2000.0, 10.0, " ms",  0, 0.35);
         add (kRelease,  "RELEASE",  g.releaseMs, 5.0, 5000.0, 250.0," ms",  0, 0.35);
-        add (kVolume,   "VOLUME",   g.volumeDb,  -60.0, 12.0, -6.0, " dB",  1);
+        add (kVolume,   "VOL",   g.volumeDb,  -60.0, 12.0, -6.0, " dB",  1);
         add (kPan,      "PAN",      g.pan,       -1.0, 1.0,   0.0,  "",     2, -1.0, true);
 
         setSize (820, 520);

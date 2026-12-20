@@ -1034,13 +1034,13 @@ void Sf2InstrumentWorkspace::paint (juce::Graphics& g)
 
     // ── Section A — 8 knobs, one row: LEVEL / TRANSPOSE / PAN / FINE-TUNE / ──
     //    CUTOFF / RESONANCE / REVERB SEND / REVERB DAMP
-    drawKnob (g, levelZone, volToNorm (processor.sfzPlayer.getVolume()), "LEVEL",
+    drawKnob (g, levelZone, volToNorm (processor.sfzPlayer.getVolume()), "VOL",
               juce::String (juce::roundToInt (processor.sfzPlayer.getVolume() * 50.f)) + "%");
-    drawKnob (g, transZone, transToNorm (processor.sfzPlayer.getTranspose()), "TRANSPOSE",
+    drawKnob (g, transZone, transToNorm (processor.sfzPlayer.getTranspose()), "PITCH",
               juce::String (processor.sfzPlayer.getTranspose()));
     drawKnob (g, panZone, panToNorm (processor.sfzPlayer.getPan()), "PAN",
               juce::String (juce::roundToInt (processor.sfzPlayer.getPan() * 100.f)));
-    drawKnob (g, fineZone, fineToNorm (processor.sfzPlayer.getFineTune()), "FINE TUNE",
+    drawKnob (g, fineZone, fineToNorm (processor.sfzPlayer.getFineTune()), "TUNE",
               juce::String (juce::roundToInt (processor.sfzPlayer.getFineTune())) + "c");
 
     {
@@ -1051,7 +1051,7 @@ void Sf2InstrumentWorkspace::paint (juce::Graphics& g)
 
         drawKnob (g, filterCutoffZone, cutoffToNorm (cutoffHz), "CUTOFF", cutoffStr);
         drawKnob (g, filterResonanceZone, resonanceToNorm (processor.sfzPlayer.getSf2FilterResonance()),
-                  "RESONANCE", juce::String (juce::roundToInt (processor.sfzPlayer.getSf2FilterResonance())) + "%");
+                  "RES", juce::String (juce::roundToInt (processor.sfzPlayer.getSf2FilterResonance())) + "%");
         drawKnob (g, reverbSendZone, processor.sfzPlayer.getReverbMix() / 100.f, "REVERB SEND",
                   juce::String (juce::roundToInt (processor.sfzPlayer.getReverbMix())) + "%");
         drawKnob (g, reverbDampZone, processor.sfzPlayer.getReverbDamp() / 100.f, "REVERB DAMP",
@@ -1061,7 +1061,7 @@ void Sf2InstrumentWorkspace::paint (juce::Graphics& g)
     // ── SF2 TWEAK row — LFO / CHORUS / DELAY / DRIVE ───────────────────────
     {
         static const char* const kTweakLabels[kTweakKnobs] =
-            { "RATE", "PITCH", "VOL", "CUT", "RATE", "DEPTH", "LEVEL", "TIME", "FDBK", "MIX", "DRIVE" };
+            { "RATE", "LFO PIT", "LFO VOL", "CUT", "RATE", "DEPTH", "LEVEL", "TIME", "FDBK", "MIX", "DRIVE" };
         static const char* const kGroupNames[4] = { "MOD LFO", "CHORUS", "DELAY", "DRIVE" };
 
         g.setFont (XivaLookAndFeel::makeFont (13.f, true));

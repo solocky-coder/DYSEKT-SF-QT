@@ -511,7 +511,7 @@ private:
         using F = MultisamplerZoneField;
         zk ("TUNE",    F::tune,    { -1200.0f, 1200.0f }, 0.0f, " ct", 0, true,  [] (const SampleZone& z) { return z.tuneCents; });
         zk ("PAN",     F::pan,     { -1.0f, 1.0f },       0.0f, "",     2, true,  [] (const SampleZone& z) { return z.pan; });
-        zk ("GAIN",    F::gain,    { -60.0f, 12.0f },     0.0f, " dB",  1, false, [] (const SampleZone& z) { return z.gainDb; });
+        zk ("VOL",     F::gain,    { -60.0f, 12.0f },     0.0f, " dB",  1, false, [] (const SampleZone& z) { return z.gainDb; });
         {
             juce::NormalisableRange<float> cut (20.0f, 20000.0f);
             cut.setSkewForCentre (1000.0f);
@@ -548,10 +548,10 @@ private:
             addKnob (c, std::make_unique<Knob> (label, col, r, def, unit, dp, bip, std::move (get),
                                                 [set = std::move (set)] (float v, bool) { set (v); }));
         };
-        k ("LEVEL", { -60.0f, 6.0f }, 0.0f, " dB", 1, false,
+        k ("VOL", { -60.0f, 6.0f }, 0.0f, " dB", 1, false,
            [&sp] { return juce::Decibels::gainToDecibels (sp.getVolume(), -60.0f); },
            [&sp] (float db) { sp.setVolume (db <= -59.9f ? 0.0f : juce::Decibels::decibelsToGain (db)); });
-        k ("TRANSPOSE", { -24.0f, 24.0f }, 0.0f, " st", 0, true,
+        k ("PITCH", { -24.0f, 24.0f }, 0.0f, " st", 0, true,
            [&sp] { return (float) sp.getTranspose(); },
            [&sp] (float v) { sp.setTranspose (juce::roundToInt (v)); });
         k ("PAN", { -1.0f, 1.0f }, 0.0f, "", 2, true,
@@ -564,7 +564,7 @@ private:
         }
         k ("REVERB", { 0.0f, 100.0f }, 0.0f, " %", 0, false,
            [&sp] { return sp.getReverbMix(); }, [&sp] (float v) { sp.setReverbMix (v); });
-        k ("FINE", { -100.0f, 100.0f }, 0.0f, " ct", 0, true,
+        k ("TUNE", { -100.0f, 100.0f }, 0.0f, " ct", 0, true,
            [&sp] { return sp.getFineTune(); }, [&sp] (float v) { sp.setFineTune (v); });
     }
 
@@ -587,7 +587,7 @@ private:
         k ("DENSITY",  g.density,   dens,               20.0f, " /s",   1, false);
         k ("PITCH",    g.tuneSemis, { -24.0f, 24.0f },  0.0f,  " st",   2, true);
         k ("JITTER",   g.jitter,    { 0.0f, 1.0f },     0.05f, "",      2, false);
-        k ("VOLUME",   g.volumeDb,  { -60.0f, 12.0f },  -6.0f, " dB",   1, false);
+        k ("VOL",      g.volumeDb,  { -60.0f, 12.0f },  -6.0f, " dB",   1, false);
     }
 
     // ── Card displays ────────────────────────────────────────────────────────

@@ -1176,7 +1176,7 @@ void SliceControlBar::paint (juce::Graphics& g)
  {
  float gv = effVolume;
  wrapCell (x, row1y);
- drawKnobCell (g, x, row1y, "GAIN",
+ drawKnobCell (g, x, row1y, "VOL",
  (gv >= 0.f ? "+" : "") + juce::String (gv, 1) + "dB",
  toNorm (F::FieldVolume, gv),
  true, 0, F::FieldVolume, -60.f, 12.f, 0.1f, cw);
@@ -1574,7 +1574,7 @@ void SliceControlBar::drawSfzZoneSummary (juce::Graphics& g, int x, int y, int w
         (z.filterCutoffHz >= 1000.0f ? juce::String (z.filterCutoffHz / 1000.0f, 1) + "k"
                                       : juce::String (juce::roundToInt (z.filterCutoffHz)) + "Hz"),
         juce::String (juce::roundToInt (z.filterResonance * 100.0f)) + "%" };
-    const char* labels[] = { "loKey", "hiKey", "ROOT", "PITCH", "PAN", "VOLUME", "RELEASE", "LOOP",
+    const char* labels[] = { "loKey", "hiKey", "ROOT", "PITCH", "PAN", "VOL", "RELEASE", "LOOP",
                              "ATTACK", "DECAY", "SUSTAIN", "CUTOFF", "RESO" };
     const int fields[] = { ZoneLoKey, ZoneHiKey, ZoneRoot, ZonePitch, ZonePan, ZoneVolume, ZoneRelease, ZoneLoop,
                            ZoneAttack, ZoneDecay, ZoneSustain, ZoneCutoff, ZoneResonance };

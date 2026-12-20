@@ -518,14 +518,14 @@ void SfzDropdownPanel::drawHeaderStrip (juce::Graphics& g) const
     if (! isSf2)
     {
         drawKnob (g, transZone, transToNorm (processor.sfzPlayer.getTranspose()),
-                  "TRN",
+                  "PITCH",
                   [&]() -> juce::String {
                       const int s = processor.sfzPlayer.getTranspose();
                       return s == 0 ? "0st" : (s > 0 ? "+" : "") + juce::String (s) + "st";
                   }());
 
         drawKnob (g, fineZone, fineToNorm (processor.sfzPlayer.getFineTune()),
-                  "FINE",
+                  "TUNE",
                   [&]() -> juce::String {
                       const float c = processor.sfzPlayer.getFineTune();
                       return (c >= 0 ? "+" : "") + juce::String (c, 0) + "c";

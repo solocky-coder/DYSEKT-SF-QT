@@ -159,7 +159,7 @@ juce::String MultisamplerZoneLcd::labelFor (MultisamplerZoneField field) const
         case MultisamplerZoneField::group:       return "GROUP";
         case MultisamplerZoneField::tune:        return "TUNE";
         case MultisamplerZoneField::pan:         return "PAN";
-        case MultisamplerZoneField::gain:        return "LEVEL";
+        case MultisamplerZoneField::gain:        return "VOL";
         case MultisamplerZoneField::loopEnabled: return "LOOP";
         case MultisamplerZoneField::attack:      return "ATTACK";
         case MultisamplerZoneField::decay:       return "DECAY";
