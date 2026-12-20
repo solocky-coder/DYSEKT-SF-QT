@@ -907,7 +907,10 @@ private:
         // SF2
         cards[2].tag   = "global";
         cards[2].line1 = "SoundFont player";
-        cards[2].line2 = "Per-channel mix is in the SF2 tab";
+        {
+            const auto sf2File = proc.sfzPlayer.getLoadedFile();
+            cards[2].line2 = sf2File != juce::File() ? sf2File.getFileName() : juce::String ("No SoundFont loaded");
+        }
         // Grain
         cards[3].tag   = "ch " + juce::String (proc.granularChannel.load());
         cards[3].line1 = proc.granularSourceName.isNotEmpty() ? proc.granularSourceName : juce::String ("No sample loaded");
