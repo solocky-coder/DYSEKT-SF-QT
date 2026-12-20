@@ -648,13 +648,13 @@ void Sf2InstrumentWorkspace::resized()
 void Sf2InstrumentWorkspace::layoutTweakRow (juce::Rectangle<int> rowBounds)
 {
     // 11 knobs + 3 half-knob gaps between the 4 groups (LFO 0-3 | CHORUS 4-6 | DELAY 7-9 | DRIVE 10).
-    static constexpr int kGroupStart[5] = { 0, 4, 7, 10, 11 };
-    const float unitW = (float) rowBounds.getWidth() / ((float) kTweakKnobs + 1.5f);
+    static constexpr int kGroupStart[6] = { 0, 4, 7, 10, 11, 15 };
+    const float unitW = (float) rowBounds.getWidth() / ((float) kTweakKnobs + 2.0f);
     const int   knobW = juce::jlimit (28, (int) kKnobW, (int) unitW - 2);
     const int   capH  = 14;
 
     float x = (float) rowBounds.getX();
-    for (int g = 0; g < 4; ++g)
+    for (int g = 0; g < 5; ++g)
     {
         const float gx = x;
         for (int i = kGroupStart[g]; i < kGroupStart[g + 1]; ++i)
@@ -1035,11 +1035,17 @@ void Sf2InstrumentWorkspace::paint (juce::Graphics& g)
     // ── Section A — 8 knobs, one row: LEVEL / TRANSPOSE / PAN / FINE-TUNE / ──
     //    CUTOFF / RESONANCE / REVERB SEND / REVERB DAMP
     drawKnob (g, levelZone, volToNorm (processor.sfzPlayer.getVolume()), "VOL",
-              juce::String (juce::roundToInt (processor.sfzPlayer.getVolume() * 50.f)) + "%");
+              [&]() -> juce::String {
+                  const float db = juce::Decibels::gainToDecibels (processor.sfzPlayer.getVolume(), -96.0f);
+                  return db <= -95.0f ? juce::String ("-inf") : juce::String (db, 1) + " dB";
+              }());
     drawKnob (g, transZone, transToNorm (processor.sfzPlayer.getTranspose()), "PITCH",
-              juce::String (processor.sfzPlayer.getTranspose()));
+              (processor.sfzPlayer.getTranspose() > 0 ? "+" : "") + juce::String (processor.sfzPlayer.getTranspose()) + " st");
     drawKnob (g, panZone, panToNorm (processor.sfzPlayer.getPan()), "PAN",
-              juce::String (juce::roundToInt (processor.sfzPlayer.getPan() * 100.f)));
+              [&]() -> juce::String {
+                  const int p = juce::roundToInt (processor.sfzPlayer.getPan() * 100.f);
+                  return p == 0 ? juce::String ("C") : (p < 0 ? "L" : "R") + juce::String (std::abs (p));
+              }());
     drawKnob (g, fineZone, fineToNorm (processor.sfzPlayer.getFineTune()), "TUNE",
               juce::String (juce::roundToInt (processor.sfzPlayer.getFineTune())) + "c");
 
@@ -1061,11 +1067,12 @@ void Sf2InstrumentWorkspace::paint (juce::Graphics& g)
     // ── SF2 TWEAK row — LFO / CHORUS / DELAY / DRIVE ───────────────────────
     {
         static const char* const kTweakLabels[kTweakKnobs] =
-            { "RATE", "LFO PIT", "LFO VOL", "CUT", "RATE", "DEPTH", "LEVEL", "TIME", "FDBK", "MIX", "DRIVE" };
-        static const char* const kGroupNames[4] = { "MOD LFO", "CHORUS", "DELAY", "DRIVE" };
+            { "RATE", "LFO PIT", "LFO VOL", "CUT", "RATE", "DEPTH", "LEVEL", "TIME", "FDBK", "MIX", "DRIVE",
+              "ATTACK", "DECAY", "SUSTAIN", "RELEASE" };
+        static const char* const kGroupNames[5] = { "MOD LFO", "CHORUS", "DELAY", "DRIVE", "PRESET ENV" };
 
         g.setFont (XivaLookAndFeel::makeFont (13.f, true));
-        for (int gi = 0; gi < 4; ++gi)
+        for (int gi = 0; gi < 5; ++gi)
         {
             g.setColour (theme.accent.withAlpha (0.85f));
             g.drawText (kGroupNames[gi], tweakGroupZones[gi].withHeight (14).withTrimmedLeft (4),
@@ -1284,6 +1291,14 @@ void Sf2InstrumentWorkspace::drawNoteMeter (juce::Graphics& g, juce::Rectangle<i
 void Sf2InstrumentWorkspace::timerCallback()
 {
     presetList = processor.sfzPlayer.getPresetList();
+
+    // Point the PRESET ENV knobs at the active preset's FluidSynth channel (grid channel numbers are 1-based).
+    {
+        const auto& chMap = programGrid.getPresetChannels();
+        const auto  it    = chMap.find (effectiveDisplayPresetIndex());
+        if (it != chMap.end() && it->second >= 1)
+            processor.sfzPlayer.setEnvChannel (it->second - 1);
+    }
 
     if (programGrid.getPresets().empty() && ! presetList.empty())
     {

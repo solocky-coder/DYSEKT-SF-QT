@@ -281,10 +281,14 @@ public:
         TweakChorusRate,  TweakChorusDepth, TweakChorusLevel,
         TweakDelayTime,   TweakDelayFeedback, TweakDelayMix,
         TweakDrive,
+        // Per-preset envelope (per FluidSynth channel; see setEnvChannel). Attack/Decay/Release are
+        // OFFSETS on the preset's authored envelope (centre = as authored); Sustain adds attenuation.
+        TweakEnvAttack, TweakEnvDecay, TweakEnvSustain, TweakEnvRelease,
         kNumSf2Tweaks
     };
     static float        getSf2TweakDefaultNorm (int id) noexcept;
     static float        sf2TweakValue          (int id, float norm) noexcept; ///< norm -> real units (Hz / cents / cB / ms / 0..1)
+    void                setEnvChannel          (int fluidCh) noexcept { envChannel.store (juce::jlimit (2, 15, fluidCh), std::memory_order_relaxed); }
     void                setSf2Tweak            (int id, float norm) noexcept;
     float               getSf2Tweak            (int id) const noexcept;
     juce::String        getSf2TweakText        (int id) const;
@@ -568,6 +572,8 @@ private:
 
     // ── SF2 TWEAK state (see Sf2Tweak). TweakChorusLevel is stored in `chorus`. ──
     std::atomic<float> sf2Tweak[kNumSf2Tweaks];
+    std::atomic<int>   envChannel { 2 };            ///< FluidSynth channel the TweakEnv* knobs edit
+    std::atomic<float> chEnv[16][4];                ///< per-channel normalised A/D/S/R offsets
     std::vector<float> delayBufL, delayBufR;           // audio thread, sized in prepare()
     int                delayWritePos { 0 };
     float              delayLpL { 0.f }, delayLpR { 0.f };   // feedback damping (one-pole LP)

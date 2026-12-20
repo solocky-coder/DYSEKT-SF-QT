@@ -243,12 +243,12 @@ private:
     void layoutKnobRow (juce::Rectangle<int> rowBounds);
 
     // ── SF2 TWEAK row (LFO / CHORUS / DELAY / DRIVE) under the 8-knob row ────
-    //  11 knobs in 4 captioned groups, all backed by SfzPlayer::setSf2Tweak()/getSf2Tweak()
+    //  15 knobs in 5 captioned groups (the last = per-preset envelope), all backed by SfzPlayer::setSf2Tweak()/getSf2Tweak()
     //  (normalised 0..1; real-unit mapping + value text live in SfzPlayer).
-    static constexpr int kTweakKnobs = 11;
+    static constexpr int kTweakKnobs = 15;
     static constexpr int kTweakRowH  = 98;   // 14 px group caption + 84 px knob cell
     juce::Rectangle<int> tweakZones[kTweakKnobs];
-    juce::Rectangle<int> tweakGroupZones[4];
+    juce::Rectangle<int> tweakGroupZones[5];
     int                  activeTweak { -1 };
     void layoutTweakRow (juce::Rectangle<int> rowBounds);
 

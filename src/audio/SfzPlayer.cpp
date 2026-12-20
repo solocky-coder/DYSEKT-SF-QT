@@ -75,6 +75,9 @@ SfzPlayer::SfzPlayer()
         slot.store (-1, std::memory_order_relaxed);
     for (int i = 0; i < kNumSf2Tweaks; ++i)
         sf2Tweak[i].store (getSf2TweakDefaultNorm (i), std::memory_order_relaxed);
+    for (auto& ch : chEnv)
+        for (int k = 0; k < 4; ++k)
+            ch[k].store (getSf2TweakDefaultNorm (TweakEnvAttack + k), std::memory_order_relaxed);
 
 #if XIVA_HAS_FLUIDSYNTH
     // Prevent FluidSynth from spawning its own audio driver thread.
@@ -376,6 +379,7 @@ float SfzPlayer::getSf2TweakDefaultNorm (int id) noexcept
         case TweakChorusLevel:   return 0.2f;                            // matches `chorus` default
         case TweakDelayTime:     return 0.642f;                          // ~250 ms
         case TweakDelayFeedback: return 0.333f;                          // ~30 %
+        case TweakEnvAttack: case TweakEnvDecay: case TweakEnvRelease: return 0.5f;   // as authored
         default:                 return 0.0f;                            // depths / mix / drive: neutral
     }
 }
@@ -396,6 +400,9 @@ float SfzPlayer::sf2TweakValue (int id, float n) noexcept
         case TweakDelayFeedback: return n * 0.90f;
         case TweakDelayMix:      return n;
         case TweakDrive:         return n;
+        case TweakEnvAttack: case TweakEnvDecay: case TweakEnvRelease:
+                                 return (n - 0.5f) * 9600.0f;           // timecents offset (+-4 octaves of time)
+        case TweakEnvSustain:    return n * 600.0f;                     // centibels of extra attenuation (0..60 dB)
         default:                 return 0.0f;
     }
 }
@@ -405,6 +412,7 @@ void SfzPlayer::setSf2Tweak (int id, float norm) noexcept
     if (id < 0 || id >= kNumSf2Tweaks) return;
     norm = juce::jlimit (0.0f, 1.0f, norm);
     if (id == TweakChorusLevel) { setChorus (norm); return; }
+    if (id >= TweakEnvAttack) { chEnv[envChannel.load (std::memory_order_relaxed)][id - TweakEnvAttack].store (norm, std::memory_order_relaxed); return; }
     sf2Tweak[id].store (norm, std::memory_order_relaxed);
     if (id == TweakChorusRate || id == TweakChorusDepth)
         applyFluidChorus();
@@ -413,6 +421,7 @@ void SfzPlayer::setSf2Tweak (int id, float norm) noexcept
 float SfzPlayer::getSf2Tweak (int id) const noexcept
 {
     if (id < 0 || id >= kNumSf2Tweaks) return 0.0f;
+    if (id >= TweakEnvAttack) return chEnv[envChannel.load (std::memory_order_relaxed)][id - TweakEnvAttack].load (std::memory_order_relaxed);
     return id == TweakChorusLevel ? chorus.load (std::memory_order_relaxed)
                                   : sf2Tweak[id].load (std::memory_order_relaxed);
 }
@@ -429,6 +438,9 @@ juce::String SfzPlayer::getSf2TweakText (int id) const
         case TweakChorusRate:  return juce::String (v, 2) + " Hz";
         case TweakChorusDepth: return juce::String (v, 1) + " ms";
         case TweakDelayTime:   return juce::String (juce::roundToInt (v)) + " ms";
+        case TweakEnvAttack: case TweakEnvDecay: case TweakEnvRelease:
+                               return "x" + juce::String (std::pow (2.0f, v / 1200.0f), 2);
+        case TweakEnvSustain:  return "-" + juce::String (v / 10.0f, 1) + " dB";
         default:               return juce::String (juce::roundToInt (v * 100.0f)) + "%";   // level / feedback / mix / drive
     }
 }
@@ -1594,21 +1606,19 @@ void SfzPlayer::applyFluidAdsrFromUi()
 #if XIVA_HAS_FLUIDSYNTH
     if (synth == nullptr) return;
 
-    const float atkTc = secondsToTimecents (juceAdsrAttack .load (std::memory_order_relaxed));
-    const float decTc = secondsToTimecents (juceAdsrDecay  .load (std::memory_order_relaxed));
-    const float susCb = levelPercentToSustainCentibels (juceAdsrSustain.load (std::memory_order_relaxed) * 100.0f);
-    const float relTc = secondsToTimecents (juceAdsrRelease.load (std::memory_order_relaxed));
-
+    // Per-channel (= per-preset) envelope offsets, plus the global fine tune: both are plain
+    // generator writes that a program change resets, so they are re-applied every block.
+    const float fine = fineTune.load (std::memory_order_relaxed);
     for (int ch = 2; ch < 16; ++ch)
     {
-        // fluid_synth_set_gen2 is not part of FluidSynth's public API (absent in
-        // 2.6.1 headers; MSVC C3861). The public fluid_synth_set_gen applies the
-        // value as an offset on top of the preset/instrument zone generators,
-        // in native timecents/centibels.
-        fluid_synth_set_gen (synth, ch, GEN_VOLENVATTACK,  atkTc);
-        fluid_synth_set_gen (synth, ch, GEN_VOLENVDECAY,   decTc);
-        fluid_synth_set_gen (synth, ch, GEN_VOLENVSUSTAIN, susCb);
-        fluid_synth_set_gen (synth, ch, GEN_VOLENVRELEASE, relTc);
+        const auto cv = [this, ch] (int k) { return sf2TweakValue (TweakEnvAttack + k, chEnv[ch][k].load (std::memory_order_relaxed)); };
+        // fluid_synth_set_gen is additive on the preset/instrument generators, so these are offsets
+        // (centre / zero = the SoundFont plays exactly as authored).
+        fluid_synth_set_gen (synth, ch, GEN_VOLENVATTACK,  cv (0));
+        fluid_synth_set_gen (synth, ch, GEN_VOLENVDECAY,   cv (1));
+        fluid_synth_set_gen (synth, ch, GEN_VOLENVSUSTAIN, cv (2));
+        fluid_synth_set_gen (synth, ch, GEN_VOLENVRELEASE, cv (3));
+        fluid_synth_set_gen (synth, ch, GEN_FINETUNE,      fine);
     }
 #endif
 }
