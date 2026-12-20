@@ -68,7 +68,7 @@ void Sf2WaveformLcd::buildEnvelopeNodes()
                            env.rx - kGap,
                            env.ax + kGap + decayNorm * span * kSeg);
 
-    env.sy    = juce::jlimit (0.04f, 0.94f, 0.04f + sustainNorm * 0.90f);
+    env.sy    = juce::jlimit (0.04f, 0.94f, 0.04f + (1.0f - sustainNorm) * 0.90f);   // sustain norm = level (1 = full)
     env.ay    = 0.04f;
     env.sxEnd = env.rx;
 
@@ -104,7 +104,7 @@ void Sf2WaveformLcd::commitNodes()
     // changed the picture but never the sound.
     const float attackN  = juce::jlimit (0.0f, 1.0f, (env.ax - kMin) / seg);
     const float decayN   = juce::jlimit (0.0f, 1.0f, (env.dx - (env.ax + kGap)) / seg);
-    const float sustainN = juce::jlimit (0.0f, 1.0f, (env.sy - 0.04f) / 0.90f);
+    const float sustainN = juce::jlimit (0.0f, 1.0f, 1.0f - (env.sy - 0.04f) / 0.90f);
     const float releaseN = juce::jlimit (0.0f, 1.0f, (kMax - env.rx) / seg);
 
     if (dragRole == NodeRole::Attack)

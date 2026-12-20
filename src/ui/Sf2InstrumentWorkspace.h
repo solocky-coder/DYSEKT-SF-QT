@@ -253,6 +253,7 @@ private:
     juce::Rectangle<int> tweakZones[kTweakKnobs];
     juce::Rectangle<int> tweakGroupZones[5];
     juce::Component*     waveformComp { nullptr };
+    int                  lastAuditionPreset { -2 };
     juce::Rectangle<int> waveformZone;
     int                  activeTweak { -1 };
     void layoutTweakRow (juce::Rectangle<int> rowBounds);

@@ -4,6 +4,8 @@
 //                    SFZ → sfizz backend
 // =============================================================================
 #include "SfzPlayer.h"
+#include <limits>
+#include "../ui/ZoneEnvelopeRanges.h"
 #include <cmath>   // std::log2, std::log10 — ADSR unit conversion (see applyFluidAdsrFromUi)
 #include "FluidSynthGlobalLock.h"
 
@@ -77,7 +79,13 @@ SfzPlayer::SfzPlayer()
         sf2Tweak[i].store (getSf2TweakDefaultNorm (i), std::memory_order_relaxed);
     for (auto& ch : chEnv)
         for (int k = 0; k < 4; ++k)
-            ch[k].store (getSf2TweakDefaultNorm (TweakEnvAttack + k), std::memory_order_relaxed);
+            ch[k].store (std::numeric_limits<float>::quiet_NaN(), std::memory_order_relaxed);
+    for (int c = 0; c < 16; ++c)
+    {
+        chAuthValid[c].store (false, std::memory_order_relaxed);
+        chAuth[c][0].store (0.001f, std::memory_order_relaxed); chAuth[c][1].store (0.001f, std::memory_order_relaxed);
+        chAuth[c][2].store (100.0f, std::memory_order_relaxed); chAuth[c][3].store (0.001f, std::memory_order_relaxed);
+    }
 
 #if XIVA_HAS_FLUIDSYNTH
     // Prevent FluidSynth from spawning its own audio driver thread.
@@ -399,12 +407,6 @@ float SfzPlayer::sf2TweakValue (int id, float n) noexcept
         case TweakDelayFeedback: return n * 0.90f;
         case TweakDelayMix:      return n;
         case TweakDrive:         return n;
-        case TweakEnvAttack: case TweakEnvDecay: case TweakEnvRelease:
-            // Timecents ADDED to the preset's authored time: 0 = as authored (the init state, matching the
-            // other players' instant attack / instant release), up to +12000 (x1024). Most presets are
-            // authored at ~1 ms, so +12000 turns a 1 ms attack into ~1 s.
-            return n * 12000.0f;
-        case TweakEnvSustain:    return n * 600.0f;                     // centibels of extra attenuation (0..60 dB)
         default:                 return 0.0f;
     }
 }
@@ -412,9 +414,23 @@ float SfzPlayer::sf2TweakValue (int id, float n) noexcept
 void SfzPlayer::setSf2Tweak (int id, float norm) noexcept
 {
     if (id < 0 || id >= kNumSf2Tweaks) return;
+    if (id >= TweakEnvAttack)
+    {
+        // Real units: seconds (cube-tapered knob, same ranges as the other players) / sustain level %.
+        // A negative norm means "back to as authored".
+        const int k = id - TweakEnvAttack;
+        float v = std::numeric_limits<float>::quiet_NaN();
+        if (norm >= 0.0f)
+        {
+            norm = juce::jmin (1.0f, norm);
+            v = k == 2 ? norm * 100.0f
+                       : ZoneEnv::knobToTime (norm, k == 0 ? ZoneEnv::kMaxAttackSec : k == 1 ? ZoneEnv::kMaxDecaySec : ZoneEnv::kMaxReleaseSec);
+        }
+        chEnv[envChannel.load (std::memory_order_relaxed)][k].store (v, std::memory_order_relaxed);
+        return;
+    }
     norm = juce::jlimit (0.0f, 1.0f, norm);
     if (id == TweakChorusLevel) { setChorus (norm); return; }
-    if (id >= TweakEnvAttack) { chEnv[envChannel.load (std::memory_order_relaxed)][id - TweakEnvAttack].store (norm, std::memory_order_relaxed); return; }
     sf2Tweak[id].store (norm, std::memory_order_relaxed);
     if (id == TweakChorusRate || id == TweakChorusDepth)
         applyFluidChorus();
@@ -423,13 +439,29 @@ void SfzPlayer::setSf2Tweak (int id, float norm) noexcept
 float SfzPlayer::getSf2Tweak (int id) const noexcept
 {
     if (id < 0 || id >= kNumSf2Tweaks) return 0.0f;
-    if (id >= TweakEnvAttack) return chEnv[envChannel.load (std::memory_order_relaxed)][id - TweakEnvAttack].load (std::memory_order_relaxed);
+    if (id >= TweakEnvAttack)
+    {
+        const int   ch = envChannel.load (std::memory_order_relaxed);
+        const int   k  = id - TweakEnvAttack;
+        float v = chEnv[ch][k].load (std::memory_order_relaxed);
+        if (std::isnan (v)) v = chAuth[ch][k].load (std::memory_order_relaxed);
+        return k == 2 ? juce::jlimit (0.0f, 1.0f, v * 0.01f)
+                      : ZoneEnv::timeToKnob (v, k == 0 ? ZoneEnv::kMaxAttackSec : k == 1 ? ZoneEnv::kMaxDecaySec : ZoneEnv::kMaxReleaseSec);
+    }
     return id == TweakChorusLevel ? chorus.load (std::memory_order_relaxed)
                                   : sf2Tweak[id].load (std::memory_order_relaxed);
 }
 
 juce::String SfzPlayer::getSf2TweakText (int id) const
 {
+    if (id >= TweakEnvAttack)
+    {
+        const float n = getSf2Tweak (id);
+        if (id == TweakEnvSustain) return juce::String (juce::roundToInt (n * 100.0f)) + "%";
+        const float sec = ZoneEnv::knobToTime (n, id == TweakEnvAttack ? ZoneEnv::kMaxAttackSec
+                                                : id == TweakEnvDecay  ? ZoneEnv::kMaxDecaySec : ZoneEnv::kMaxReleaseSec);
+        return sec < 1.0f ? juce::String (juce::roundToInt (sec * 1000.0f)) + " ms" : juce::String (sec, 2) + " s";
+    }
     const float v = sf2TweakValue (id, getSf2Tweak (id));
     switch (id)
     {
@@ -440,12 +472,6 @@ juce::String SfzPlayer::getSf2TweakText (int id) const
         case TweakChorusRate:  return juce::String (v, 2) + " Hz";
         case TweakChorusDepth: return juce::String (v, 1) + " ms";
         case TweakDelayTime:   return juce::String (juce::roundToInt (v)) + " ms";
-        case TweakEnvAttack: case TweakEnvDecay: case TweakEnvRelease:
-        {
-            const float mult = std::pow (2.0f, v / 1200.0f);   // time multiplier on the authored value
-            return "x" + (mult >= 10.0f ? juce::String (juce::roundToInt (mult)) : juce::String (mult, 2));
-        }
-        case TweakEnvSustain:  return "-" + juce::String (v / 10.0f, 1) + " dB";
         default:               return juce::String (juce::roundToInt (v * 100.0f)) + "%";   // level / feedback / mix / drive
     }
 }
@@ -1619,13 +1645,25 @@ void SfzPlayer::applyFluidAdsrFromUi()
         // The audition/preview channel (15) plays whichever preset is selected, so it mirrors the
         // envelope currently being edited; every other channel uses its own preset's values.
         const int src = (ch == 15) ? envChannel.load (std::memory_order_relaxed) : ch;
-        const auto cv = [this, src] (int k) { return sf2TweakValue (TweakEnvAttack + k, chEnv[src][k].load (std::memory_order_relaxed)); };
-        // fluid_synth_set_gen is additive on the preset/instrument generators, so these are offsets
-        // (centre / zero = the SoundFont plays exactly as authored).
-        fluid_synth_set_gen (synth, ch, GEN_VOLENVATTACK,  cv (0));
-        fluid_synth_set_gen (synth, ch, GEN_VOLENVDECAY,   cv (1));
-        fluid_synth_set_gen (synth, ch, GEN_VOLENVSUSTAIN, cv (2));
-        fluid_synth_set_gen (synth, ch, GEN_VOLENVRELEASE, cv (3));
+        const bool av = chAuthValid[src].load (std::memory_order_relaxed);
+        // The user edits real values; FluidSynth only takes offsets, so send (wanted - authored).
+        // Not edited (NaN) or authored values unknown -> 0 = the SoundFont plays as authored.
+        auto offset = [this, src, av] (int k) -> float
+        {
+            const float u = chEnv[src][k].load (std::memory_order_relaxed);
+            if (std::isnan (u) || ! av) return 0.0f;
+            const float a = chAuth[src][k].load (std::memory_order_relaxed);
+            if (k == 2)
+            {
+                auto cb = [] (float pct) { return -200.0f * std::log10 (juce::jlimit (0.01f, 100.0f, pct) * 0.01f); };
+                return cb (u) - cb (a);                                        // centibels of attenuation
+            }
+            return 1200.0f * std::log2 (juce::jmax (0.001f, u) / juce::jmax (0.001f, a));   // timecents
+        };
+        fluid_synth_set_gen (synth, ch, GEN_VOLENVATTACK,  offset (0));
+        fluid_synth_set_gen (synth, ch, GEN_VOLENVDECAY,   offset (1));
+        fluid_synth_set_gen (synth, ch, GEN_VOLENVSUSTAIN, offset (2));
+        fluid_synth_set_gen (synth, ch, GEN_VOLENVRELEASE, offset (3));
         fluid_synth_set_gen (synth, ch, GEN_FINETUNE,      fine);
     }
 #endif
@@ -1847,6 +1885,12 @@ void SfzPlayer::applyPendingLoad()
         sfontId = fluid_synth_sfload (synth,
                       owner->file.getFullPathName().toRawUTF8(), 1);
 
+        {   // authored volume envelopes of every preset, for the real-unit envelope knobs
+            auto m = sf2env::parse (owner->file);
+            const juce::ScopedLock sl (authoredEnvLock);
+            authoredEnvMap = std::move (m);
+        }
+
         if (sfontId == FLUID_FAILED)
         {
             delete_fluid_synth    (synth);    synth    = nullptr;
@@ -2035,4 +2079,30 @@ void SfzPlayer::pitchShiftBlock (const float* src, float* dst,
 
         dst[i] = src[idx1] + frac * (src[idx2] - src[idx1]);
     }
+}
+
+bool SfzPlayer::getAuthoredEnv (int bank, int preset, sf2env::Authored& out) const
+{
+    const juce::ScopedLock sl (authoredEnvLock);
+    const auto it = authoredEnvMap.find (sf2env::key (bank, preset));
+    if (it == authoredEnvMap.end()) return false;
+    out = it->second;
+    return true;
+}
+
+void SfzPlayer::setChannelAuthored (int ch, const sf2env::Authored& a) noexcept
+{
+    if (ch < 0 || ch > 15) return;
+    chAuth[ch][0].store (a.attackSec,  std::memory_order_relaxed);
+    chAuth[ch][1].store (a.decaySec,   std::memory_order_relaxed);
+    chAuth[ch][2].store (a.sustainPct, std::memory_order_relaxed);
+    chAuth[ch][3].store (a.releaseSec, std::memory_order_relaxed);
+    chAuthValid[ch].store (true, std::memory_order_relaxed);
+}
+
+void SfzPlayer::clearChannelEnv (int ch) noexcept
+{
+    if (ch < 0 || ch > 15) return;
+    for (int k = 0; k < 4; ++k)
+        chEnv[ch][k].store (std::numeric_limits<float>::quiet_NaN(), std::memory_order_relaxed);
 }

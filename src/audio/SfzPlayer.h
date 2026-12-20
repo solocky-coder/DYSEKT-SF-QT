@@ -41,6 +41,8 @@
 #include <vector>
 
 #include "Sf2ChannelMixer.h"
+#include "Sf2EnvParser.h"
+#include <map>
 #include "SfzLayerScanner.h"
 
 #if XIVA_HAS_FLUIDSYNTH
@@ -289,6 +291,14 @@ public:
     static float        getSf2TweakDefaultNorm (int id) noexcept;
     static float        sf2TweakValue          (int id, float norm) noexcept; ///< norm -> real units (Hz / cents / cB / ms / 0..1)
     void                setEnvChannel          (int fluidCh) noexcept { envChannel.store (juce::jlimit (2, 15, fluidCh), std::memory_order_relaxed); }
+
+    // ── Per-preset envelope in real units (seconds / % level) ───────────────────
+    //  The preset's AUTHORED envelope is read from the SF2 file when it loads. A channel shows the
+    //  authored values until the user edits one; an edited value is then applied as (wanted - authored)
+    //  so the knob really is the time/level you hear.
+    bool getAuthoredEnv     (int bank, int preset, sf2env::Authored& out) const;
+    void setChannelAuthored (int fluidCh, const sf2env::Authored& a) noexcept;   ///< UI thread: authored values of the preset on a channel
+    void clearChannelEnv    (int fluidCh) noexcept;                              ///< forget user edits (back to as-authored)
     void                setSf2Tweak            (int id, float norm) noexcept;
     float               getSf2Tweak            (int id) const noexcept;
     juce::String        getSf2TweakText        (int id) const;
@@ -573,7 +583,11 @@ private:
     // ── SF2 TWEAK state (see Sf2Tweak). TweakChorusLevel is stored in `chorus`. ──
     std::atomic<float> sf2Tweak[kNumSf2Tweaks];
     std::atomic<int>   envChannel { 2 };            ///< FluidSynth channel the TweakEnv* knobs edit
-    std::atomic<float> chEnv[16][4];                ///< per-channel normalised A/D/S/R offsets
+    std::atomic<float> chEnv[16][4];                ///< per-channel USER A/D/S/R: seconds / sustain % (NaN = not edited -> as authored)
+    std::atomic<float> chAuth[16][4];               ///< per-channel authored A/D/S/R of its preset (seconds / sustain %)
+    std::atomic<bool>  chAuthValid[16];
+    mutable juce::CriticalSection authoredEnvLock;  ///< UI + loader thread only, never the audio thread
+    std::map<uint32_t, sf2env::Authored> authoredEnvMap;
     std::vector<float> delayBufL, delayBufR;           // audio thread, sized in prepare()
     int                delayWritePos { 0 };
     float              delayLpL { 0.f }, delayLpR { 0.f };   // feedback damping (one-pole LP)

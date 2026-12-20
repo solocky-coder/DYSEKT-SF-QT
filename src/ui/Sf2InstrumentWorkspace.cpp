@@ -1310,12 +1310,35 @@ void Sf2InstrumentWorkspace::timerCallback()
 {
     presetList = processor.sfzPlayer.getPresetList();
 
-    // Point the PRESET ENV knobs at the active preset's FluidSynth channel (grid channel numbers are 1-based).
+    // Point the PRESET ENV knobs at the active preset's FluidSynth channel (grid channel numbers are 1-based)
+    // and hand each assigned preset's AUTHORED envelope to its channel so the knobs can work in real units.
     {
         const auto& chMap = programGrid.getPresetChannels();
-        const auto  it    = chMap.find (effectiveDisplayPresetIndex());
+        const int   sel   = effectiveDisplayPresetIndex();
+        const auto  it    = chMap.find (sel);
+        const bool  assigned = it != chMap.end() && it->second >= 1;
         // Unassigned presets are auditioned on FluidSynth channel 15, so edit that slot for them.
-        processor.sfzPlayer.setEnvChannel (it != chMap.end() && it->second >= 1 ? it->second - 1 : 15);
+        processor.sfzPlayer.setEnvChannel (assigned ? it->second - 1 : 15);
+
+        sf2env::Authored a;
+        for (const auto& kv : chMap)
+            if (kv.second >= 1 && kv.first >= 0 && kv.first < (int) presetList.size()
+                && processor.sfzPlayer.getAuthoredEnv (presetList[(size_t) kv.first].bank, presetList[(size_t) kv.first].preset, a))
+                processor.sfzPlayer.setChannelAuthored (kv.second - 1, a);
+
+        if (! assigned)
+        {
+            if (sel != lastAuditionPreset)
+            {
+                processor.sfzPlayer.clearChannelEnv (15);   // a new audition starts from its own authored envelope
+                lastAuditionPreset = sel;
+            }
+            if (sel >= 0 && sel < (int) presetList.size()
+                && processor.sfzPlayer.getAuthoredEnv (presetList[(size_t) sel].bank, presetList[(size_t) sel].preset, a))
+                processor.sfzPlayer.setChannelAuthored (15, a);
+        }
+        else
+            lastAuditionPreset = -2;
     }
 
     if (programGrid.getPresets().empty() && ! presetList.empty())
@@ -1674,7 +1697,8 @@ void Sf2InstrumentWorkspace::mouseDoubleClick (const juce::MouseEvent& e)
     for (int i = 0; i < kTweakKnobs; ++i)
         if (tweakZones[i].contains (pos))
         {
-            processor.sfzPlayer.setSf2Tweak (i, SfzPlayer::getSf2TweakDefaultNorm (i));
+            // Envelope knobs reset to the preset's authored value (negative = not edited).
+            processor.sfzPlayer.setSf2Tweak (i, i >= SfzPlayer::TweakEnvAttack ? -1.0f : SfzPlayer::getSf2TweakDefaultNorm (i));
             repaint();
             return;
         }
