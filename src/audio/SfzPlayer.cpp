@@ -1611,7 +1611,10 @@ void SfzPlayer::applyFluidAdsrFromUi()
     const float fine = fineTune.load (std::memory_order_relaxed);
     for (int ch = 2; ch < 16; ++ch)
     {
-        const auto cv = [this, ch] (int k) { return sf2TweakValue (TweakEnvAttack + k, chEnv[ch][k].load (std::memory_order_relaxed)); };
+        // The audition/preview channel (15) plays whichever preset is selected, so it mirrors the
+        // envelope currently being edited; every other channel uses its own preset's values.
+        const int src = (ch == 15) ? envChannel.load (std::memory_order_relaxed) : ch;
+        const auto cv = [this, src] (int k) { return sf2TweakValue (TweakEnvAttack + k, chEnv[src][k].load (std::memory_order_relaxed)); };
         // fluid_synth_set_gen is additive on the preset/instrument generators, so these are offsets
         // (centre / zero = the SoundFont plays exactly as authored).
         fluid_synth_set_gen (synth, ch, GEN_VOLENVATTACK,  cv (0));

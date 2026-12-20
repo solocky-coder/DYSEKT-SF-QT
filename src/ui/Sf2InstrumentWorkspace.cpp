@@ -1296,8 +1296,8 @@ void Sf2InstrumentWorkspace::timerCallback()
     {
         const auto& chMap = programGrid.getPresetChannels();
         const auto  it    = chMap.find (effectiveDisplayPresetIndex());
-        if (it != chMap.end() && it->second >= 1)
-            processor.sfzPlayer.setEnvChannel (it->second - 1);
+        // Unassigned presets are auditioned on FluidSynth channel 15, so edit that slot for them.
+        processor.sfzPlayer.setEnvChannel (it != chMap.end() && it->second >= 1 ? it->second - 1 : 15);
     }
 
     if (programGrid.getPresets().empty() && ! presetList.empty())
