@@ -391,8 +391,8 @@ float SfzPlayer::getSf2TweakDefaultNorm (int id) noexcept
     }
 }
 
-// Envelope init shared with the Slicer/SFZ player defaults: 5 ms attack, 100 ms decay, 100 % sustain, 50 ms release.
-static constexpr float kEnvInit[4] = { 0.005f, 0.1f, 100.0f, 0.05f };
+// Envelope init = the Multisampler zone defaults: instant attack, 0 decay, full sustain, 5 ms release (click guard).
+static constexpr float kEnvInit[4] = { 0.0f, 0.0f, 100.0f, 0.005f };
 
 float SfzPlayer::sf2TweakValue (int id, float n) noexcept
 {
