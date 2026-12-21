@@ -880,7 +880,7 @@ void Sf2WaveformLcd::paint (juce::Graphics& g)
 
     drawHeader           (g, lcdArea);
     drawWaveformBackdrop (g, lcdArea);
-    drawLoopOverlay      (g, lcdArea);
+    // (loop overlay removed: the SF2 player has no editable loop setting, and the SoundFont's own loop points are not user-facing)
     drawEnvelope         (g, lcdArea);
     drawNodes            (g, nodeArea);
     drawPlayhead         (g, lcdArea);
