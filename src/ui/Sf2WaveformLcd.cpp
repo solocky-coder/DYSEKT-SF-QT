@@ -815,7 +815,18 @@ void Sf2WaveformLcd::drawPlayhead (juce::Graphics& g, const juce::Rectangle<floa
     const int elapsed = processor.sfzPlayer.getPreviewPositionSample();
     if (elapsed <= 0 || cachedTotalFrames <= 0) return;
 
-    const int posSample = elapsed;
+    // The waveform strip holds several rendered notes back to back, so one note only lasts a fraction
+    // of it. Scale time so that the played note's own length spans the WHOLE waveform: the playhead
+    // starts at the left edge and reaches the right edge as that note finishes, for every key.
+    int regionLen = cachedTotalFrames;
+    const int note = processor.sfzPlayer.getLastTriggeredNote();
+    if (note >= 0)
+    {
+        auto zones = processor.previewZones3.get();
+        for (const auto& z : *zones)
+            if (z.midiNote == note && z.endSample > z.startSample) { regionLen = z.endSample - z.startSample; break; }
+    }
+    const int posSample = (int) ((double) elapsed * (double) cachedTotalFrames / (double) juce::jmax (1, regionLen));
     if (posSample >= cachedTotalFrames) return;   // past the end of the waveform
 
     const float windowFrac = 1.0f / cachedZoom;
