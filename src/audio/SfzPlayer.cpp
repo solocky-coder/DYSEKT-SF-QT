@@ -391,6 +391,9 @@ float SfzPlayer::getSf2TweakDefaultNorm (int id) noexcept
     }
 }
 
+// Envelope init shared with the Slicer/SFZ player defaults: 5 ms attack, 100 ms decay, 100 % sustain, 50 ms release.
+static constexpr float kEnvInit[4] = { 0.005f, 0.1f, 100.0f, 0.05f };
+
 float SfzPlayer::sf2TweakValue (int id, float n) noexcept
 {
     n = juce::jlimit (0.0f, 1.0f, n);
@@ -444,7 +447,7 @@ float SfzPlayer::getSf2Tweak (int id) const noexcept
         const int   ch = envChannel.load (std::memory_order_relaxed);
         const int   k  = id - TweakEnvAttack;
         float v = chEnv[ch][k].load (std::memory_order_relaxed);
-        if (std::isnan (v)) v = chAuth[ch][k].load (std::memory_order_relaxed);
+        if (std::isnan (v)) v = kEnvInit[k];   // init = the other players' defaults
         return k == 2 ? juce::jlimit (0.0f, 1.0f, v * 0.01f)
                       : ZoneEnv::timeToKnob (v, k == 0 ? ZoneEnv::kMaxAttackSec : k == 1 ? ZoneEnv::kMaxDecaySec : ZoneEnv::kMaxReleaseSec);
     }
@@ -1650,8 +1653,9 @@ void SfzPlayer::applyFluidAdsrFromUi()
         // Not edited (NaN) or authored values unknown -> 0 = the SoundFont plays as authored.
         auto offset = [this, src, av] (int k) -> float
         {
-            const float u = chEnv[src][k].load (std::memory_order_relaxed);
-            if (std::isnan (u) || ! av) return 0.0f;
+            float u = chEnv[src][k].load (std::memory_order_relaxed);
+            if (std::isnan (u)) u = kEnvInit[k];   // untouched knob = init values (same as the other players)
+            if (! av) return 0.0f;
             const float a = chAuth[src][k].load (std::memory_order_relaxed);
             if (k == 2)
             {
