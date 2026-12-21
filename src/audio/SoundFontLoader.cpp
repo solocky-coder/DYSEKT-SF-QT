@@ -996,6 +996,10 @@ private:
             // here rather than mirroring SfzPlayer's live reverb/chorus settings.
             fluid_settings_setint (settings, "synth.reverb.active", 0);
             fluid_settings_setint (settings, "synth.chorus.active", 0);
+            // SF2 player preview: only the selected preset's samples are needed, so load them on
+            // demand instead of decoding the whole SoundFont for every preset switch.
+            if (target == SoundFontLoadTarget::SfPlayer)
+                fluid_settings_setint (settings, "synth.dynamic-sample-loading", 1);
 
             synth = new_fluid_synth (settings);
             fluid_synth_set_sample_rate (synth, (float) sampleRate);
@@ -1067,6 +1071,24 @@ private:
             // Fallback: assume standard piano range
             for (int n = 21; n <= 108; ++n)
                 activeNotes.push_back (n);
+        }
+
+        // SF2 player waveform: rendering every responsive note (up to 88 x 2.8 s of audio) made each
+        // preset switch take many seconds. A handful of notes spread across the range is enough
+        // to draw the waveform, so thin the list (and keep the note nearest middle C).
+        if (target == SoundFontLoadTarget::SfPlayer && activeNotes.size() > 6)
+        {
+            constexpr int kWant = 5;
+            std::vector<int> pick;
+            for (int i = 0; i < kWant; ++i)
+                pick.push_back (activeNotes[(size_t) ((double) i * (double) (activeNotes.size() - 1) / (double) (kWant - 1))]);
+            int nearest = activeNotes.front();
+            for (int n : activeNotes)
+                if (std::abs (n - 60) < std::abs (nearest - 60)) nearest = n;
+            pick.push_back (nearest);
+            std::sort (pick.begin(), pick.end());
+            pick.erase (std::unique (pick.begin(), pick.end()), pick.end());
+            activeNotes = std::move (pick);
         }
 
         // ── Step 2: render each active note ───────────────────────────────────

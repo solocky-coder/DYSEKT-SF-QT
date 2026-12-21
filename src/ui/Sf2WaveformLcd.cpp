@@ -823,8 +823,13 @@ void Sf2WaveformLcd::drawPlayhead (juce::Graphics& g, const juce::Rectangle<floa
     if (note >= 0)
     {
         auto zones = processor.previewZones3.get();
+        int bestDist = 1000;   // the thinned preview holds only a few notes: use the nearest rendered one
         for (const auto& z : *zones)
-            if (z.midiNote == note && z.endSample > z.startSample) { regionLen = z.endSample - z.startSample; break; }
+            if (z.endSample > z.startSample && std::abs (z.midiNote - note) < bestDist)
+            {
+                bestDist  = std::abs (z.midiNote - note);
+                regionLen = z.endSample - z.startSample;
+            }
     }
     const int posSample = (int) ((double) elapsed * (double) cachedTotalFrames / (double) juce::jmax (1, regionLen));
     if (posSample >= cachedTotalFrames) return;   // past the end of the waveform
