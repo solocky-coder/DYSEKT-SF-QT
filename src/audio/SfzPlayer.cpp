@@ -1691,10 +1691,20 @@ void SfzPlayer::applyFluidFilterFromUi()
     const float cutoffCents = hzToAbsoluteCents (sf2FilterCutoffHz.load (std::memory_order_relaxed));
     const float resCb       = resonancePercentToCentibels (sf2FilterResonancePct.load (std::memory_order_relaxed));
 
+    // One-pole smoothing at block rate so knob moves don't zipper.
+    if (! filterSmInit) { filterCutSm = cutoffCents; filterResSm = resCb; filterSmInit = true; }
+    else
+    {
+        filterCutSm += (cutoffCents - filterCutSm) * 0.3f;
+        filterResSm += (resCb       - filterResSm) * 0.3f;
+        if (std::abs (cutoffCents - filterCutSm) < 1.0f) filterCutSm = cutoffCents;
+        if (std::abs (resCb       - filterResSm) < 0.5f) filterResSm = resCb;
+    }
+
     for (int ch = 2; ch < 16; ++ch)
     {
-        fluid_synth_set_gen (synth, ch, GEN_FILTERFC, cutoffCents);
-        fluid_synth_set_gen (synth, ch, GEN_FILTERQ,  resCb);
+        fluid_synth_set_gen (synth, ch, GEN_FILTERFC, filterCutSm);
+        fluid_synth_set_gen (synth, ch, GEN_FILTERQ,  filterResSm);
     }
 #endif
 }

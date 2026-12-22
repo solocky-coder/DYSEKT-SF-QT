@@ -679,6 +679,8 @@ private:
      *  envelope). Harmless no-op when FluidSynth is unavailable or no
      *  synthesizer instance exists. No-op for SFZ. */
     void applyFluidFilterFromUi();
+    float filterCutSm = 0.0f, filterResSm = 0.0f;
+    bool  filterSmInit = false;
 
     // ── Private helpers ───────────────────────────────────────────────────────
     void applyPendingLoad();             ///< called at top of process()

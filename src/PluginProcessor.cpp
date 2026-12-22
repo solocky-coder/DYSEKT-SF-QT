@@ -4563,6 +4563,33 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         markerPendingSlice = -1;
         markerIdleCounter  = 0;
     }
+
+    // ── Master safety limiter ────────────────────────────────────────────────
+    // Transparent below the ceiling (gain stays exactly 1.0). Instant attack on
+    // overs, ~120 ms release, stereo-linked, then a hard clamp so nothing ever
+    // exceeds full scale (FluidSynth runs at gain 2.0 and the players sum).
+    {
+        const int nCh = buffer.getNumChannels();
+        const int nS  = buffer.getNumSamples();
+        constexpr float ceiling = 0.98f;
+        const float relCoef = std::exp (-1.0f / (0.12f * (float) juce::jmax (8000.0, getSampleRate())));
+        float g = limiterGain;
+        for (int i = 0; i < nS; ++i)
+        {
+            float pk = 0.0f;
+            for (int c = 0; c < nCh; ++c)
+                pk = juce::jmax (pk, std::abs (buffer.getReadPointer (c)[i]));
+            const float need = pk > ceiling ? ceiling / pk : 1.0f;
+            if (need < g) g = need;
+            else          g = 1.0f - (1.0f - g) * relCoef;
+            for (int c = 0; c < nCh; ++c)
+            {
+                float* d = buffer.getWritePointer (c);
+                d[i] = juce::jlimit (-1.0f, 1.0f, d[i] * g);
+            }
+        }
+        limiterGain = g;
+    }
 }
     }  // end smoother block
 
