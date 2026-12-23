@@ -272,7 +272,7 @@ public:
     //  Every control is a normalised 0..1 value (UI knobs drag in that space);
     //  the real-unit mapping and display text live in sf2TweakValue()/
     //  getSf2TweakText(). Same UI-atomic / reapply-every-block pattern as the
-    //  ADSR and filter controls. Not saved with the project (like the filter).
+    //  ADSR and filter controls. Saved with the project (writeTweakState).
     //    LFO     -> FluidSynth mod-LFO generators (triangle, SF2-fixed shape)
     //    CHORUS  -> FluidSynth's built-in chorus (rate / depth / level)
     //    DELAY   -> JUCE DSP on the SF2 bus, after the reverb
@@ -301,6 +301,9 @@ public:
     void clearChannelEnv    (int fluidCh) noexcept;                              ///< forget user edits (back to as-authored)
     void                setSf2Tweak            (int id, float norm) noexcept;
     float               getSf2Tweak            (int id) const noexcept;
+    /** Project persistence of SF2 tweak knobs, filter and per-channel preset envelopes. */
+    void                writeTweakState (juce::OutputStream& out) const;
+    void                readTweakState  (juce::InputStream& in);
     juce::String        getSf2TweakText        (int id) const;
 
     /**

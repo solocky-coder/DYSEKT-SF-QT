@@ -2120,3 +2120,34 @@ void SfzPlayer::clearChannelEnv (int ch) noexcept
     for (int k = 0; k < 4; ++k)
         chEnv[ch][k].store (std::numeric_limits<float>::quiet_NaN(), std::memory_order_relaxed);
 }
+
+
+// ── Project persistence: SF2 tweaks (LFO/chorus/delay/drive), filter, per-channel envelopes ──
+void SfzPlayer::writeTweakState (juce::OutputStream& out) const
+{
+    out.writeInt (TweakEnvAttack);                       // number of plain tweak knobs stored
+    for (int i = 0; i < TweakEnvAttack; ++i)
+        out.writeFloat (getSf2Tweak (i));
+    out.writeFloat (getSf2FilterCutoff());
+    out.writeFloat (getSf2FilterResonance());
+    for (int ch = 2; ch < 16; ++ch)
+        for (int k = 0; k < 4; ++k)
+            out.writeFloat (chEnv[ch][k].load (std::memory_order_relaxed));
+}
+
+void SfzPlayer::readTweakState (juce::InputStream& in)
+{
+    const int n = in.readInt();
+    for (int i = 0; i < n; ++i)
+    {
+        const float v = in.readFloat();
+        if (i < TweakEnvAttack && std::isfinite (v))
+            setSf2Tweak (i, juce::jlimit (0.0f, 1.0f, v));
+    }
+    const float fc = in.readFloat(), fr = in.readFloat();
+    if (std::isfinite (fc)) setSf2FilterCutoff (fc);
+    if (std::isfinite (fr)) setSf2FilterResonance (fr);
+    for (int ch = 2; ch < 16; ++ch)
+        for (int k = 0; k < 4; ++k)
+            chEnv[ch][k].store (in.readFloat(), std::memory_order_relaxed);   // NaN = not edited
+}

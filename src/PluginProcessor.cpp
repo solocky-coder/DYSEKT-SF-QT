@@ -5340,7 +5340,7 @@ void XivaProcessor::getStateInformation (juce::MemoryBlock& destData)
     juce::MemoryOutputStream stream (destData, false);
 
     // Version
-    stream.writeInt (27);
+    stream.writeInt (28);
 
     // APVTS state
     auto state = apvts.copyState();
@@ -5480,6 +5480,9 @@ void XivaProcessor::getStateInformation (juce::MemoryBlock& destData)
     // blank "New Instrument" with zero zones. See
     // getSavedMultisamplerInstrumentJson()'s declaration comment.
     stream.writeString (savedMultisamplerInstrumentJson);
+
+    // v28: SF2 tweak knobs, filter and per-channel preset envelopes
+    sfzPlayer.writeTweakState (stream);
 }
 
 void XivaProcessor::setStateInformation (const void* data, int sizeInBytes)
@@ -5493,7 +5496,7 @@ void XivaProcessor::setStateInformation (const void* data, int sizeInBytes)
     // in between silently failed this check and bailed out of restoring
     // *anything* -- slices, sample, SFZ/SF2 player state, sequencer, all of
     // it -- on the very next load. Cap now tracks the current write version.
-    if (version < 16 || version > 27)
+    if (version < 16 || version > 28)
         return;
 
     // APVTS state
@@ -5734,6 +5737,10 @@ void XivaProcessor::setStateInformation (const void* data, int sizeInBytes)
     savedMultisamplerInstrumentJson = (version >= 27 && ! stream.isExhausted())
                                            ? stream.readString()
                                            : juce::String();
+
+    // v28: SF2 tweak knobs / filter / per-preset envelopes
+    if (version >= 28 && ! stream.isExhausted())
+        sfzPlayer.readTweakState (stream);
 
     // Mirror the restored sfPlayerChannelMask into savedSfPlayerChannelMask so
     // that switching to Slicer mode and back preserves the loaded channel range.
