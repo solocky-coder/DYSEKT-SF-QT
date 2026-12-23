@@ -333,6 +333,12 @@ private:
     void toggleShortcutsPanel();
 
     void toggleThemeEditor();
+    /** Live theme refresh: re-tints cached component colours, swaps flat/skinned look-and-feel,
+        re-lays out if needed and repaints every window. Coalesced to one run per message-loop turn. */
+    void refreshTheme();
+    void refreshThemeNow();
+    ThemeData colourBase;              // theme the components' explicit colours currently reflect
+    bool themeRefreshPending = false;
     void toggleSeqPanel();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (XivaEditor)

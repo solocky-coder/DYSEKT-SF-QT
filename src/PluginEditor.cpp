@@ -48,6 +48,7 @@ XivaEditor::XivaEditor (XivaProcessor& p)
 {
  juce::LookAndFeel::setDefaultLookAndFeel (&lnf);
  setLookAndFeel (&lnf);
+ colourBase = getTheme();
 
 #if XIVA_STANDALONE
  // Standalone only: MainWindow constructs a single NetworkAudioProcessor
@@ -1370,6 +1371,105 @@ void XivaEditor::setSlotWindowPickModeActive (bool active)
 }
 #endif
 
+// ── Live theme refresh ────────────────────────────────────────────────────────
+namespace
+{
+    // Widgets store explicit colours (setColour (id, getTheme().x)) when they are built, so a plain
+    // repaint keeps drawing the OLD theme. Re-tint every stored colour that matches a colour of the
+    // previous theme (exact match, or same RGB with another alpha) to the new theme's colour.
+    struct ColourMap { std::vector<std::pair<juce::Colour, juce::Colour>> pairs; };
+
+    ColourMap makeColourMap (const ThemeData& o, const ThemeData& n)
+    {
+        ColourMap m;
+        auto add = [&m] (juce::Colour a, juce::Colour b) { if (a != b) m.pairs.emplace_back (a, b); };
+        add (o.background, n.background);   add (o.waveformBg, n.waveformBg);
+        add (o.darkBar, n.darkBar);         add (o.foreground, n.foreground);
+        add (o.header, n.header);           add (o.waveform, n.waveform);
+        add (o.selectionOverlay, n.selectionOverlay);
+        add (o.lockActive, n.lockActive);   add (o.lockInactive, n.lockInactive);
+        add (o.gridLine, n.gridLine);       add (o.accent, n.accent);
+        add (o.button, n.button);           add (o.buttonHover, n.buttonHover);
+        add (o.separator, n.separator);
+        for (int i = 0; i < ThemeData::kSlicePaletteSize; ++i) add (o.slicePalette[i], n.slicePalette[i]);
+        return m;
+    }
+
+    void retintTree (juce::Component& c, const ColourMap& m)
+    {
+        auto& props = c.getProperties();
+        bool changed = false;
+        for (int i = 0; i < props.size(); ++i)
+        {
+            const auto name = props.getName (i).toString();
+            if (! name.startsWith ("jcclr_")) continue;
+            const juce::Colour cur ((juce::uint32) (int) props.getValueAt (i));
+            for (auto& pr : m.pairs)
+            {
+                if (cur == pr.first)
+                {
+                    props.set (props.getName (i), (int) pr.second.getARGB());
+                    changed = true; break;
+                }
+                if (cur.getARGB() << 8 == pr.first.getARGB() << 8 && cur.getAlpha() != pr.first.getAlpha())
+                {
+                    props.set (props.getName (i), (int) pr.second.withAlpha (cur.getAlpha()).getARGB());
+                    changed = true; break;
+                }
+            }
+        }
+        if (changed) c.repaint();
+        for (auto* child : c.getChildren())
+            retintTree (*child, m);
+    }
+}
+
+void XivaEditor::refreshTheme()
+{
+    if (themeRefreshPending) return;
+    themeRefreshPending = true;
+    juce::Component::SafePointer<XivaEditor> safe (this);
+    juce::MessageManager::callAsync ([safe]
+    {
+        if (safe == nullptr) return;
+        safe->themeRefreshPending = false;
+        safe->refreshThemeNow();
+    });
+}
+
+void XivaEditor::refreshThemeNow()
+{
+    const ThemeData& t = getTheme();
+
+    const auto map = makeColourMap (colourBase, t);
+    const bool flatChanged = colourBase.isFlat() != t.isFlat();
+    colourBase = t;
+
+    if (flatChanged)
+    {
+        setLookAndFeel (t.isFlat() ? (juce::LookAndFeel*) &benchLnf : (juce::LookAndFeel*) &lnf);
+        resized();   // Bench adds/removes the nav rail
+    }
+    lnf.setColour (juce::ResizableWindow::backgroundColourId, t.background);
+    benchLnf.setColour (juce::ResizableWindow::backgroundColourId, t.background);
+
+    if (! map.pairs.empty())
+    {
+        retintTree (*this, map);
+       #if XIVA_STANDALONE
+        retintTree (slotWindow, map);
+        retintTree (pianoRollPanel, map);
+       #endif
+    }
+
+    sendLookAndFeelChange();
+   #if XIVA_STANDALONE
+    slotWindow.sendLookAndFeelChange();
+    pianoRollPanel.sendLookAndFeelChange();
+   #endif
+    repaint();
+}
+
 void XivaEditor::toggleThemeEditor()
 {
  if (themeEditorPanel != nullptr)
@@ -1390,7 +1490,7 @@ void XivaEditor::toggleThemeEditor()
  {
  setTheme (t);
  processor.sliceManager.setSlicePalette (t.slicePalette);
- repaint();
+ refreshTheme();
  };
 
  themeEditorPanel->onThemeSaved = [this] (const juce::String& name)
@@ -2887,6 +2987,7 @@ void XivaEditor::applyTheme (const juce::String& themeName)
  saveUserSettings (themeName);
  applyWindowIcon (this);
  resized();   // Bench adds/removes the nav rail, so the layout must be redone
+ refreshThemeNow();
  repaint(); return;
  }
  }
