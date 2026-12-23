@@ -187,6 +187,7 @@ juce::String MultisamplerZoneLcd::labelFor (MultisamplerZoneField field) const
         case MultisamplerZoneField::eq3Bw:       return "BW 3";
         case MultisamplerZoneField::lowVelocity:  return "V LO";
         case MultisamplerZoneField::highVelocity: return "V HI";
+        case MultisamplerZoneField::loopAuto:     return "A.LOOP";
         case MultisamplerZoneField::kCount:      break;   // sentinel, never a real field
     }
     return {};
@@ -230,6 +231,7 @@ float MultisamplerZoneLcd::getFieldValue (MultisamplerZoneField field) const
         case MultisamplerZoneField::eq3Bw:       return snapshot.eq3Bw;
         case MultisamplerZoneField::lowVelocity:  return (float) snapshot.lowVelocity;
         case MultisamplerZoneField::highVelocity: return (float) snapshot.highVelocity;
+        case MultisamplerZoneField::loopAuto:     return 0.0f;
         case MultisamplerZoneField::kCount:      break;   // sentinel, never a real field
     }
     return 0.0f;
@@ -300,6 +302,7 @@ float MultisamplerZoneLcd::normForField (MultisamplerZoneField field) const
             return juce::jlimit (0.0f, 1.0f, (v - 0.1f) / 3.9f);
         case MultisamplerZoneField::lowVelocity:
         case MultisamplerZoneField::highVelocity: return juce::jlimit (0.0f, 1.0f, (v - 1.0f) / 126.0f);
+        case MultisamplerZoneField::loopAuto:     return 0.0f;
         case MultisamplerZoneField::kCount:
             break;   // sentinel, never a real field
     }
@@ -360,6 +363,7 @@ float MultisamplerZoneLcd::nativeFromNorm (MultisamplerZoneField field, float no
             return norm * 3.9f + 0.1f;
         case MultisamplerZoneField::lowVelocity:
         case MultisamplerZoneField::highVelocity: return 1.0f + norm * 126.0f;
+        case MultisamplerZoneField::loopAuto:     return 0.0f;
         case MultisamplerZoneField::kCount: break;   // sentinel, never a real field
     }
     return norm;
@@ -406,6 +410,7 @@ float MultisamplerZoneLcd::defaultValueFor (MultisamplerZoneField field) const
         case MultisamplerZoneField::eq3Bw:       return 1.0f;
         case MultisamplerZoneField::lowVelocity:  return 1.0f;
         case MultisamplerZoneField::highVelocity: return 127.0f;
+        case MultisamplerZoneField::loopAuto:     return 0.0f;
         case MultisamplerZoneField::kCount:      break;   // sentinel, never a real field
     }
     return 0.0f;
@@ -457,6 +462,7 @@ float MultisamplerZoneLcd::dragScaleFor (MultisamplerZoneField field, bool fineM
         case MultisamplerZoneField::eq3Bw:       scale = 0.03f;  break; // 0.1..4.0 octaves
         case MultisamplerZoneField::lowVelocity:
         case MultisamplerZoneField::highVelocity: scale = 0.5f;  break; // ~2px per velocity step
+        case MultisamplerZoneField::loopAuto:     scale = 0.0f;  break; // momentary button
         case MultisamplerZoneField::kCount:      break;   // sentinel, never a real field
     }
     return fineMode ? scale * kFineModeScale : scale;
@@ -532,6 +538,7 @@ juce::String MultisamplerZoneLcd::formatFieldValue (MultisamplerZoneField field)
         case MultisamplerZoneField::eq3Bw: return juce::String (snapshot.eq3Bw, 2);
         case MultisamplerZoneField::lowVelocity:  return juce::String (snapshot.lowVelocity);
         case MultisamplerZoneField::highVelocity: return juce::String (snapshot.highVelocity);
+        case MultisamplerZoneField::loopAuto:     return "RUN";
         case MultisamplerZoneField::kCount: break;   // sentinel, never a real field
     }
     return {};
@@ -606,6 +613,7 @@ void MultisamplerZoneLcd::paint (juce::Graphics& g)
         playback.push_back (MultisamplerZoneField::loopEndPos);
         playback.push_back (MultisamplerZoneField::loopOnly);
         playback.push_back (MultisamplerZoneField::loopPingPong);
+        playback.push_back (MultisamplerZoneField::loopAuto);
     }
     if (outputBusVisible)
         playback.push_back (MultisamplerZoneField::outputBus);
@@ -807,6 +815,8 @@ void MultisamplerZoneLcd::drawCell (juce::Graphics& g, juce::Rectangle<int> boun
         drawEnvToggleCell (g, bounds, idx);
     else if (field == MultisamplerZoneField::loopOnly)
         drawTogglePill (g, bounds, field, snapshot.loopOnly, idx);
+    else if (field == MultisamplerZoneField::loopAuto)
+        drawTogglePill (g, bounds, field, false, idx);
     else if (field == MultisamplerZoneField::reverse)
         drawTogglePill (g, bounds, field, snapshot.reverse, idx);
     else if (field == MultisamplerZoneField::loopPingPong)
@@ -1164,6 +1174,12 @@ void MultisamplerZoneLcd::mouseDown (const juce::MouseEvent& e)
             return;
         }
 
+        if (cell.field == MultisamplerZoneField::loopAuto)
+        {
+            applyDrag (cell.field, 1.0f, /*commit=*/true);   // momentary: run auto-detect
+            return;
+        }
+
         if (cell.field == MultisamplerZoneField::envelopeOn)
         {
             applyDrag (cell.field, snapshot.envelopeOn ? 0.0f : 1.0f, /*commit=*/true);
@@ -1296,6 +1312,7 @@ void MultisamplerZoneLcd::applyDrag (MultisamplerZoneField field, float rawValue
         case MultisamplerZoneField::eq3Bw:       snapshot.eq3Bw   = rawValue; break;
         case MultisamplerZoneField::lowVelocity:  snapshot.lowVelocity  = juce::roundToInt (rawValue); break;
         case MultisamplerZoneField::highVelocity: snapshot.highVelocity = juce::roundToInt (rawValue); break;
+        case MultisamplerZoneField::loopAuto:     break;   // momentary: nothing to mirror
         case MultisamplerZoneField::kCount:      break;   // sentinel, never a real field
     }
 

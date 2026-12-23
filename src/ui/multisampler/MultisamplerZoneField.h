@@ -48,6 +48,7 @@ enum class MultisamplerZoneField
     eq3Bw,
     lowVelocity,    // appended after the original fields so existing MIDI Learn slots keep their numbers
     highVelocity,
+    loopAuto,       // momentary: auto-detect a seamless loop (appended last so MIDI Learn slots keep their numbers)
 
     // Sentinel — NOT a real field. Always the last enumerator, so its
     // integer value equals the number of real fields above. Used to size

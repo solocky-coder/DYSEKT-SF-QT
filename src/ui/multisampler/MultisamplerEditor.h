@@ -245,6 +245,8 @@ public:
         ZoneMapView's own onZoneEditing (live) vs. onZoneEditCommitted
         (commit) split. No-op if nothing is currently selected/editable. */
     void applyZoneFieldEdit (MultisamplerZoneField field, float value, bool isCommit);
+    /** Background seamless-loop detection for the inspected zone (see audio/LoopFinder.h). */
+    void startAutoLoop();
     void showDrumPadContextMenu (int note, juce::Point<int> screenPosition);
 
     /** Shows the right-click "Learn MIDI CC" / "Clear" popup for one

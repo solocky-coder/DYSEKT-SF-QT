@@ -88,6 +88,7 @@ static const char* const gSlotParamNames[kMidiLearnNumSlots] = {
     "MS EQ3 Bandwidth",       // 76 eq3Bw
     "MS Low Velocity",        // 77 lowVelocity
     "MS High Velocity",       // 78 highVelocity
+    "MS Auto Loop",           // 79 loopAuto
     "Grain Position",
     "Grain Scan",
     "Grain Jitter",

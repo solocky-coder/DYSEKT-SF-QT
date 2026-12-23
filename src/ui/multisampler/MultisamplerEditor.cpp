@@ -1,4 +1,5 @@
 #include "MultisamplerEditor.h"
+#include "../../audio/LoopFinder.h"
 #include "../SharpCorners.h"
 #include "../../PluginProcessor.h"
 #include "../../PluginEditor.h"   // XivaEditor — needed for findParentComponentOfClass<XivaEditor>()
@@ -1242,8 +1243,79 @@ void MultisamplerEditor::applySliceControlBarFieldEdit (int zoneIndex, int field
     refreshInspectorFromSelection();   // pushes the just-applied value back into SCB's own readout
 }
 
+void MultisamplerEditor::startAutoLoop()
+{
+    if (inspectedZoneId == juce::Uuid::null()) return;
+    const SampleZone* zp = nullptr;
+    for (auto& z : instrument.zones)
+        if (z.id == inspectedZoneId) { zp = &z; break; }
+    if (zp == nullptr || ! zp->sampleFile.existsAsFile()) return;
+
+    const juce::Uuid zoneId = zp->id;
+    const juce::File file   = zp->sampleFile;
+    SampleZone tmp = *zp;                 // window bounds are read from a copy (loopWindowStart/End)
+    ensureTotalFrames (tmp);
+    const int64_t lo = tmp.loopWindowStart(), hi = tmp.loopWindowEnd();
+    juce::Component::SafePointer<MultisamplerEditor> safe (this);
+
+    juce::Thread::launch ([safe, zoneId, file, lo, hi]
+    {
+        juce::AudioFormatManager fm;
+        fm.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (file));
+
+        LoopFinder::Result res;
+        double sr = 44100.0;
+        juce::String problem;
+        if (rd == nullptr)                               problem = "Could not read the sample file.";
+        else if (hi - lo > 16000000)                     problem = "Sample is too long for automatic loop detection.";
+        else
+        {
+            sr = rd->sampleRate;
+            const int n = (int) juce::jmax<int64_t> (0, juce::jmin<int64_t> (hi, rd->lengthInSamples) - lo);
+            juce::AudioBuffer<float> buf ((int) juce::jmin<unsigned int> (2u, rd->numChannels), n);
+            if (n > 0) rd->read (&buf, 0, n, lo, true, true);
+            res = LoopFinder::find (buf);
+            if (! res.found) problem = "No clean loop found in this sample (it changes too much over time).";
+        }
+
+        juce::MessageManager::callAsync ([safe, zoneId, res, lo, sr, problem]
+        {
+            if (safe == nullptr) return;
+            if (problem.isNotEmpty())
+            {
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Auto loop", problem);
+                return;
+            }
+            for (auto& z : safe->instrument.zones)
+            {
+                if (z.id != zoneId) continue;
+                z.loopStart = lo + res.start;
+                z.loopEnd   = lo + res.end;
+                if (z.loopMode != LoopMode::loopContinuous && z.loopMode != LoopMode::loopSustain)
+                    z.loopMode = LoopMode::loopContinuous;
+                if (z.loopCrossfade < 0.005f)
+                    z.loopCrossfade = 0.010f;     // 10 ms equal-power crossfade hides any remaining mismatch
+                break;
+            }
+            juce::ignoreUnused (sr);
+            safe->dirty = true;
+            safe->zoneMapView.refresh();
+            safe->scheduleEngineSync();
+            if (safe->onInstrumentChanged) safe->onInstrumentChanged();
+            safe->refreshZoneLcdDisplay();
+        });
+    });
+}
+
 void MultisamplerEditor::applyZoneFieldEdit (MultisamplerZoneField field, float value, bool isCommit)
 {
+    if (field == MultisamplerZoneField::loopAuto)
+    {
+        if (value > 0.5f && isCommit) startAutoLoop();
+        return;
+    }
+
     // Resolved by id, not index — see this method's declaration comment.
     // The only zone this can ever be editing is whatever refreshZoneLcdDisplay()
     // most recently called zoneLcd.setEditable(true) for — the true single
@@ -1440,6 +1512,8 @@ void MultisamplerEditor::applyZoneFieldEdit (MultisamplerZoneField field, float 
         case MultisamplerZoneField::highVelocity:
             z.highVelocity = juce::jmax (z.lowVelocity,  juce::jlimit (1, 127, juce::roundToInt (value)));
             break;
+        case MultisamplerZoneField::loopAuto:
+            break;   // handled at the top of this function
         case MultisamplerZoneField::kCount:
             break;   // sentinel, never a real field — see its doc comment
     }
@@ -1881,6 +1955,7 @@ float MultisamplerEditor::getLiveFieldValue (MultisamplerZoneField field) const
         case MultisamplerZoneField::eq3Bw:       return z.eq3Bw;
         case MultisamplerZoneField::lowVelocity:  return (float) z.lowVelocity;
         case MultisamplerZoneField::highVelocity: return (float) z.highVelocity;
+        case MultisamplerZoneField::loopAuto:     return 0.0f;
         case MultisamplerZoneField::kCount:      break;   // sentinel, never a real field
     }
     return 0.0f;
