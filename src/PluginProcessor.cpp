@@ -4563,33 +4563,6 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         markerPendingSlice = -1;
         markerIdleCounter  = 0;
     }
-
-    // ── Master safety limiter ────────────────────────────────────────────────
-    // Transparent below the ceiling (gain stays exactly 1.0). Instant attack on
-    // overs, ~120 ms release, stereo-linked, then a hard clamp so nothing ever
-    // exceeds full scale (FluidSynth runs at gain 2.0 and the players sum).
-    {
-        const int nCh = buffer.getNumChannels();
-        const int nS  = buffer.getNumSamples();
-        constexpr float ceiling = 0.98f;
-        const float relCoef = std::exp (-1.0f / (0.12f * (float) juce::jmax (8000.0, getSampleRate())));
-        float g = limiterGain;
-        for (int i = 0; i < nS; ++i)
-        {
-            float pk = 0.0f;
-            for (int c = 0; c < nCh; ++c)
-                pk = juce::jmax (pk, std::abs (buffer.getReadPointer (c)[i]));
-            const float need = pk > ceiling ? ceiling / pk : 1.0f;
-            if (need < g) g = need;
-            else          g = 1.0f - (1.0f - g) * relCoef;
-            for (int c = 0; c < nCh; ++c)
-            {
-                float* d = buffer.getWritePointer (c);
-                d[i] = juce::jlimit (-1.0f, 1.0f, d[i] * g);
-            }
-        }
-        limiterGain = g;
-    }
 }
     }  // end smoother block
 
@@ -5327,6 +5300,33 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         slicePeak2L[si].store (v, std::memory_order_relaxed);
         v = slicePeak2R[si].load (std::memory_order_relaxed) * kDecayPerBlock;
         slicePeak2R[si].store (v, std::memory_order_relaxed);
+    }
+
+    // ── Master safety limiter (runs last, after every player/bus has been mixed) ──
+    // Transparent below the ceiling. Instant attack on overs, ~120 ms release,
+    // linked per stereo pair so multi-out stems don't duck each other; a hard
+    // clamp guarantees nothing exceeds full scale.
+    {
+        const int nCh = buffer.getNumChannels();
+        const int nS  = buffer.getNumSamples();
+        constexpr float ceiling = 0.98f;
+        const float relCoef = std::exp (-1.0f / (0.12f * (float) juce::jmax (8000.0, getSampleRate())));
+        for (int c0 = 0; c0 < nCh; c0 += 2)
+        {
+            const int c1 = juce::jmin (c0 + 1, nCh - 1);
+            float* l = buffer.getWritePointer (c0);
+            float* r = buffer.getWritePointer (c1);
+            float& g = limiterGains[(size_t) (c0 / 2) % limiterGains.size()];
+            for (int i = 0; i < nS; ++i)
+            {
+                const float pk = juce::jmax (std::abs (l[i]), std::abs (r[i]));
+                const float need = pk > ceiling ? ceiling / pk : 1.0f;
+                if (need < g) g = need;
+                else          g = 1.0f - (1.0f - g) * relCoef;
+                l[i] = juce::jlimit (-1.0f, 1.0f, l[i] * g);
+                if (c1 != c0) r[i] = juce::jlimit (-1.0f, 1.0f, r[i] * g);
+            }
+        }
     }
 }
 juce::AudioProcessorEditor* XivaProcessor::createEditor()

@@ -379,7 +379,7 @@ public:
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
-    float limiterGain = 1.0f;   // master safety limiter state (audio thread)
+    std::array<float, 9> limiterGains { 1.f,1.f,1.f,1.f,1.f,1.f,1.f,1.f,1.f };   // master limiter state per stereo pair (audio thread)
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
     juce::AudioProcessorEditor* createEditor() override;
