@@ -613,6 +613,10 @@ public:
      *  slice afterward. The flag is consumed (reset false) once used, so an
      *  unrelated/fresh load right after still gets the normal clean slate. */
     std::atomic<bool> zoneBuilderReloadPending { false };
+    /** Set (message thread) when an in-place Multisampler zone edit has finished re-rendering the slices.
+        The audio thread then re-triggers every held SFZ-PLAYER note so ADSR / loop / range edits are heard
+        on notes that are already held, without the user having to press the key again. */
+    std::atomic<bool> sfz2RetriggerHeld { false };
     struct SliceOverrideSnapshot
     {
         bool  valid           = false;
@@ -1179,6 +1183,7 @@ private:
      *  note-on -> sliceManager2.midiNoteToSlice -> voicePool2.startVoice,
      *  note-off, all-notes-off, all-sound-off. */
     void processMidi2 (const juce::MidiBuffer& midi);
+    void appendSfz2Retrigger (juce::MidiBuffer& buf);
 
     UndoManager::Snapshot makeSnapshot();
     void captureSnapshot();

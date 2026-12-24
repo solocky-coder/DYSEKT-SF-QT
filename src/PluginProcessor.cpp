@@ -3085,6 +3085,27 @@ void XivaProcessor::processMidi (const juce::MidiBuffer& midi)
     }
 }
 
+// After a Multisampler zone edit has re-rendered the slices, restart every held note so the new
+// ADSR / loop / range settings are audible without pressing the key again (the old voices keep
+// playing the previous render). Rare, so the small MidiBuffer allocation is acceptable.
+void XivaProcessor::appendSfz2Retrigger (juce::MidiBuffer& buf)
+{
+    if (! sfz2RetriggerHeld.exchange (false, std::memory_order_acq_rel))
+        return;
+    const uint32_t mask = sfzPlayer2ChannelMask.load (std::memory_order_relaxed);
+    int ch = 0;
+    for (int c = 1; c <= 16; ++c)
+        if (mask & (1u << c)) { ch = c; break; }
+    if (ch == 0) return;
+    for (int note = 0; note < 128; ++note)
+    {
+        if (! heldNotes2[note]) continue;
+        voicePool2.releaseNoteForced (note);   // short forced release: no doubled one-shots, no click
+        const auto vel = (juce::uint8) juce::jlimit (1, 127, (int) sfz2LastNoteOnVelocity[note].load (std::memory_order_relaxed));
+        buf.addEvent (juce::MidiMessage::noteOn (ch, note, vel), 0);
+    }
+}
+
 void XivaProcessor::processMidi2 (const juce::MidiBuffer& midi)
 {
     const uint32_t sfz2Mask = sfzPlayer2ChannelMask.load (std::memory_order_relaxed);
@@ -3777,6 +3798,7 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             // reload, not the snapshot.
             if (zoneBuilderReloadPending.exchange (false, std::memory_order_acq_rel))
             {
+                sfz2RetriggerHeld.store (true, std::memory_order_release);   // held notes pick up the re-rendered zones
                 for (int i = 0; i < sliceManager2.getNumSlices(); ++i)
                 {
                     auto& s = sliceManager2.getSlice (i);
@@ -4442,9 +4464,17 @@ void XivaProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         midiForPlayer2.addEvent (juce::MidiMessage::allNotesOff (resetChannel), 0);
         midiForPlayer2.addEvent (juce::MidiMessage::allSoundOff (resetChannel), 0);
     }
+    appendSfz2Retrigger (midiForPlayer2);
     processMidi2 (midiForPlayer2);
 #else
-    processMidi2 (midi);
+    if (sfz2RetriggerHeld.load (std::memory_order_acquire))
+    {
+        juce::MidiBuffer withRetrig (midi);
+        appendSfz2Retrigger (withRetrig);
+        processMidi2 (withRetrig);
+    }
+    else
+        processMidi2 (midi);
 #endif
 
     // ── Step CC smoothers ─────────────────────────────────────────────────────
