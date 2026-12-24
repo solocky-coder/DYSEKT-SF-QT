@@ -389,8 +389,9 @@ private:
             hexEditor.setMultiLine (false);
             hexEditor.setInputRestrictions (7, "#0123456789abcdefABCDEF");
             hexEditor.setFont (XivaLookAndFeel::makeFont (13.0f));
-            hexEditor.onReturnKey = [this] { commitHex(); };
-            hexEditor.onFocusLost = [this] { commitHex(); };
+            hexEditor.onReturnKey = [this] { commitHex (false); };
+            hexEditor.onFocusLost = [this] { commitHex (false); };
+            hexEditor.onTextChange = [this] { commitHex (true); };   // live: applies as soon as 7 characters are typed
             addAndMakeVisible (hexEditor);
 
             setColour (juce::Colours::black);
@@ -423,6 +424,17 @@ private:
             hexEditor.setBounds (area.removeFromLeft (80));
         }
 
+        // The swatch button is drawn by the look-and-feel (which ignores its colour), so paint the
+        // actual colour on top of it.
+        void paintOverChildren (juce::Graphics& g) override
+        {
+            auto r = swatch.getBounds().toFloat().reduced (1.0f);
+            g.setColour (colour);
+            g.fillRect (r);
+            g.setColour (juce::Colours::white.withAlpha (0.6f));
+            g.drawRect (r, 1.0f);
+        }
+
         void paint (juce::Graphics& g) override
         {
             const auto& T = getTheme();
@@ -446,15 +458,25 @@ private:
     private:
         static juce::String colourToHex (juce::Colour c)
         {
-            return "#" + c.toDisplayString (false).substring (2).toLowerCase();
+            return "#" + c.toDisplayString (false).toLowerCase();   // 6 digits, no alpha
         }
 
-        void commitHex()
+        void commitHex (bool live)
         {
             auto txt = hexEditor.getText().trim();
-            if (txt.length() < 7 || txt[0] != '#') return;
+            if (txt.length() < 7 || txt[0] != '#')
+            {
+                if (! live) hexEditor.setText (colourToHex (colour), juce::dontSendNotification);   // discard partial input
+                return;
+            }
             auto c = juce::Colour::fromString ("FF" + txt.substring (1));
-            setColour (c);
+            if (live)
+            {
+                colour = c;               // keep the caret where it is while typing
+                repaint();
+            }
+            else
+                setColour (c);
             if (onChange) onChange (key, c);
         }
 
