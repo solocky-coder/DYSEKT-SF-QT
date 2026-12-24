@@ -37,6 +37,7 @@ public:
     explicit ThemeEditorPanel (const juce::File& themesDirectory)
         : themesDir (themesDirectory)
     {
+        openingTheme = getTheme();   // what RESET restores
         setInterceptsMouseClicks (true, true);
         setWantsKeyboardFocus (true);
         scrollbar.addListener (this);
@@ -519,6 +520,7 @@ private:
 
     juce::File   themesDir;
     ThemeData    working;
+    ThemeData    openingTheme;   // snapshot taken when the editor opened
 
     juce::OwnedArray<ColourRow>   rows;
     juce::ScrollBar               scrollbar { true };
@@ -644,7 +646,7 @@ private:
     void loadBaseTheme()
     {
         int sel = baseCombo.getSelectedId();
-        if (sel == 1) { loadFromTheme (getTheme()); return; }
+        if (sel == 1) { loadFromTheme (openingTheme); return; }   // "(current)" = the theme as it was when the editor opened
 
         auto text = baseCombo.getText();
         for (auto& f : themesDir.findChildFiles (juce::File::findFiles, false, "*.dsk"))
