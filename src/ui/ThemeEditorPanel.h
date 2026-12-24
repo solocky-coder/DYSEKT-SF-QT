@@ -1,4 +1,5 @@
 #pragma once
+#include <vector>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "SharpCorners.h"
 #include <juce_gui_extra/juce_gui_extra.h>
@@ -61,7 +62,7 @@ public:
         baseCombo.addItem ("(current)",  1);
         populateBaseCombo();
         baseCombo.setSelectedId (1, juce::dontSendNotification);
-        baseCombo.onChange = [this] { loadBaseTheme(); };
+        baseCombo.onChange = [this] { pushUndo ({}, true); loadBaseTheme(); };
         addAndMakeVisible (baseCombo);
 
         // ── Theme name input ──────────────────────────────────────────────
@@ -116,8 +117,13 @@ public:
         addAndMakeVisible (saveBtn);
 
         resetBtn.setButtonText ("RESET");
-        resetBtn.onClick = [this] { loadBaseTheme(); };
+        resetBtn.onClick = [this] { pushUndo ({}, true); loadBaseTheme(); };
         addAndMakeVisible (resetBtn);
+
+        undoBtn.setButtonText ("UNDO");
+        undoBtn.onClick = [this] { undo(); };
+        addAndMakeVisible (undoBtn);
+        updateUndoButton();
 
         pickBtn.setButtonText ("PICK");
         pickBtn.setClickingTogglesState (true);
@@ -217,8 +223,10 @@ public:
 
         auto btnRow = db.removeFromBottom (42).reduced (12, 7);
         constexpr int buttonGap = 6;
-        const int buttonW = (btnRow.getWidth() - buttonGap * 3) / 4;
+        const int buttonW = (btnRow.getWidth() - buttonGap * 4) / 5;
         resetBtn.setBounds (btnRow.removeFromLeft (buttonW));
+        btnRow.removeFromLeft (buttonGap);
+        undoBtn.setBounds (btnRow.removeFromLeft (buttonW));
         btnRow.removeFromLeft (buttonGap);
         saveBtn.setBounds (btnRow.removeFromLeft (buttonW));
         btnRow.removeFromLeft (buttonGap);
@@ -282,6 +290,11 @@ public:
         if (key == juce::KeyPress::escapeKey)
         {
             if (onDismiss) onDismiss();
+            return true;
+        }
+        if (key == juce::KeyPress ('z', juce::ModifierKeys::commandModifier, 0))
+        {
+            undo();
             return true;
         }
         return false;
@@ -540,7 +553,47 @@ private:
 
     // Widgets
     juce::Label      titleLabel, baseLabel, nameLabel, previewLabel;
-    juce::TextButton closeBtn, applyBtn, saveBtn, resetBtn, pickBtn;
+    juce::TextButton closeBtn, applyBtn, saveBtn, resetBtn, undoBtn, pickBtn;
+
+    // ── 5-step undo ───────────────────────────────────────────────────────
+    // A snapshot is taken before each edit gesture. Many edits in a row on the same colour (dragging in
+    // the picker, typing hex) within 700 ms count as one step.
+    static constexpr int kUndoSteps = 5;
+    std::vector<ThemeData> undoStack;
+    juce::String lastEditKey;
+    juce::uint32 lastEditMs = 0;
+
+    void pushUndo (const juce::String& key, bool force = false)
+    {
+        const auto now = juce::Time::getMillisecondCounter();
+        if (! force && key == lastEditKey && now - lastEditMs < 700)
+        {
+            lastEditMs = now;
+            return;
+        }
+        lastEditKey = force ? juce::String() : key;
+        lastEditMs  = now;
+        undoStack.push_back (working);
+        if ((int) undoStack.size() > kUndoSteps)
+            undoStack.erase (undoStack.begin());
+        updateUndoButton();
+    }
+
+    void undo()
+    {
+        if (undoStack.empty()) return;
+        const ThemeData t = undoStack.back();
+        undoStack.pop_back();
+        lastEditKey = {};
+        loadFromTheme (t);          // refreshes the rows and applies live
+        updateUndoButton();
+    }
+
+    void updateUndoButton()
+    {
+        undoBtn.setEnabled (! undoStack.empty());
+        undoBtn.setButtonText (undoStack.empty() ? "UNDO" : "UNDO (" + juce::String ((int) undoStack.size()) + ")");
+    }
     bool pickModeActive = false;
     juce::ComboBox   baseCombo;
     juce::TextEditor nameEditor;
@@ -597,6 +650,7 @@ private:
         auto* row = rows.add (new ColourRow (display, key));
         row->onChange = [this] (const juce::String& k, juce::Colour c)
         {
+            pushUndo (k);
             applyColourToWorking (k, c);
             liveApply();
         };
