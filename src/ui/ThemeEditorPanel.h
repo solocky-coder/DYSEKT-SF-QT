@@ -54,6 +54,14 @@ public:
         closeBtn.onClick = [this] { if (onDismiss) onDismiss(); };
         addAndMakeVisible (closeBtn);
 
+        minBtn.setButtonText ("_");
+        minBtn.onClick = [this] { toggleMinimized(); };
+        addAndMakeVisible (minBtn);
+
+        maxBtn.setButtonText ("[]");
+        maxBtn.onClick = [this] { toggleMaximized(); };
+        addAndMakeVisible (maxBtn);
+
         // ── Base theme selector ───────────────────────────────────────────
         baseLabel.setText ("BASE THEME:", juce::dontSendNotification);
         baseLabel.setFont (XivaLookAndFeel::makeFont (13.0f));
@@ -209,8 +217,10 @@ public:
         auto db = dialogBounds;
 
         auto titleBar = db.removeFromTop (36);
-        titleLabel.setBounds (titleBar.reduced (12, 0).withTrimmedRight (36));
+        titleLabel.setBounds (titleBar.reduced (12, 0).withTrimmedRight (108));
         closeBtn.setBounds (titleBar.removeFromRight (36).reduced (4));
+        maxBtn.setBounds   (titleBar.removeFromRight (36).reduced (4));
+        minBtn.setBounds   (titleBar.removeFromRight (36).reduced (4));
 
         // A rail is too narrow for the old one-line toolbar, so stack its fields.
         auto toolbar = db.removeFromTop (58).reduced (12, 4);
@@ -302,7 +312,7 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        auto closeButtonBounds = titleBarBounds.removeFromRight (36).reduced (4);
+        auto closeButtonBounds = titleBarBounds.removeFromRight (108);   // min / max / close
         draggingTitleStrip = isOnDesktop()
                           && titleBarBounds.contains (e.getPosition())
                           && ! closeButtonBounds.contains (e.getPosition());
@@ -315,6 +325,12 @@ public:
 
         if (pickModeActive && previewStripBounds.contains (e.getPosition()))
             pickPreviewTarget (e.getPosition());
+    }
+
+    void mouseDoubleClick (const juce::MouseEvent& e) override
+    {
+        if (isOnDesktop() && titleBarBounds.withTrimmedRight (108).contains (e.getPosition()))
+            toggleMaximized();
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
@@ -553,7 +569,75 @@ private:
 
     // Widgets
     juce::Label      titleLabel, baseLabel, nameLabel, previewLabel;
-    juce::TextButton closeBtn, applyBtn, saveBtn, resetBtn, undoBtn, pickBtn;
+    juce::TextButton minBtn, maxBtn, closeBtn, applyBtn, saveBtn, resetBtn, undoBtn, pickBtn;
+
+    // ── Minimise (collapse to the title bar) / maximise (fill the screen) ────
+    bool minimized = false, maximized = false;
+    juce::Rectangle<int> normalBounds;
+
+    juce::Rectangle<int> currentNormalBounds() const
+    {
+        return (minimized || maximized) && ! normalBounds.isEmpty() ? normalBounds : getBounds();
+    }
+
+    void setBodyVisible (bool v)
+    {
+        for (auto* c : std::initializer_list<juce::Component*> { &baseLabel, &baseCombo, &nameLabel, &nameEditor,
+                                                                  &applyBtn, &saveBtn, &resetBtn, &undoBtn, &pickBtn,
+                                                                  &previewLabel, &scrollbar })
+            c->setVisible (v);
+        if (resizableBorder) resizableBorder->setVisible (v);
+        if (resizableCorner) resizableCorner->setVisible (v);
+        for (auto* r : rows) r->setVisible (v);
+        if (v) layoutRows();
+    }
+
+    void toggleMinimized()
+    {
+        if (! minimized)
+        {
+            if (! maximized) normalBounds = getBounds();
+            minimized = true;
+            setBodyVisible (false);
+            setBounds (getX(), getY(), getWidth(), 52);   // title bar only
+        }
+        else
+        {
+            minimized = false;
+            setBodyVisible (true);
+            if (maximized) goMaximized(); else { setBounds (normalBounds); normalBounds = {}; }
+        }
+        repaint();
+    }
+
+    void goMaximized()
+    {
+        const auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds());
+        setBounds (d != nullptr ? d->userArea : juce::Rectangle<int> (0, 0, 1920, 1080));
+    }
+
+    void toggleMaximized()
+    {
+        if (minimized)                      // restore from the collapsed state first
+        {
+            minimized = false;
+            setBodyVisible (true);
+            setBounds (normalBounds.isEmpty() ? getBounds() : normalBounds);
+        }
+        if (! maximized)
+        {
+            if (normalBounds.isEmpty()) normalBounds = getBounds();
+            maximized = true;
+            goMaximized();
+        }
+        else
+        {
+            maximized = false;
+            setBounds (normalBounds);
+            normalBounds = {};
+        }
+        repaint();
+    }
 
     // ── 5-step undo ───────────────────────────────────────────────────────
     // A snapshot is taken before each edit gesture. Many edits in a row on the same colour (dragging in
@@ -637,10 +721,11 @@ private:
         file.getParentDirectory().createDirectory();
 
         juce::XmlElement xml ("THEME_EDITOR_POSITION");
-        xml.setAttribute ("x", getX());
-        xml.setAttribute ("y", getY());
-        xml.setAttribute ("w", getWidth());
-        xml.setAttribute ("h", getHeight());
+        const auto nb = currentNormalBounds();
+        xml.setAttribute ("x", nb.getX());
+        xml.setAttribute ("y", nb.getY());
+        xml.setAttribute ("w", nb.getWidth());
+        xml.setAttribute ("h", nb.getHeight());
         xml.writeTo (file);
     }
 
